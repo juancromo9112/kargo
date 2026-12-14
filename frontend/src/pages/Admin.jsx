@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore, setState, getState, fmtDateTime, money, branchName, uid, localYmd } from '../data/store.js'
 import { MENU_PRIVILEGES } from '../data/seed.js'
+import { syncKonnect, KONNECT_DEFAULT_URL } from '../data/konnect.js'
 import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, Switch, Tabs, toast, EditButton, DeleteButton } from '../components/ui.jsx'
 
 // Formulario genérico de alta/edición. fields: [{ key, label, type, options, required }]
@@ -127,6 +128,7 @@ export function Accounts() {
         </form>
       </Card>
       <SystemConfigCard />
+      <KonnectCard />
     </>
   )
 }
@@ -237,7 +239,7 @@ export function Destinations() {
         <button className="btn ghost sm" onClick={() => toast('Destinos sincronizados con konnect (simulado)')}>Sincronizar Destino</button>
       </div>}>
         <DataTable rows={[...s.cities].sort((a, b) => a.name.localeCompare(b.name))} columns={[
-          { label: 'Nombre Del Destino', key: 'name' }, { label: 'Región', key: 'region' }, { label: 'Estado', render: (c) => <Badge>{c.status}</Badge> },
+          { label: 'Nombre Del Destino', key: 'name' }, { label: 'Fuente', render: (c) => c.source ? <span className="konnect-tag">konnect</span> : 'kargo' }, { label: 'Región', key: 'region' }, { label: 'Estado', render: (c) => <Badge>{c.status}</Badge> },
           { label: 'Creado En', render: (c) => fmtDateTime(c.createdAt) }, { label: 'Actualizado En', render: (c) => fmtDateTime(c.updatedAt) },
           { label: 'Acciones', render: (c) => <EditButton onClick={() => setEdit(c)} /> }
         ]} />
@@ -286,6 +288,39 @@ export function Roles() {
         </Modal>
       )}
     </>
+  )
+}
+
+// Contenedor «Integración con konnect»: de konnect vienen destinos, servicios, buses y despacho
+export function KonnectCard() {
+  const s = useStore()
+  const k = s.konnect || {}
+  const [url, setUrl] = useState(k.baseUrl || KONNECT_DEFAULT_URL)
+  const setK = (patch, action) => setState((st) => ({ konnect: { ...st.konnect, ...patch } }), action && { module: 'konnect', action, record: 'konnect', after: JSON.stringify(patch) })
+  const sync = async () => {
+    if (url.trim() !== k.baseUrl) setK({ baseUrl: url.trim().replace(/\/+$/, '') }, 'URL de konnect cambiada')
+    try { const r = await syncKonnect(); toast(`konnect sincronizado: ${r.services} servicios`) } catch (e) { toast(e.message, 'err') }
+  }
+  const kc = s.cities.filter((c) => c.source).length
+  const kt = s.serviceTypes.filter((t) => t.source).length
+  return (
+    <Card title="Integración con konnect">
+      <p className="muted small">kargo vende encomiendas solo hacia los destinos con servicio en konnect y asigna cada encomienda a una salida de bus (servicio + fecha). Solo lee de konnect: no modifica sus datos.</p>
+      <Switch checked={!!k.enabled} onChange={(v) => setK({ enabled: v }, v ? 'Vínculo con konnect activado' : 'Vínculo con konnect desactivado')} label={<strong>Usar destinos y servicios de konnect</strong>} />
+      <div className="grid2" style={{ marginTop: 12 }}>
+        <Field label="URL de la API de konnect"><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={KONNECT_DEFAULT_URL} /></Field>
+        <Field label=" "><button type="button" className="btn red" disabled={k.syncing} onClick={sync}>{k.syncing ? 'Sincronizando…' : 'Sincronizar ahora'}</button></Field>
+      </div>
+      <div className="konnect-status">
+        <span><b>Última sincronización:</b> {k.syncedAt ? fmtDateTime(k.syncedAt) : 'nunca'}</span>
+        <span><b>Servicios:</b> {(k.schedules || []).length}</span>
+        <span><b>Destinos:</b> {kc}</span>
+        <span><b>Tipos de servicio:</b> {kt}</span>
+        <span><b>Buses:</b> {(k.buses || []).length}</span>
+      </div>
+      {k.error && <p className="konnect-error">No se pudo sincronizar: {k.error}. kargo sigue con los últimos datos descargados.</p>}
+      <p className="muted small">En local, el backend de konnect corre en <code>http://localhost:3001</code>.</p>
+    </Card>
   )
 }
 

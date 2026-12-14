@@ -122,6 +122,8 @@ export function seed() {
     session: null,
     company: { name: 'Empresa Demo de Transportes', language: 'Español', currency: 'PEN - Peruvian Sol', dateFormat: 'DD/MM/YYYY (15/03/2024)', timeFormat: '24 Hour (23:59)', timezone: 'Lima (-05:00)', status: 'Active', createdAt: iso(120), updatedAt: iso(60) },
     cities, branches, roles, users, serviceTypes, services, series, shipments, manifests,
+    // Vínculo con konnect: destinos, servicios, buses y despacho se leen de su API
+    konnect: { enabled: true, baseUrl: 'https://konnect-u7gv.onrender.com', syncedAt: null, schedules: [], buses: [], byDate: {} },
     transactions: [],
     expenseCategories: [
       { id: 'e1', kind: 'Gasto', name: 'Movilidad', description: 'Taxis y traslados', status: 'Active', createdAt: iso(30) },

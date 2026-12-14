@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useStore, setState, resetData, branchName, fmtDateTime, money } from '../data/store.js'
+import { useStore, setState, getState, resetData, branchName, fmtDateTime, money } from '../data/store.js'
+import { syncKonnect } from '../data/konnect.js'
 import { Badge, Modal, toast } from './ui.jsx'
 
 // Menú lateral, en el mismo orden que kargo
@@ -119,6 +120,11 @@ function TrackModal({ query, onClose }) {
 
 export default function Layout() {
   const s = useStore()
+  // Al entrar, refresca destinos y servicios de konnect si la última sincronización tiene más de 15 min
+  useEffect(() => {
+    const k = getState().konnect
+    if (k?.enabled && !k.syncing && (!k.syncedAt || Date.now() - new Date(k.syncedAt) > 15 * 60e3)) syncKonnect({ silent: true }).catch(() => {})
+  }, [])
   const nav = useNavigate()
   const loc = useLocation()
   // Como en konnect: arranca como franja de íconos (84px); el ☰ la abre a 250px

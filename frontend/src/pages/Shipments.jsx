@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore, setState, getState, shipmentCode, split, money, branchName, takeCorrelative, uid, fmtDateTime, localYmd } from '../data/store.js'
 import { ID_TYPES } from '../data/seed.js'
 import { Card, Field, Select, Modal, toast } from '../components/ui.jsx'
+import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves } from '../data/konnect.js'
 
 /*
   Nuevo envío: mismo flujo que la lección «Crear encomiendas» de la Librería.
@@ -30,7 +31,7 @@ const initial = () => ({
   receiver: emptyPerson(), destCityId: '', destBranchId: '',
   alt: false, extras: [emptyPerson()],
   home: false, homeAddress: '', homeCharge: '',
-  items: [emptyItem()], serviceTypeId: '', serviceId: ''
+  items: [emptyItem()], serviceTypeId: '', service: null
 })
 const digits = (v) => v.replace(/\D/g, '')
 const decimal = (v) => v.replace(/[^\d.]/g, '')
@@ -75,7 +76,7 @@ const SecIcon = ({ name, size = 16 }) => (
 export function Ticket({ shipment, onClose, title = 'Detalle del envío', primary = 'Imprimir', onPrimary }) {
   const s = useStore()
   const t = split(shipment.total)
-  const sv = shipment.serviceId && s.services.find((x) => x.id === shipment.serviceId)
+  const sv = shipment.service || (shipment.serviceId && s.services.find((x) => x.id === shipment.serviceId))
   const extras = shipment.altReceivers || (shipment.altReceiver ? [shipment.altReceiver] : [])
   return (
     <Modal title={title} onClose={onClose} footer={<>
@@ -99,7 +100,7 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
         {extras.map((p) => <p key={p.doc}><b>También recibe:</b> {p.name} ({p.idType || 'Doc.'} {p.doc})</p>)}
         <p><b>Destino:</b> {branchName(s, shipment.destBranchId)}</p>
         {shipment.homeDelivery && <p><b>Entrega a domicilio:</b> {shipment.homeDelivery.address}</p>}
-        {sv && <p><b>Servicio:</b> {sv.id} · {sv.time} · Bus {sv.bus}</p>}
+        {sv && <p><b>Servicio:</b> {sv.number || sv.id}{sv.date ? ` · ${sv.date.split('-').reverse().join('/')}` : ''} · {sv.time} · Bus {sv.bus || '-'} ({sv.plate || '-'})</p>}
         <hr />
         {shipment.items.map((i) => <p key={i.id} className="row between"><span>{i.qty} × {i.desc}{i.weight ? ` (${i.weight} kg)` : ''}</span><span>{money(i.price)}</span></p>)}
         {shipment.homeCharge > 0 && <p className="row between"><span>Domicilio</span><span>{money(shipment.homeCharge)}</span></p>}
@@ -118,7 +119,7 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
 /* ---------- Guía de remisión del transportista ---------- */
 function GrtDoc({ shipment, onClose }) {
   const s = useStore()
-  const sv = s.services.find((x) => x.id === shipment.serviceId)
+  const sv = shipment.service || s.services.find((x) => x.id === shipment.serviceId)
   const weight = shipment.items.reduce((a, i) => a + (+i.weight || 0) * (+i.qty || 1), 0)
   const origin = s.branches.find((b) => b.id === shipment.originBranchId)
   const dest = s.branches.find((b) => b.id === shipment.destBranchId)
@@ -143,7 +144,7 @@ function GrtDoc({ shipment, onClose }) {
         <hr />
         {shipment.items.map((i) => <p key={i.id} className="row between"><span>{i.qty} NIU · {i.desc}</span><span>{shipment.code}</span></p>)}
         <hr />
-        <p><b>Conductor:</b> {sv?.crew[0]}</p>
+        <p><b>Conductor:</b> {sv?.crew?.[0] || '-'}</p>
         <p><b>Vehículo (placa):</b> {sv?.plate} · <b>Bus:</b> {sv?.bus}</p>
         <p><b>Manifiesto:</b> {shipment.manifestCode}</p>
       </div>
@@ -182,34 +183,88 @@ function PersonRow({ p, onChange, lockIdType, nameLabel = 'Nombre completo', bad
   )
 }
 
-/* ---------- Modal de servicios (botón del bus) ---------- */
-function ServiceModal({ services, typeName, current, onConfirm, onClose }) {
-  const [picked, setPicked] = useState(current || (services.length === 1 ? services[0].id : ''))
+/* ---------- Modal de servicios (botón del bus) ----------
+   Con konnect: salidas reales del día que pasan por el origen y luego por el destino,
+   con el bus y los conductores de su despacho. Si konnect aún no despachó la salida,
+   el bus se elige aquí entre los buses de konnect. */
+function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConfirm, onClose }) {
+  const s = useStore()
+  const linked = konnectOn(s)
+  const [date, setDate] = useState(current?.date || localYmd())
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [picked, setPicked] = useState(current?.id || '')
+  const [busFor, setBusFor] = useState(current && !current.dispatched ? { [current.id]: current.busId } : {})
+
+  useEffect(() => {
+    if (!linked) return
+    let alive = true
+    setLoading(true); setError('')
+    loadDepartures(date).catch((e) => alive && setError(e.message)).finally(() => alive && setLoading(false))
+    return () => { alive = false }
+  }, [date, linked])
+
+  const typeName = s.serviceTypes.find((x) => x.id === serviceTypeId)?.name
+  const list = servicesOn(s, date)
+    .filter((sv) => serves(sv, originCityId, destCityId))
+    .filter((sv) => !sv.serviceTypeId || !serviceTypeId || sv.serviceTypeId === serviceTypeId)
+    .sort((x, y) => String(x.time).localeCompare(String(y.time)))
+  const buses = s.konnect?.buses || []
+  const chosen = list.find((x) => x.id === picked)
+  const needBus = chosen && linked && !chosen.plate
+
+  const confirm = () => {
+    if (!chosen) return
+    let sv = chosen
+    if (needBus) {
+      const bus = buses.find((b) => String(b.id) === String(busFor[chosen.id]))
+      if (!bus) { toast('konnect aún no asignó bus a esta salida: elige el bus', 'err'); return }
+      sv = { ...chosen, busId: bus.id, bus: bus.numeracion, plate: bus.patente, busChosenInKargo: true }
+    }
+    onConfirm(sv)
+  }
+
   return (
     <Modal title="Asignar servicio" onClose={onClose} wide footer={<>
       <button className="btn ghost" onClick={onClose}>Cancelar</button>
-      <button className="btn red" disabled={!picked} onClick={() => onConfirm(picked)}>Confirmar</button>
+      <button className="btn red" disabled={!chosen} onClick={confirm}>Confirmar</button>
     </>}>
-      <p className="muted small">Servicios de hoy ({localYmd().split('-').reverse().join('/')}) para la ruta y el tipo «{typeName}».</p>
-      {services.length === 0
-        ? <p className="muted">No hay servicios de ese tipo para esta ruta. Elige otro tipo de servicio.</p>
-        : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <thead><tr><th>ID del servicio</th><th>Tipo de servicio</th><th>Hora</th><th>Tripulantes</th><th>N° de bus</th><th>Placa</th><th /></tr></thead>
-              <tbody>
-                {services.map((sv) => (
-                  <tr key={sv.id} className={picked === sv.id ? 'row-on' : ''} onClick={() => setPicked(sv.id)} style={{ cursor: 'pointer' }}>
-                    <td>{sv.id}</td><td>{typeName}</td><td>{sv.time}</td>
-                    <td className="small">Conductor 1: {sv.crew[0]}<br />Conductor 2: {sv.crew[1]}</td>
-                    <td>{sv.bus}</td><td>{sv.plate}</td>
-                    <td><label className="check"><input type="radio" name="svc" checked={picked === sv.id} onChange={() => setPicked(sv.id)} /> {picked === sv.id ? 'Selected' : 'Select'}</label></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <div className="row gap" style={{ alignItems: 'flex-end', marginBottom: 8 }}>
+        <Field label="Fecha Viaje"><input type="date" value={date} min={localYmd()} onChange={(e) => { setDate(e.target.value); setPicked('') }} /></Field>
+        <p className="muted small" style={{ flex: 1 }}>
+          {linked ? <>Salidas de konnect que pasan por el origen y luego por el destino{typeName ? <> · tipo «{typeName}»</> : ''}.</> : 'Servicios de práctica (vínculo con konnect desactivado).'}
+        </p>
+      </div>
+      {loading && <p className="muted">Consultando salidas en konnect…</p>}
+      {error && <p className="konnect-error">{error}</p>}
+      {!loading && list.length === 0 && <p className="muted">No hay salidas para esta ruta y fecha{typeName ? ' con ese tipo de servicio' : ''}. Prueba otra fecha u otro tipo de servicio.</p>}
+      {list.length > 0 && (
+        <div className="table-wrap">
+          <table className="tbl">
+            <thead><tr><th>Servicio</th><th>Ruta</th><th>Hora</th><th>Tipo</th><th>Bus</th><th>Conductores</th><th /></tr></thead>
+            <tbody>
+              {list.map((sv) => (
+                <tr key={sv.id} className={picked === sv.id ? 'row-on' : ''} onClick={() => setPicked(sv.id)} style={{ cursor: 'pointer' }}>
+                  <td>{sv.number || sv.id}{sv.source === 'konnect' && <span className="konnect-tag">konnect</span>}</td>
+                  <td className="small">{(sv.stopCityIds || []).map((c) => s.cities.find((x) => x.id === c)?.name).join(' → ')}</td>
+                  <td>{sv.time}{sv.delay ? <small className="muted"> ({sv.delay > 0 ? '+' : ''}{sv.delay} min)</small> : ''}</td>
+                  <td>{s.serviceTypes.find((t) => t.id === sv.serviceTypeId)?.name || '-'}</td>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    {sv.plate ? <>{sv.bus} <small className="muted">({sv.plate})</small></> : linked ? (
+                      <select value={busFor[sv.id] || ''} onChange={(e) => { setBusFor({ ...busFor, [sv.id]: e.target.value }); setPicked(sv.id) }} aria-label="Bus para esta salida">
+                        <option value="">Sin despacho: elegir bus…</option>
+                        {buses.map((b) => <option key={b.id} value={b.id}>{b.numeracion} · {b.patente}</option>)}
+                      </select>
+                    ) : '-'}
+                  </td>
+                  <td className="small">{sv.crew?.length ? sv.crew.join(', ') : '-'}</td>
+                  <td><label className="check"><input type="radio" name="svc" checked={picked === sv.id} onChange={() => setPicked(sv.id)} /> {picked === sv.id ? 'Selected' : 'Select'}</label></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Modal>
   )
 }
@@ -227,14 +282,16 @@ export default function Shipments() {
   const withGrt = !!s.config.newManifestFlow
   const myBranch = s.branches.find((b) => b.id === me.branchId)
   const payTypes = s.paymentByRole[me.roleId] || ['Efectivo']
-  const cities = s.cities.filter((c) => c.status === 'Active' && c.id !== myBranch.cityId)
+  // Con konnect solo se vende hacia ciudades con servicio desde la ciudad de esta agencia
+  const linked = konnectOn(s)
+  const reachable = linked ? konnectDestinations(s, myBranch.cityId) : null
+  const cities = s.cities.filter((c) => c.status === 'Active' && c.id !== myBranch.cityId && (!reachable || reachable.has(c.id)))
   const destBranches = s.branches.filter((b) => b.status === 'Active' && b.cityId === f.destCityId)
   const routeRate = s.rates.routes.find((r) => r.originCityId === myBranch.cityId && r.destCityId === f.destCityId)
   const autoPrice = !s.rates.freePrice && routeRate
   const invoice = f.docType === 'Factura'
-  const serviceTypes = s.serviceTypes.filter((x) => x.status === 'Active')
-  const routeServices = s.services.filter((sv) => sv.originCityId === myBranch.cityId && sv.destCityId === f.destCityId && sv.serviceTypeId === f.serviceTypeId)
-  const service = f.serviceId && s.services.find((x) => x.id === f.serviceId)
+  const serviceTypes = s.serviceTypes.filter((x) => x.status === 'Active' && (!linked || x.source))
+  const service = f.service
 
   const items = useMemo(() => f.items.map((i) => autoPrice
     ? { ...i, price: +(Math.max(+i.weight || 0, s.rates.minWeight) * routeRate.perKg * (+i.qty || 1)).toFixed(2) }
@@ -248,8 +305,8 @@ export default function Shipments() {
   // Factura → el remitente es una empresa con RUC; Boleta → DNI
   const changeDoc = (d) => set({ docType: d, sender: { ...f.sender, idType: d === 'Factura' ? 'RUC' : 'DNI', doc: '' }, ...(d === 'Boleta' ? { clientOn: false } : {}) })
   // Si cambia la ciudad o el tipo de servicio, el servicio elegido ya no vale
-  const changeCity = (v) => set({ destCityId: v, destBranchId: '', serviceId: '' })
-  const changeType = (v) => set({ serviceTypeId: v, serviceId: '' })
+  const changeCity = (v) => set({ destCityId: v, destBranchId: '', service: null })
+  const changeType = (v) => set({ serviceTypeId: v, service: null })
 
   // Devuelve { mensaje, campos con error } con el orden de revisión de la Librería
   const validate = () => {
@@ -281,7 +338,7 @@ export default function Shipments() {
       if (!(+f.homeCharge > 0)) return fail('Ingresa el precio adicional de la entrega a domicilio.', 'homeCharge')
     }
     if (!f.serviceTypeId) return fail('Selecciona el tipo de servicio.', 'serviceTypeId')
-    if (withGrt && !f.serviceId) return fail('Asigna el servicio con el botón del bus.', 'serviceId')
+    if (withGrt && !f.service) return fail('Asigna el servicio con el botón del bus.', 'serviceId')
     return null
   }
 
@@ -309,7 +366,7 @@ export default function Shipments() {
       homeDelivery: homeOn ? { address: f.homeAddress } : null, homeCharge,
       originBranchId: me.branchId, destBranchId: f.destBranchId,
       items: items.map((i) => ({ ...i, qty: +i.qty, weight: +i.weight || 0, price: +i.price })),
-      serviceTypeId: f.serviceTypeId, serviceId: withGrt ? f.serviceId : null, grtNumber: null,
+      serviceTypeId: f.serviceTypeId, serviceId: withGrt ? f.service.id : null, service: withGrt ? f.service : null, grtNumber: null,
       total, status: 'Origen', manifestCode: null,
       createdAt: new Date().toISOString(), createdBy: me.name, receivedAt: null, deliveredAt: null
     }
@@ -328,19 +385,20 @@ export default function Shipments() {
   // Genera la GRT y pone la encomienda en el manifiesto de su servicio (lo crea si aún no existe)
   const generateGrt = () => {
     const st = getState()
-    const sv = st.services.find((x) => x.id === result.serviceId)
+    const sv = result.service
+    const destCityId = st.branches.find((b) => b.id === result.destBranchId)?.cityId
     const g = takeCorrelative(st, me.branchId, 'GRT')
     let series = g.series
     let manifests = st.manifests
-    let m = manifests.find((x) => x.serviceId === sv.id && x.originBranchId === me.branchId && x.status === 'Creado' && localYmd(x.date) === localYmd())
+    let m = manifests.find((x) => x.serviceId === sv.id && x.destCityId === destCityId && x.originBranchId === me.branchId && x.status === 'Creado')
     if (m) {
       manifests = manifests.map((x) => x.code === m.code ? { ...x, shipmentCodes: [...x.shipmentCodes, result.code] } : x)
     } else {
       const mc = takeCorrelative({ ...st, series }, me.branchId, 'Manifiesto')
       series = mc.series
       m = {
-        code: mc.number || `ME-${sv.id}`, type: 'Bus', serviceId: sv.id, originBranchId: me.branchId, originCityId: sv.originCityId, destCityId: sv.destCityId,
-        date: new Date().toISOString(), driver1: sv.crew[0], driver2: sv.crew[1], vehicle: sv.plate,
+        code: mc.number || `ME-${sv.id}`, type: 'Bus', serviceId: sv.id, service: sv, originBranchId: me.branchId, originCityId: myBranch.cityId, destCityId,
+        date: new Date().toISOString(), travelDate: sv.date, driver1: sv.crew?.[0] || '-', driver2: sv.crew?.[1] || '-', vehicle: sv.plate || '-',
         shipmentCodes: [result.code], status: 'Creado', receivedAt: null, receivedCodes: []
       }
       manifests = [m, ...manifests]
@@ -367,7 +425,7 @@ export default function Shipments() {
         <h2>Encomienda creada</h2>
         <p>
           Envío <strong>{result.code}</strong> de {myBranch.name} a {branchName(s, result.destBranchId)}
-          {result.grtNumber ? <> con su GRT <strong>{result.grtNumber}</strong>, en el manifiesto <strong>{result.manifestCode}</strong> del servicio {result.serviceId}.</> : '.'}
+          {result.grtNumber ? <> con su GRT <strong>{result.grtNumber}</strong>, en el manifiesto <strong>{result.manifestCode}</strong> del servicio {result.service?.number || result.serviceId}{result.service?.date ? ` del ${result.service.date.split('-').reverse().join('/')}` : ''}.</> : '.'}
         </p>
         <div className="row gap center">
           <button className="btn ghost" onClick={() => setStage('receipt-again')}>Ver comprobante</button>
@@ -426,6 +484,9 @@ export default function Shipments() {
               <Select className={err('destBranchId')} value={f.destBranchId} disabled={!f.destCityId} onChange={(v) => set({ destBranchId: v })} options={destBranches.map((b) => ({ value: b.id, label: b.name }))} />
             </Field>
           </div>
+          {linked && cities.length === 0 && (
+            <p className="konnect-error">konnect no tiene servicios que salgan de {s.cities.find((c) => c.id === myBranch.cityId)?.name}. {s.konnect?.syncedAt ? 'Revisa los servicios programados en konnect.' : 'Sincroniza en Configuración › Configuración de Cuenta › Integración con konnect.'}</p>
+          )}
           <label className="check"><input type="checkbox" checked={f.alt} onChange={(e) => set({ alt: e.target.checked })} /> Destinatario opcional</label>
           {f.alt && f.extras.map((p, n) => (
             <PersonRow key={n} p={p} bad={bad(`x${n}`)}
@@ -500,9 +561,9 @@ export default function Shipments() {
           </div>
           {withGrt && service && (
             <p className="service-info">
-              <span><b>Servicio:</b> {service.id} · {service.time}</span>
-              <span><b>Bus:</b> {service.bus} ({service.plate})</span>
-              <span><b>Conductor:</b> {service.crew[0]}</span>
+              <span><b>Servicio:</b> {service.number || service.id} · {service.date ? `${service.date.split('-').reverse().join('/')} ` : ''}{service.time}{service.source === 'konnect' && <span className="konnect-tag">konnect</span>}</span>
+              <span><b>Bus:</b> {service.bus || '-'} ({service.plate || 'sin patente'}){service.busChosenInKargo ? ' · elegido en kargo' : ''}</span>
+              <span><b>Conductor:</b> {service.crew?.[0] || 'por asignar en konnect'}</span>
             </p>
           )}
         </Card>
@@ -513,8 +574,8 @@ export default function Shipments() {
       </div>
 
       {svcModal && (
-        <ServiceModal services={routeServices} typeName={s.serviceTypes.find((x) => x.id === f.serviceTypeId)?.name} current={f.serviceId}
-          onClose={() => setSvcModal(false)} onConfirm={(id) => { set({ serviceId: id }); setSvcModal(false) }} />
+        <ServiceModal originCityId={myBranch.cityId} destCityId={f.destCityId} serviceTypeId={f.serviceTypeId} current={f.service}
+          onClose={() => setSvcModal(false)} onConfirm={(sv) => { set({ service: sv }); setSvcModal(false) }} />
       )}
       {stage === 'receipt' && result && <Ticket title="Imprimir comprobante" shipment={result} onClose={afterReceipt} onPrimary={afterReceipt} />}
       {stage === 'receipt-again' && result && <Ticket title="Comprobante" shipment={result} onClose={() => setStage('done')} />}

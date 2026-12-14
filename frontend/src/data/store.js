@@ -10,7 +10,12 @@ const listeners = new Set()
 function load() {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw)
+    if (raw) {
+      const s = JSON.parse(raw)
+      // Datos guardados antes del vínculo con konnect
+      if (!s.konnect) s.konnect = seed().konnect
+      return s
+    }
   } catch (e) { /* sin almacenamiento */ }
   return seed()
 }

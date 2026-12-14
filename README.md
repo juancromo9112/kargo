@@ -28,6 +28,19 @@ Abre http://localhost:3002 e ingresa con un usuario de práctica:
 
 El código de seguridad de las encomiendas de ejemplo es `1234`. En el menú del avatar, **Restablecer datos de práctica** vuelve todo al estado inicial.
 
+## Vínculo con konnect
+
+kargo toma de **konnect** (el sistema de pasajes) los destinos y los servicios de bus, solo leyendo su API; no modifica nada en konnect.
+
+| Qué | De dónde (API de konnect) | Para qué en kargo |
+|---|---|---|
+| Ciudades y terminales | `GET /api/scheduled-bus-services` (`ciudadesEtapas`, terminales principales) | Destinos y sucursales de destino; solo se vende hacia ciudades con servicio desde la agencia |
+| Tipos de servicio | `GET /api/service-types-config` | «Tipo de Servico» del envío |
+| Salidas del día | `GET /api/scheduled-bus-services/departures?fecha=` | Botón del bus en Nuevo envío y búsqueda en Nuevo Manifiesto (incluye ciudades intermedias) |
+| Bus y conductores | `GET /api/service-dispatch?fecha=&list=1` y `GET /api/kolectivo/buses` | Bus asignado a la salida; si konnect aún no la despachó, el bus se elige en kargo |
+
+Se configura en **Configuración › Configuración de Cuenta › Integración con konnect** (activar, URL de la API y «Sincronizar ahora»). Por defecto apunta a `https://konnect-u7gv.onrender.com`; en local, el backend de konnect corre en `http://localhost:3001`. kargo se resincroniza solo al entrar si pasaron más de 15 minutos. Con el vínculo desactivado se usan los servicios de práctica.
+
 ## Menús replicados
 
 | Menú | Ruta | Qué hace |
@@ -52,9 +65,10 @@ El código de seguridad de las encomiendas de ejemplo es `1234`. En el menú del
 4. En **Depósito** lo entrega: documento del destinatario + código de seguridad; si era por pagar, cobra y emite el comprobante.
 5. Revisa todo en **Torre de control**, **Informes** y **Registro de auditoría**.
 
-## Estructura
+## Código del frontend
 
-- `src/data/seed.js`: datos iniciales ficticios · `src/data/store.js`: almacén en localStorage
-- `src/components/Layout.jsx`: menú lateral y barra superior · `src/components/ui.jsx`: tabla paginada, modales, campos
-- `src/pages/`: una página por menú (`Admin.jsx` y `Config.jsx` agrupan los submenús)
-- El login usa el estilo del login de konnect (`src/pages/Login.css`)
+- `frontend/src/data/konnect.js`: vínculo con konnect (sincronización, salidas por fecha, destinos)
+- `frontend/src/data/seed.js`: datos iniciales ficticios · `frontend/src/data/store.js`: almacén en localStorage
+- `frontend/src/components/Layout.jsx`: menú lateral y barra superior · `frontend/src/components/ui.jsx`: tabla paginada, modales, campos
+- `frontend/src/pages/`: una página por menú (`Admin.jsx` y `Config.jsx` agrupan los submenús)
+- El login usa el estilo del login de konnect (`frontend/src/pages/Login.css`)

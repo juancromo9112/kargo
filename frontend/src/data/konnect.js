@@ -94,7 +94,7 @@ export async function syncKonnect({ silent } = {}) {
       cities, branches, serviceTypes,
       konnect: {
         ...s2.konnect, syncing: false, error: null, syncedAt: new Date().toISOString(),
-        schedules, buses: buses.buses || [], byDate: {}
+        schedules, buses: buses.buses || [], drivers: undefined, byDate: {}
       }
     }), silent ? undefined : { module: 'konnect', action: 'Sincronización con konnect', record: 'konnect', after: `${schedules.length} servicios, ${(buses.buses || []).length} buses` })
     return { services: schedules.length }

@@ -6,39 +6,39 @@ import { Badge, Modal, toast } from './ui.jsx'
 
 // Menú lateral, en el mismo orden que kargo
 export const MENU = [
-  { label: 'Envíos', to: '/shipments', icon: 'box' },
-  { label: 'Inventario', to: '/inventory', icon: 'list' },
-  { label: 'Nuevo Manifiesto', to: '/new-manifest', icon: 'bus' },
-  { label: 'Recepción de Manifiesto', to: '/receipt-manifest', icon: 'inbox' },
-  { label: 'Depósito', to: '/warehouse', icon: 'store' },
-  { label: 'Gastos e ingresos', to: '/expense-income', icon: 'cash' },
-  { label: 'Torre de control', to: '/control-tower', icon: 'tower' },
+  { label: 'Envíos', to: '/shipments', icon: 'box', priv: 'Show Shipment Tab' },
+  { label: 'Inventario', to: '/inventory', icon: 'list', priv: 'Show Inventory Tab' },
+  { label: 'Nuevo Manifiesto', to: '/new-manifest', icon: 'bus', priv: 'Show Manifest Tab' },
+  { label: 'Recepción de Manifiesto', to: '/receipt-manifest', icon: 'inbox', priv: 'Show Receipt Manifest Tab' },
+  { label: 'Depósito', to: '/warehouse', icon: 'store', priv: 'Show Storage Tab' },
+  { label: 'Gastos e ingresos', to: '/expense-income', icon: 'cash', priv: 'Allow access to register Expense and Income' },
+  { label: 'Torre de control', to: '/control-tower', icon: 'tower', priv: 'Show Control Tower Tab' },
   {
     label: 'Administrar', icon: 'gear', children: [
-      { label: 'Usuarios', to: '/users' },
-      { label: 'Agencia', to: '/manage/branch' },
-      { label: 'Destino', to: '/manage/destination' }
+      { label: 'Usuarios', to: '/users', priv: 'Show User Tab' },
+      { label: 'Agencia', to: '/manage/branch', priv: 'Show Branch Tab' },
+      { label: 'Destino', to: '/manage/destination', priv: 'Show Destination Tab' }
     ]
   },
-  { label: 'Informes', to: '/reports', icon: 'chart' },
+  { label: 'Informes', to: '/reports', icon: 'chart', priv: 'Show Report Tab' },
   // Como en konnect: un solo ítem en el menú izquierdo; sus subsecciones van en la barra lateral derecha
   { label: 'Configuración', to: '/account-configuration', icon: 'sliders', rightLinks: true },
-  { label: 'Control de Facturación Electrónica', to: '/electronic-invoicing-control', icon: 'receipt' }
+  { label: 'Control de Facturación Electrónica', to: '/electronic-invoicing-control', icon: 'receipt', priv: 'Allow User to access Electronic Invoicing Control' }
 ]
 
 // Subsecciones de Configuración (barra lateral derecha)
 export const CONFIG_LINKS = [
-  { label: 'Configuración de Cuenta', to: '/account-configuration' },
-  { label: 'Configuración de tarifas', to: '/rate-configurations' },
-  { label: 'Configuración de Ventanillas', to: '/manage/counter-configuration' },
-  { label: 'Tipos de pago', to: '/manage/payment-types' },
-  { label: 'Términos y Condiciones', to: '/manage/terms-and-conditions' },
-  { label: 'Tipo de Servico', to: '/manage/service-type' },
-  { label: 'Lista de gastos/ingresos', to: '/manage/expense-income-list' },
-  { label: 'Roles', to: '/roles' },
-  { label: 'Registro de auditoría', to: '/manage/audit-log' },
-  { label: 'Sincronización de Reporte Contable', to: '/manage/accounting-report-sync' },
-  { label: 'Series y Correlativos', to: '/series-and-correlatives' }
+  { label: 'Configuración de Cuenta', to: '/account-configuration', priv: 'Show Account Configuration Tab' },
+  { label: 'Configuración de tarifas', to: '/rate-configurations', priv: 'Show Rate Tab' },
+  { label: 'Configuración de Ventanillas', to: '/manage/counter-configuration', priv: 'Activate Counter Module' },
+  { label: 'Tipos de pago', to: '/manage/payment-types', priv: 'Can See Manage Payment Type' },
+  { label: 'Términos y Condiciones', to: '/manage/terms-and-conditions', priv: 'Can Manage Terms and Conditions' },
+  { label: 'Tipo de Servico', to: '/manage/service-type', priv: 'Show General Configuration Tab' },
+  { label: 'Lista de gastos/ingresos', to: '/manage/expense-income-list', priv: 'Allow access to manage the Expense/Income List' },
+  { label: 'Roles', to: '/roles', priv: 'Show Role Tab' },
+  { label: 'Registro de auditoría', to: '/manage/audit-log', priv: 'Can Access Audit History' },
+  { label: 'Sincronización de Reporte Contable', to: '/manage/accounting-report-sync', priv: 'Can access Accounting Report Sync' },
+  { label: 'Series y Correlativos', to: '/series-and-correlatives', priv: 'Show Series Tab' }
 ]
 
 const PATHS = {
@@ -66,7 +66,8 @@ function SidebarGroup({ item, privs, onNavigate, rail, onExpand }) {
   const loc = useLocation()
   const active = item.children.some((c) => loc.pathname.startsWith(c.to))
   const [open, setOpen] = useState(active)
-  if (!privs.includes(item.priv || item.label)) return null
+  const children = item.children.filter((c) => privs.includes(c.priv))
+  if (!children.length) return null
   return (
     <li>
       <button className={`nav-item ${active ? 'parent-on' : ''}`} title={rail ? item.label : undefined} onClick={() => { if (rail) { onExpand(); setOpen(true) } else setOpen(!open) }} aria-expanded={open && !rail}>
@@ -74,7 +75,7 @@ function SidebarGroup({ item, privs, onNavigate, rail, onExpand }) {
       </button>
       {open && (
         <ul className="sub">
-          {item.children.map((c) => (
+          {children.map((c) => (
             <li key={c.to}><NavLink to={c.to} className="sub-item" onClick={onNavigate}>{c.label}</NavLink></li>
           ))}
         </ul>
@@ -136,6 +137,8 @@ export default function Layout() {
   const user = s.session
   const role = s.roles.find((r) => r.id === user.roleId)
   const privs = role?.privileges || []
+  // Configuración abre el primer enlace de su barra derecha que el rol puede ver
+  const configTo = CONFIG_LINKS.find((c) => privs.includes(c.priv))?.to
 
   const doSearch = (e) => {
     e.preventDefault()
@@ -196,9 +199,9 @@ export default function Layout() {
           <ul>
             {MENU.map((item) => item.children
               ? <SidebarGroup key={item.label} item={item} privs={privs} rail={collapsed} onExpand={() => setCollapsed(false)} />
-              : privs.includes(item.label) && (
+              : (item.rightLinks ? configTo : privs.includes(item.priv)) && (
                 <li key={item.to}>
-                  <NavLink to={item.to} title={collapsed ? item.label : undefined} className={({ isActive }) => `nav-item ${isActive || (item.rightLinks && CONFIG_LINKS.some((c) => c.to === loc.pathname)) ? 'active' : ''}`}><Icon name={item.icon} /><span>{item.label}</span></NavLink>
+                  <NavLink to={item.rightLinks ? configTo : item.to} title={collapsed ? item.label : undefined} className={({ isActive }) => `nav-item ${isActive || (item.rightLinks && CONFIG_LINKS.some((c) => c.to === loc.pathname)) ? 'active' : ''}`}><Icon name={item.icon} /><span>{item.label}</span></NavLink>
                 </li>
               ))}
           </ul>

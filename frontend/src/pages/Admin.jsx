@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useStore, setState, getState, fmtDateTime, money, branchName, uid, localYmd } from '../data/store.js'
-import { MENU_PRIVILEGES } from '../data/seed.js'
+import { useStore, setState, getState, fmtDateTime, money, branchName, uid, localYmd, can } from '../data/store.js'
+import { PRIVILEGE_GROUPS } from '../data/seed.js'
 import { syncKonnect, KONNECT_DEFAULT_URL } from '../data/konnect.js'
 import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, Switch, Tabs, toast, EditButton, DeleteButton } from '../components/ui.jsx'
 
@@ -127,7 +127,7 @@ export function Accounts() {
           </div>
         </form>
       </Card>
-      <SystemConfigCard />
+      {can(s, 'Can Access System Config') && <SystemConfigCard />}
       <KonnectCard />
     </>
   )
@@ -274,17 +274,25 @@ export function Roles() {
       </Card>
       {edit && <EditModal title={edit.id ? 'Editar rol' : 'Crear rol'} value={edit} onClose={() => setEdit(null)} onSave={save} fields={[{ key: 'name', label: 'Nombre', required: true }]} />}
       {privs && (
-        <Modal title={`Privilegios · ${privs.name}`} onClose={() => setPrivs(null)} footer={<>
-          <button className="btn ghost" onClick={() => setPrivs(null)}>Cancelar</button>
-          <button className="btn red" onClick={savePrivs}>Guardar</button>
+        <Modal wide title={`Asignar Privilegios · ${privs.name}`} onClose={() => setPrivs(null)} footer={<>
+          <button className="btn ghost" onClick={() => setPrivs(null)}>Cerrar</button>
+          <button className="btn red" onClick={savePrivs}>Actualizar</button>
         </>}>
-          <p className="muted">Menús que verá este rol.</p>
-          <label className="check"><input type="checkbox" checked={privs.privileges.length === MENU_PRIVILEGES.length} onChange={(e) => setPrivs({ ...privs, privileges: e.target.checked ? [...MENU_PRIVILEGES] : [] })} /> <b>Seleccione todo</b></label>
-          <div className="check-grid">
-            {MENU_PRIVILEGES.map((p) => (
-              <label key={p} className="check"><input type="checkbox" checked={privs.privileges.includes(p)} onChange={(e) => setPrivs({ ...privs, privileges: e.target.checked ? [...privs.privileges, p] : privs.privileges.filter((x) => x !== p) })} /> {p}</label>
-            ))}
-          </div>
+          {PRIVILEGE_GROUPS.map((g) => {
+            const all = g.items.every((p) => privs.privileges.includes(p))
+            const toggleAll = (on) => setPrivs({ ...privs, privileges: on ? [...new Set([...privs.privileges, ...g.items])] : privs.privileges.filter((p) => !g.items.includes(p)) })
+            return (
+              <section key={g.name} className="priv-group">
+                <h4>{g.name}</h4>
+                <label className="check"><input type="checkbox" checked={all} onChange={(e) => toggleAll(e.target.checked)} /> <b>Seleccione todo</b></label>
+                <div className="check-grid">
+                  {g.items.map((p) => (
+                    <label key={p} className="check"><input type="checkbox" checked={privs.privileges.includes(p)} onChange={(e) => setPrivs({ ...privs, privileges: e.target.checked ? [...privs.privileges, p] : privs.privileges.filter((x) => x !== p) })} /> {p}</label>
+                  ))}
+                </div>
+              </section>
+            )
+          })}
         </Modal>
       )}
     </>
@@ -309,7 +317,7 @@ export function KonnectCard() {
       <Switch checked={!!k.enabled} onChange={(v) => setK({ enabled: v }, v ? 'Vínculo con konnect activado' : 'Vínculo con konnect desactivado')} label={<strong>Usar destinos y servicios de konnect</strong>} />
       <div className="grid2" style={{ marginTop: 12 }}>
         <Field label="URL de la API de konnect"><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={KONNECT_DEFAULT_URL} /></Field>
-        <Field label=" "><button type="button" className="btn red" disabled={k.syncing} onClick={sync}>{k.syncing ? 'Sincronizando…' : 'Sincronizar ahora'}</button></Field>
+        <Field label=" "><button type="button" className="btn red" disabled={k.syncing || !(can(s, 'Show Sync Destinations From Konnect') || can(s, 'Show Sync Service Types From Konnect'))} title="Requiere «Show Sync Destinations From Konnect» o «Show Sync Service Types From Konnect»" onClick={sync}>{k.syncing ? 'Sincronizando…' : 'Sincronizar ahora'}</button></Field>
       </div>
       <div className="konnect-status">
         <span><b>Última sincronización:</b> {k.syncedAt ? fmtDateTime(k.syncedAt) : 'nunca'}</span>

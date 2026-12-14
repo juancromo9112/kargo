@@ -52,7 +52,7 @@ export function Select({ value, onChange, options, placeholder = 'Seleccionar', 
   )
 }
 
-export function Modal({ title, onClose, children, footer, wide, width }) {
+export function Modal({ title, onClose, children, footer, wide, width, footerCenter }) {
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', k)
@@ -66,7 +66,7 @@ export function Modal({ title, onClose, children, footer, wide, width }) {
           <button className="icon-btn" onClick={onClose} aria-label="Cerrar">✕</button>
         </header>
         <div className="modal-b">{children}</div>
-        {footer && <footer className="modal-f">{footer}</footer>}
+        {footer && <footer className={`modal-f ${footerCenter ? 'center' : ''}`}>{footer}</footer>}
       </div>
     </div>
   )

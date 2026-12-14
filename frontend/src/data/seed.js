@@ -10,10 +10,46 @@ const iso = (daysAgo, h = 10, m = 0) => {
 export const ID_TYPES = ['DNI', 'RUC', 'Carnet de extranjería', 'Pasaporte']
 export const PAYMENT_TYPES = ['Efectivo', 'Tarjeta', 'Por pagar', 'Yape', 'Transferencia', 'Plin']
 export const SHIPMENT_STATES = ['Origen', 'En ruta', 'Destino', 'Entregado', 'Anulado']
-export const MENU_PRIVILEGES = [
-  'Envíos', 'Inventario', 'Nuevo Manifiesto', 'Recepción de Manifiesto', 'Depósito', 'Gastos e ingresos',
-  'Torre de control', 'Administrar', 'Series y Correlativos', 'Informes', 'Configuración', 'Control de Facturación Electrónica'
+// Privilegios tal como aparecen en kargo › Roles › Asignar Privilegios (5 grupos)
+export const PRIVILEGE_GROUPS = [
+  { name: 'Gestionar', items: [
+    'Show User Tab', 'Show Role Tab', 'Show Destination Tab', 'Show Branch Tab', 'Show Sync Destinations From Konnect',
+    'Show Sync Users From Konnect', 'Show User Reset Password Link', 'Activate Counter Module', 'Force Counter Login',
+    'Log Counter Account Activity', 'Can See Manage Payment Type', 'Allow Bypass Shippment', 'Allow User to Cancel the Shipment',
+    'Can Access System Config', 'Allow Courtesy Shipment', 'Can Access Audit History', 'Allow User to access Electronic Invoicing Control',
+    'Can Manage Terms and Conditions', 'Allow Reset Security Code', 'Can edit payload in Electronic Invoicing Control',
+    'Show Sync Service Types From Konnect', 'Allow access to manage the Expense/Income List', 'Allow access to register Expense and Income',
+    'Can access Accounting Report Sync', 'Allow access to see other users Expense and Income', 'Allow access to the shipment XML',
+    'Allow the User to perform a Partial Cancellation', 'Allow the User to perform a Permanent Cancellation', 'Allow Switch User',
+    'Allow Skip Security Code Validation During Delivery', 'Allow Recibo at the Delivery of To Be Paid Parcels',
+    'Can access StarSoft Report Sync', 'Can Manage Starsoft Account Config'
+  ] },
+  { name: 'Sys Side', items: ['Show Account Configuration Tab', 'Show Report Tab'] },
+  { name: 'Módulos Generales', items: [
+    'Show Shipment Tab', 'Show Inventory Tab', 'Show General Configuration Tab', 'Show Preload Item Tab', 'Show Rate Tab',
+    'Show Storage Tab', 'Show Series Tab', 'Show Control Tower Tab', 'Can See Other Branch Shipments', 'Allow to show in journey services',
+    'Hide Luggage Dimensions / Show Comments', 'Allow to select past dates in the Shipment service selection',
+    'Can assign new Consignee for the Shipment', 'Hide Preload field in Shipment creation'
+  ] },
+  { name: 'Manifiesto', items: [
+    'Show Manifest Tab', 'Show Receipt Manifest Tab', 'Allow to Create Manifest with Private Vehicle', 'Allow Receipt of Any Manifest in City',
+    'Allow Delete Manifest with GRE', 'Can access to generate GRE', 'Can See Other Branch Manifest', 'Can Access Manifest Actions In Control Tower',
+    'Allow to edit Manifest', 'Allow to Delete Manifest', 'Allow to Add/Remove Items of an On Route Manifest from the Control Tower'
+  ] },
+  { name: 'Informes', items: ['Shipment Report', 'Counter Collection Report', 'To Be Paid Shipments Report', 'Detailed Accountable Report'] }
 ]
+export const ALL_PRIVILEGES = PRIVILEGE_GROUPS.flatMap((g) => g.items)
+
+// Roles guardados con los privilegios antiguos (uno por menú) → privilegios de kargo
+export const LEGACY_PRIVILEGES = {
+  'Envíos': ['Show Shipment Tab', 'Allow to show in journey services'], 'Inventario': ['Show Inventory Tab'],
+  'Nuevo Manifiesto': ['Show Manifest Tab'], 'Recepción de Manifiesto': ['Show Receipt Manifest Tab'], 'Depósito': ['Show Storage Tab'],
+  'Gastos e ingresos': ['Allow access to register Expense and Income'], 'Torre de control': ['Show Control Tower Tab'],
+  'Administrar': ['Show User Tab', 'Show Branch Tab', 'Show Destination Tab'], 'Series y Correlativos': ['Show Series Tab'],
+  'Informes': ['Show Report Tab', 'Shipment Report', 'Counter Collection Report', 'To Be Paid Shipments Report', 'Detailed Accountable Report'],
+  'Configuración': ['Show Account Configuration Tab', 'Show Rate Tab', 'Activate Counter Module', 'Can See Manage Payment Type', 'Can Manage Terms and Conditions', 'Show General Configuration Tab', 'Allow access to manage the Expense/Income List', 'Show Role Tab', 'Can Access Audit History', 'Can access Accounting Report Sync', 'Can Access System Config'],
+  'Control de Facturación Electrónica': ['Allow User to access Electronic Invoicing Control']
+}
 
 export function seed() {
   const cities = [
@@ -37,11 +73,11 @@ export function seed() {
   ]
 
   const roles = [
-    { id: 'r1', name: 'Admin', privileges: [...MENU_PRIVILEGES] },
-    { id: 'r2', name: 'Vendedor', privileges: ['Envíos', 'Inventario', 'Nuevo Manifiesto', 'Recepción de Manifiesto', 'Depósito', 'Gastos e ingresos', 'Torre de control'] },
-    { id: 'r3', name: 'Branch Manager', privileges: ['Envíos', 'Inventario', 'Nuevo Manifiesto', 'Recepción de Manifiesto', 'Depósito', 'Gastos e ingresos', 'Torre de control', 'Informes'] },
-    { id: 'r4', name: 'Accountant', privileges: ['Informes', 'Gastos e ingresos', 'Control de Facturación Electrónica'] },
-    { id: 'r5', name: 'Comisionista', privileges: ['Envíos', 'Inventario', 'Depósito'] }
+    { id: 'r1', name: 'Admin', privileges: [...ALL_PRIVILEGES] },
+    { id: 'r2', name: 'Vendedor', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Manifest Tab', 'Show Receipt Manifest Tab', 'Show Storage Tab', 'Allow access to register Expense and Income', 'Show Control Tower Tab', 'Allow to show in journey services', 'Can access to generate GRE'] },
+    { id: 'r3', name: 'Branch Manager', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Manifest Tab', 'Show Receipt Manifest Tab', 'Show Storage Tab', 'Allow access to register Expense and Income', 'Show Control Tower Tab', 'Allow to show in journey services', 'Can access to generate GRE', 'Can See Other Branch Shipments', 'Can See Other Branch Manifest', 'Show Report Tab', 'Shipment Report', 'Counter Collection Report', 'To Be Paid Shipments Report'] },
+    { id: 'r4', name: 'Accountant', privileges: ['Show Report Tab', 'Shipment Report', 'Counter Collection Report', 'To Be Paid Shipments Report', 'Detailed Accountable Report', 'Allow access to register Expense and Income', 'Allow access to see other users Expense and Income', 'Allow User to access Electronic Invoicing Control', 'Can access Accounting Report Sync'] },
+    { id: 'r5', name: 'Comisionista', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Storage Tab'] }
   ]
 
   const users = [

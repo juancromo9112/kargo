@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStore, setState, getState, takeCorrelative, fmtDateTime, branchName, uid, localYmd } from '../data/store.js'
+import { useStore, setState, getState, takeCorrelative, fmtDateTime, branchName, uid, localYmd, can } from '../data/store.js'
 import { Card, DataTable, Field, Select, Badge, Modal, toast } from '../components/ui.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves } from '../data/konnect.js'
 
@@ -46,7 +46,6 @@ export default function NewManifest() {
   const [selected, setSelected] = useState([])
   const [detail, setDetail] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [pickBus, setPickBus] = useState('')
   const linked = konnectOn(s)
 
   const cities = s.cities.filter((c) => c.status === 'Active').map((c) => ({ value: c.id, label: c.name }))
@@ -77,20 +76,15 @@ export default function NewManifest() {
 
   const openPick = (sv) => {
     setResults(null)
+    if (linked && !sv.plate) { toast('konnect aún no despacha esta salida (sin bus ni conductor)', 'err'); return }
     setPick(sv)
-    setPickBus('')
     setSelected(getState().shipments.filter((x) => x.status === 'Origen' && !x.manifestCode && x.originBranchId === me.branchId &&
       getState().branches.find((b) => b.id === x.destBranchId)?.cityId === sv.destCityId).map((x) => x.code))
   }
 
   const create = () => {
     if (!selected.length) { toast('Selecciona al menos una encomienda', 'err'); return }
-    let sv = pick
-    if (linked && !sv.plate) {
-      const bus = (s.konnect?.buses || []).find((b) => String(b.id) === String(pickBus))
-      if (!bus) { toast('konnect aún no asignó bus a esta salida: elige el bus', 'err'); return }
-      sv = { ...sv, busId: bus.id, bus: bus.numeracion, plate: bus.patente, busChosenInKargo: true }
-    }
+    const sv = pick
     const st = getState()
     const { series, number } = takeCorrelative(st, me.branchId, 'Manifiesto')
     if (!number) { toast('La agencia no tiene serie de manifiesto activa (Series y Correlativos)', 'err'); return }
@@ -162,7 +156,7 @@ export default function NewManifest() {
 
       {results && (
         <Modal wide width={1250} title={`Servicios · ${cityName(origin)} → ${cityName(dest)} · ${date.split('-').reverse().join('/')}`} onClose={() => setResults(null)} footer={<button className="btn ghost" onClick={() => setResults(null)}>Cerrar</button>}>
-            <button type="button" className="link coral" style={{ marginBottom: 8 }} onClick={() => setTraveling(!traveling)}>{traveling ? 'Ocultar servicios en viaje' : 'Mostrar servicios en viaje'}</button>
+            {can(s, 'Allow to show in journey services') && <button type="button" className="link coral" style={{ marginBottom: 8 }} onClick={() => setTraveling(!traveling)}>{traveling ? 'Ocultar servicios en viaje' : 'Mostrar servicios en viaje'}</button>}
             <DataTable rows={shown} empty={traveling || date !== localYmd() ? 'No hay salidas para esta ruta y fecha' : 'No hay servicios por salir. Pulsa «Mostrar servicios en viaje» para ver los que ya partieron.'} columns={[
               { label: 'ID Del Servicio', render: (x) => <>{x.number || x.id}{x.source === 'konnect' && <span className="konnect-tag">konnect</span>}</> },
               { label: 'Ruta', render: (x) => <span title={`Recorrido del bus: ${(x.stopCityIds || []).map(cityName).join(' → ')}`}>{cityName(x.originCityId)} → {cityName(x.destCityId)}</span> },
@@ -171,7 +165,7 @@ export default function NewManifest() {
               { label: 'Tripulantes', render: (x) => (x.crew || []).filter((c) => c !== '-').join(', ') || (x.source === 'konnect' ? 'Sin despacho en konnect' : '-') },
               { label: 'N° De Bus', render: (x) => x.bus || '-' },
               { label: 'Placa', render: (x) => x.plate || '-' },
-              { label: '', render: (x) => <button className="btn red xs" onClick={() => openPick(x)}>Crear manifiesto</button> }
+              { label: '', render: (x) => <button className="btn red xs" disabled={linked && !x.plate} title={linked && !x.plate ? 'konnect aún no despacha esta salida' : undefined} onClick={() => openPick(x)}>Crear manifiesto</button> }
             ]} />
     
         </Modal>
@@ -181,11 +175,6 @@ export default function NewManifest() {
           <button className="btn ghost" onClick={() => setPick(null)}>Cancelar</button>
           <button className="btn red" onClick={create}>Crear manifiesto ({selected.length})</button>
         </>}>
-          {linked && !pick.plate && (
-            <Field label="Bus (konnect aún no despachó esta salida)" required>
-              <Select value={pickBus} onChange={setPickBus} options={(s.konnect?.buses || []).map((b) => ({ value: String(b.id), label: `${b.numeracion} · ${b.patente}` }))} placeholder="Elegir bus…" />
-            </Field>
-          )}
           <p className="muted">Encomiendas en origen de tu agencia que van a {cityName(pick.destCityId)} y aún no están en un manifiesto.</p>
           {eligible.length === 0 ? <p className="empty">No hay encomiendas pendientes para este destino.</p> : (
             <table className="tbl">

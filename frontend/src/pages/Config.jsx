@@ -8,6 +8,8 @@ import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, Switch, Tabs,
 // Marco de Configuración como en konnect: contenedor blanco a la izquierda y
 // barra de enlaces «☞» a la derecha (configuracion-links-sidebar)
 export function ConfigShell() {
+  const s = useStore()
+  const privs = s.roles.find((r) => r.id === s.session?.roleId)?.privileges || []
   return (
     <div className="config-main">
       <div className="config-container">
@@ -15,7 +17,7 @@ export function ConfigShell() {
       </div>
       <aside className="config-links-sidebar" aria-label="Secciones de Configuración">
         <nav className="config-links">
-          {CONFIG_LINKS.map((l) => (
+          {CONFIG_LINKS.filter((l) => privs.includes(l.priv)).map((l) => (
             <NavLink key={l.to} to={l.to} className="config-link">
               <span className="config-link-ico" aria-hidden="true">☞</span>{l.label}
             </NavLink>

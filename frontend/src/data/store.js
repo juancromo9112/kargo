@@ -1,7 +1,7 @@
 // Almacén de datos de práctica. Todo vive en localStorage del navegador:
 // no hay conexión con el sistema real. «Restablecer datos» vuelve al estado inicial.
 import { useSyncExternalStore } from 'react'
-import { seed } from './seed.js'
+import { seed, ALL_PRIVILEGES, LEGACY_PRIVILEGES } from './seed.js'
 
 const KEY = 'kargo-sandbox-v1'
 let state = load()
@@ -14,6 +14,10 @@ function load() {
       const s = JSON.parse(raw)
       // Datos guardados antes del vínculo con konnect
       if (!s.konnect) s.konnect = seed().konnect
+      // Roles con los privilegios antiguos (uno por menú) → privilegios de kargo
+      s.roles = (s.roles || []).map((r) => r.privileges.some((p) => LEGACY_PRIVILEGES[p])
+        ? { ...r, privileges: r.id === 'r1' ? [...ALL_PRIVILEGES] : [...new Set(r.privileges.flatMap((p) => LEGACY_PRIVILEGES[p] || (ALL_PRIVILEGES.includes(p) ? [p] : [])))] }
+        : r)
       return s
     }
   } catch (e) { /* sin almacenamiento */ }
@@ -106,4 +110,10 @@ export const statusClass = (st) => ({
 export const localYmd = (d = new Date()) => {
   const x = typeof d === 'string' ? new Date(d) : d
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+}
+
+/** ¿El rol del usuario conectado tiene este privilegio? */
+export function can(s, priv) {
+  const role = s.session && s.roles.find((r) => r.id === s.session.roleId)
+  return !!role && role.privileges.includes(priv)
 }

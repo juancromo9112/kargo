@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useStore, setState, getState, shipmentCode, split, money, branchName, takeCorrelative, uid, fmtDateTime, localYmd } from '../data/store.js'
+import { useStore, setState, getState, shipmentCode, split, money, branchName, takeCorrelative, uid, fmtDateTime, localYmd, can } from '../data/store.js'
 import { ID_TYPES } from '../data/seed.js'
 import { Card, Field, Select, Modal, toast } from '../components/ui.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves } from '../data/konnect.js'
@@ -194,7 +194,9 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [picked, setPicked] = useState(current?.id || '')
-  const [busFor, setBusFor] = useState(current && !current.dispatched ? { [current.id]: current.busId } : {})
+  const [traveling, setTraveling] = useState(false)
+  const canTravel = can(s, 'Allow to show in journey services')
+  const canPast = can(s, 'Allow to select past dates in the Shipment service selection')
 
   useEffect(() => {
     if (!linked) return
@@ -208,57 +210,42 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
   const list = servicesOn(s, date)
     .filter((sv) => serves(sv, originCityId, destCityId))
     .filter((sv) => !sv.serviceTypeId || !serviceTypeId || sv.serviceTypeId === serviceTypeId)
+    // Hoy, las salidas que ya partieron solo se ven con «Mostrar servicios en viaje»
+    .filter((sv) => traveling || date !== localYmd() || String(sv.time) >= new Date().toTimeString().slice(0, 5) || sv.id === current?.id)
     .sort((x, y) => String(x.time).localeCompare(String(y.time)))
-  const buses = s.konnect?.buses || []
-  const chosen = list.find((x) => x.id === picked)
-  const needBus = chosen && linked && !chosen.plate
+  // Bus y conductores vienen siempre del despacho de konnect: sin despacho no se puede asignar
+  const ready = (sv) => !linked || !!sv.plate
+  const chosen = list.find((x) => x.id === picked && ready(x))
+  const pick = (sv) => ready(sv) && setPicked(sv.id)
 
-  const confirm = () => {
-    if (!chosen) return
-    let sv = chosen
-    if (needBus) {
-      const bus = buses.find((b) => String(b.id) === String(busFor[chosen.id]))
-      if (!bus) { toast('konnect aún no asignó bus a esta salida: elige el bus', 'err'); return }
-      sv = { ...chosen, busId: bus.id, bus: bus.numeracion, plate: bus.patente, busChosenInKargo: true }
-    }
-    onConfirm(sv)
-  }
+  const confirm = () => { if (chosen) onConfirm(chosen) }
 
   return (
-    <Modal title={`Asignar servicio · ${s.cities.find((x) => x.id === originCityId)?.name} → ${s.cities.find((x) => x.id === destCityId)?.name}`} onClose={onClose} wide footer={<>
+    <Modal footerCenter width={1100} title={`Asignar servicio · ${s.cities.find((x) => x.id === originCityId)?.name} → ${s.cities.find((x) => x.id === destCityId)?.name}`} onClose={onClose} wide footer={<>
       <button className="btn ghost" onClick={onClose}>Cancelar</button>
       <button className="btn red" disabled={!chosen} onClick={confirm}>Confirmar</button>
     </>}>
-      <div className="row gap" style={{ alignItems: 'flex-end', marginBottom: 8 }}>
-        <Field label="Fecha Viaje"><input type="date" value={date} min={localYmd()} onChange={(e) => { setDate(e.target.value); setPicked('') }} /></Field>
-        <p className="muted small" style={{ flex: 1 }}>
-          {linked ? <>Salidas de konnect que pasan por el origen y luego por el destino{typeName ? <> · tipo «{typeName}»</> : ''}.</> : 'Servicios de práctica (vínculo con konnect desactivado).'}
-        </p>
+      <div className="svc-head">
+        {canTravel ? <button type="button" className="link coral" onClick={() => setTraveling(!traveling)}>{traveling ? 'Ocultar servicios en viaje' : 'Mostrar servicios en viaje'}</button> : <span />}
+        <label className="inline-field"><span>Fecha Viaje</span><input type="date" value={date} min={canPast ? undefined : localYmd()} onChange={(e) => { setDate(e.target.value); setPicked('') }} /></label>
       </div>
       {loading && <p className="muted">Consultando salidas en konnect…</p>}
       {error && <p className="konnect-error">{error}</p>}
-      {!loading && list.length === 0 && <p className="muted">No hay salidas para esta ruta y fecha{typeName ? ' con ese tipo de servicio' : ''}. Prueba otra fecha u otro tipo de servicio.</p>}
+      {!loading && list.length === 0 && <p className="muted">{!traveling && date === localYmd() ? `No hay servicios por salir hoy.${canTravel ? ' Pulsa «Mostrar servicios en viaje» para ver los que ya partieron, o elige otra fecha.' : ' Elige otra fecha.'}` : `No hay salidas para esta ruta y fecha${typeName ? ' con ese tipo de servicio' : ''}. Prueba otra fecha u otro tipo de servicio.`}</p>}
       {list.length > 0 && (
         <div className="table-wrap">
           <table className="tbl">
             <thead><tr><th>Servicio</th><th>Ruta</th><th>Hora</th><th>Tipo</th><th>Bus</th><th>Conductores</th><th /></tr></thead>
             <tbody>
               {list.map((sv) => (
-                <tr key={sv.id} className={picked === sv.id ? 'row-on' : ''} onClick={() => setPicked(sv.id)} style={{ cursor: 'pointer' }}>
+                <tr key={sv.id} className={`${picked === sv.id ? 'row-on' : ''} ${ready(sv) ? '' : 'row-off'}`} onClick={() => pick(sv)} style={{ cursor: ready(sv) ? 'pointer' : 'not-allowed' }} title={ready(sv) ? undefined : 'konnect aún no despacha esta salida (sin bus ni conductor)'}>
                   <td>{sv.number || sv.id}{sv.source === 'konnect' && <span className="konnect-tag">konnect</span>}</td>
                   <td title={`Recorrido del bus: ${(sv.stopCityIds || []).map((c) => s.cities.find((x) => x.id === c)?.name).join(' → ')}`}>{s.cities.find((x) => x.id === originCityId)?.name} → {s.cities.find((x) => x.id === destCityId)?.name}</td>
                   <td>{sv.time}{sv.delay ? <small className="muted"> ({sv.delay > 0 ? '+' : ''}{sv.delay} min)</small> : ''}</td>
                   <td>{s.serviceTypes.find((t) => t.id === sv.serviceTypeId)?.name || '-'}</td>
-                  <td onClick={(e) => e.stopPropagation()}>
-                    {sv.plate ? <>{sv.bus} <small className="muted">({sv.plate})</small></> : linked ? (
-                      <select value={busFor[sv.id] || ''} onChange={(e) => { setBusFor({ ...busFor, [sv.id]: e.target.value }); setPicked(sv.id) }} aria-label="Bus para esta salida">
-                        <option value="">Sin despacho: elegir bus…</option>
-                        {buses.map((b) => <option key={b.id} value={b.id}>{b.numeracion} · {b.patente}</option>)}
-                      </select>
-                    ) : '-'}
-                  </td>
+                  <td>{sv.plate ? <>{sv.bus} <small className="muted">({sv.plate})</small></> : <span className="muted small">Sin despacho en konnect</span>}</td>
                   <td className="small">{sv.crew?.length ? sv.crew.join(', ') : '-'}</td>
-                  <td><label className="check"><input type="radio" name="svc" checked={picked === sv.id} onChange={() => setPicked(sv.id)} /> {picked === sv.id ? 'Selected' : 'Select'}</label></td>
+                  <td><label className="check"><input type="radio" name="svc" disabled={!ready(sv)} checked={picked === sv.id} onChange={() => pick(sv)} /> {picked === sv.id ? 'Selected' : 'Select'}</label></td>
                 </tr>
               ))}
             </tbody>
@@ -561,8 +548,8 @@ export default function Shipments() {
           {withGrt && service && (
             <p className="service-info">
               <span><b>Servicio:</b> {service.number || service.id} · {service.date ? `${service.date.split('-').reverse().join('/')} ` : ''}{service.time}{service.source === 'konnect' && <span className="konnect-tag">konnect</span>}</span>
-              <span><b>Bus:</b> {service.bus || '-'} ({service.plate || 'sin patente'}){service.busChosenInKargo ? ' · elegido en kargo' : ''}</span>
-              <span><b>Conductor:</b> {service.crew?.[0] || 'por asignar en konnect'}</span>
+              <span><b>Bus:</b> {service.bus || '-'} ({service.plate || 'sin patente'})</span>
+              <span><b>Conductor:</b> {service.crew?.[0] || '-'}</span>
             </p>
           )}
         </Card>

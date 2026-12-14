@@ -11,9 +11,12 @@
   --orange: #fd7e14;
   --card: #fff;
   --radius: 11px;
-  font-family: 'DM Sans', system-ui, sans-serif;
+  /* Misma fuente que konnect (dashboard.html › body) */
+  font-family: DMSans-Regular, sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   color: var(--text);
-  font-size: 14px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }

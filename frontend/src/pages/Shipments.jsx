@@ -225,7 +225,7 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
   }
 
   return (
-    <Modal title="Asignar servicio" onClose={onClose} wide footer={<>
+    <Modal title={`Asignar servicio · ${s.cities.find((x) => x.id === originCityId)?.name} → ${s.cities.find((x) => x.id === destCityId)?.name}`} onClose={onClose} wide footer={<>
       <button className="btn ghost" onClick={onClose}>Cancelar</button>
       <button className="btn red" disabled={!chosen} onClick={confirm}>Confirmar</button>
     </>}>
@@ -246,7 +246,7 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
               {list.map((sv) => (
                 <tr key={sv.id} className={picked === sv.id ? 'row-on' : ''} onClick={() => setPicked(sv.id)} style={{ cursor: 'pointer' }}>
                   <td>{sv.number || sv.id}{sv.source === 'konnect' && <span className="konnect-tag">konnect</span>}</td>
-                  <td className="small">{(sv.stopCityIds || []).map((c) => s.cities.find((x) => x.id === c)?.name).join(' → ')}</td>
+                  <td title={`Recorrido del bus: ${(sv.stopCityIds || []).map((c) => s.cities.find((x) => x.id === c)?.name).join(' → ')}`}>{s.cities.find((x) => x.id === originCityId)?.name} → {s.cities.find((x) => x.id === destCityId)?.name}</td>
                   <td>{sv.time}{sv.delay ? <small className="muted"> ({sv.delay > 0 ? '+' : ''}{sv.delay} min)</small> : ''}</td>
                   <td>{s.serviceTypes.find((t) => t.id === sv.serviceTypeId)?.name || '-'}</td>
                   <td onClick={(e) => e.stopPropagation()}>
@@ -344,7 +344,6 @@ export default function Shipments() {
 
   const openServices = () => {
     if (!f.destCityId) { toast('Primero selecciona la ciudad de destino.', 'err'); return }
-    if (!f.serviceTypeId) { toast('Primero selecciona el tipo de servicio.', 'err'); return }
     setSvcModal(true)
   }
 
@@ -550,7 +549,7 @@ export default function Shipments() {
                 <Select className={err('serviceTypeId')} value={f.serviceTypeId} onChange={changeType} options={serviceTypes.map((x) => ({ value: x.id, label: x.name }))} placeholder="Select..." />
                 {withGrt && (
                   <button type="button" className={`bus-btn ${service ? 'set' : ''} ${errors.serviceId ? 'invalid' : ''}`} onClick={openServices} aria-label="Asignar servicio" title="Asignar servicio">
-                    <SecIcon name="bus" size={18} />
+                    <SecIcon name="bus" size={20} />
                   </button>
                 )}
               </div>
@@ -575,7 +574,7 @@ export default function Shipments() {
 
       {svcModal && (
         <ServiceModal originCityId={myBranch.cityId} destCityId={f.destCityId} serviceTypeId={f.serviceTypeId} current={f.service}
-          onClose={() => setSvcModal(false)} onConfirm={(sv) => { set({ service: sv }); setSvcModal(false) }} />
+          onClose={() => setSvcModal(false)} onConfirm={(sv) => { set({ service: sv, serviceTypeId: f.serviceTypeId || sv.serviceTypeId || '' }); setSvcModal(false) }} />
       )}
       {stage === 'receipt' && result && <Ticket title="Imprimir comprobante" shipment={result} onClose={afterReceipt} onPrimary={afterReceipt} />}
       {stage === 'receipt-again' && result && <Ticket title="Comprobante" shipment={result} onClose={() => setStage('done')} />}

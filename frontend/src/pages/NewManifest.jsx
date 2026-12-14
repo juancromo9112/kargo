@@ -162,10 +162,10 @@ export default function NewManifest() {
 
       {results && (
         <Modal wide width={1250} title={`Servicios · ${cityName(origin)} → ${cityName(dest)} · ${date.split('-').reverse().join('/')}`} onClose={() => setResults(null)} footer={<button className="btn ghost" onClick={() => setResults(null)}>Cerrar</button>}>
-            <label className="check"><input type="checkbox" checked={traveling} onChange={(e) => setTraveling(e.target.checked)} /> Mostrar servicios en viaje</label>
-            <DataTable rows={shown} empty={traveling || date !== localYmd() ? 'No hay salidas para esta ruta y fecha' : 'No hay servicios por salir. Marca «Mostrar servicios en viaje» para ver los que ya partieron.'} columns={[
+            <button type="button" className="link coral" style={{ marginBottom: 8 }} onClick={() => setTraveling(!traveling)}>{traveling ? 'Ocultar servicios en viaje' : 'Mostrar servicios en viaje'}</button>
+            <DataTable rows={shown} empty={traveling || date !== localYmd() ? 'No hay salidas para esta ruta y fecha' : 'No hay servicios por salir. Pulsa «Mostrar servicios en viaje» para ver los que ya partieron.'} columns={[
               { label: 'ID Del Servicio', render: (x) => <>{x.number || x.id}{x.source === 'konnect' && <span className="konnect-tag">konnect</span>}</> },
-              { label: 'Ruta Del Bus', render: (x) => (x.stopCityIds || []).map(cityName).join(' → ') },
+              { label: 'Ruta', render: (x) => <span title={`Recorrido del bus: ${(x.stopCityIds || []).map(cityName).join(' → ')}`}>{cityName(x.originCityId)} → {cityName(x.destCityId)}</span> },
               { label: 'Tipo De Servico', render: (x) => s.serviceTypes.find((t) => t.id === x.serviceTypeId)?.name },
               { label: 'Tiempo', key: 'time' },
               { label: 'Tripulantes', render: (x) => (x.crew || []).filter((c) => c !== '-').join(', ') || (x.source === 'konnect' ? 'Sin despacho en konnect' : '-') },

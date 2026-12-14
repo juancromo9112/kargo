@@ -135,7 +135,8 @@ export function servicesOn(s, fecha) {
       stopCityIds: routeCities(sch).map(cityByName).filter(Boolean),
       serviceTypeId: type?.id || null,
       busId: disp?.busId || null, bus: bus?.numeracion || '', plate: bus?.patente || '',
-      crew: (disp?.conductores || []).map((c) => c.nombre).filter(Boolean),
+      // konnect guarda un registro por conductor y por tramo: el mismo conductor puede venir repetido
+      crew: [...new Set((disp?.conductores || []).map((c) => String(c.nombre || '').trim()).filter(Boolean))],
       dispatched: !!disp, source: 'konnect'
     }
   })

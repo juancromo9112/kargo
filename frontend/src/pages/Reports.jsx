@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore, money, fmtDateTime, branchName, localYmd } from '../data/store.js'
 import { PAYMENT_TYPES, SHIPMENT_STATES } from '../data/seed.js'
-import { Card, DataTable, Field, Select, Badge, downloadCsv, toast } from '../components/ui.jsx'
+import { Card, DataTable, Field, Select, Badge, PageHeader, downloadCsv, toast } from '../components/ui.jsx'
 
 const TYPES = ['Reporte de Envíos', 'Reporte de Entregas', 'Reporte de Manifiestos', 'Reporte de Gastos e ingresos', 'Reporte de Caja']
 const RANGES = ['Hoy', 'Ayer', 'Últimos 7 días', 'Este mes', 'Personalizado']
@@ -98,28 +98,27 @@ export default function Reports() {
 
   return (
     <>
-      <h1 className="h-page">Informes</h1>
-      {!hidden ? (
-        <Card>
-          <form onSubmit={run}>
-            <div className="grid3">
-              <Field label="Tipo de reporte" required><Select value={f.type} onChange={(v) => set({ type: v })} options={TYPES} placeholder={null} /></Field>
-              <Field label="Agencia"><Select value={f.branch} onChange={(v) => set({ branch: v, user: '' })} options={s.branches.map((b) => ({ value: b.id, label: b.name }))} /></Field>
-              <Field label="Usuarios de sucursal"><Select value={f.user} onChange={(v) => set({ user: v })} options={users.map((u) => ({ value: u.id, label: u.name }))} /></Field>
-              <Field label="Estado"><Select value={f.status} onChange={(v) => set({ status: v })} options={SHIPMENT_STATES} placeholder="Todos" /></Field>
-              <Field label="Tipo de pago"><Select value={f.payment} onChange={(v) => set({ payment: v })} options={PAYMENT_TYPES} placeholder="Todos" /></Field>
-              <Field label="Rango de fechas"><Select value={f.range} onChange={(v) => set({ range: v })} options={RANGES} placeholder={null} /></Field>
-              {f.range === 'Personalizado' && <>
-                <Field label="Desde"><input type="date" value={f.from} onChange={(e) => set({ from: e.target.value })} /></Field>
-                <Field label="Hasta"><input type="date" value={f.to} onChange={(e) => set({ to: e.target.value })} /></Field>
-              </>}
-            </div>
-            <div className="row end"><button className="btn red" type="submit">Ejecutar Reporte</button></div>
+      <PageHeader title="Informes" />
+      <Card className="report-card">
+        {!hidden && (
+          <form onSubmit={run} className="form-h">
+            <Field label="Tipo de reporte" required><Select value={f.type} onChange={(v) => set({ type: v })} options={TYPES} placeholder={null} /></Field>
+            <Field label="Agencia"><Select value={f.branch} onChange={(v) => set({ branch: v, user: '' })} options={s.branches.map((b) => ({ value: b.id, label: b.name }))} /></Field>
+            <Field label="Usuarios de sucursal"><Select value={f.user} onChange={(v) => set({ user: v })} options={users.map((u) => ({ value: u.id, label: u.name }))} /></Field>
+            <Field label="Estado"><Select value={f.status} onChange={(v) => set({ status: v })} options={SHIPMENT_STATES} placeholder="Todos" /></Field>
+            <Field label="Tipo de pago"><Select value={f.payment} onChange={(v) => set({ payment: v })} options={PAYMENT_TYPES} placeholder="Todos" /></Field>
+            <Field label="Rango de fechas"><Select value={f.range} onChange={(v) => set({ range: v })} options={RANGES} placeholder={null} /></Field>
+            {f.range === 'Personalizado' && <>
+              <Field label="Desde"><input type="date" value={f.from} onChange={(e) => set({ from: e.target.value })} /></Field>
+              <Field label="Hasta"><input type="date" value={f.to} onChange={(e) => set({ to: e.target.value })} /></Field>
+            </>}
+            <button className="btn orange report-run" type="submit">Ejecutar Reporte</button>
           </form>
-        </Card>
-      ) : (
-        <button className="link center-link" onClick={() => setHidden(false)}>&lt;&lt; Mostrar las opciones anteriores &gt;&gt;</button>
-      )}
+        )}
+        <button type="button" className="toggle-bar" onClick={() => setHidden(!hidden)}>
+          &lt;&lt; {hidden ? 'Mostrar' : 'Ocultar'} las opciones anteriores &gt;&gt;
+        </button>
+      </Card>
       {result && (
         <Card title={`${result.type} · ${result.range[0] || '…'} a ${result.range[1] || '…'}`} actions={
           <div className="row gap">

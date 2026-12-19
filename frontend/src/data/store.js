@@ -3,7 +3,7 @@
 // - Con VITE_API_URL: los datos son compartidos y viven en el backend de kargo
 //   (backend/). El navegador guarda solo su sesión; cada cambio se envía a la API.
 import { useSyncExternalStore } from 'react'
-import { seed, ALL_PRIVILEGES, LEGACY_PRIVILEGES } from './seed.js'
+import { seed, ALL_PRIVILEGES, LEGACY_PRIVILEGES, MIGRATION_PRIVILEGES } from './seed.js'
 
 const KEY = 'kargo-sandbox-v1'
 const SESSION_KEY = 'kargo-session'
@@ -23,6 +23,14 @@ function migrate(s) {
   s.roles = (s.roles || []).map((r) => r.privileges.some((p) => LEGACY_PRIVILEGES[p])
     ? { ...r, privileges: r.id === 'r1' ? [...ALL_PRIVILEGES] : [...new Set(r.privileges.flatMap((p) => LEGACY_PRIVILEGES[p] || (ALL_PRIVILEGES.includes(p) ? [p] : [])))] }
     : r)
+  // Datos guardados antes de la sección Migración: una sola vez, se dan sus privilegios
+  // (Admin: ver e importar; Vendedor y Branch Manager: ver y entregar)
+  if (!s.migrated) {
+    s.migrated = []
+    s.migrationBatches = []
+    const add = { r1: MIGRATION_PRIVILEGES, r2: ['Show Migration Tab'], r3: ['Show Migration Tab'] }
+    s.roles = s.roles.map((r) => add[r.id] ? { ...r, privileges: [...new Set([...r.privileges, ...add[r.id]])] } : r)
+  }
   return s
 }
 
@@ -231,7 +239,8 @@ export const statusClass = (st) => ({
   Origen: 'b-gray', 'En ruta': 'b-blue', Destino: 'b-amber', Entregado: 'b-green', Anulado: 'b-red',
   Creado: 'b-gray', Recibido: 'b-green', 'Recibido parcial': 'b-amber',
   Active: 'b-green', Inactive: 'b-red', Activo: 'b-green', Inactivo: 'b-red',
-  Pendiente: 'b-amber', Enviado: 'b-green', Error: 'b-red', Aceptado: 'b-green', Anulada: 'b-red'
+  Pendiente: 'b-amber', Enviado: 'b-green', Error: 'b-red', Aceptado: 'b-green', Anulada: 'b-red',
+  Pending: 'b-amber', Sent: 'b-green'
 }[st] || 'b-gray')
 
 // Fecha local AAAA-MM-DD (no UTC: en Lima de noche toISOString ya marca el día siguiente)

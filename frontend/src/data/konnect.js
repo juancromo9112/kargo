@@ -14,7 +14,8 @@
 */
 import { getState, setState } from './store.js'
 
-export const KONNECT_DEFAULT_URL = 'https://konnect-u7gv.onrender.com'
+// En local se puede apuntar a otro konnect con VITE_KONNECT_URL en frontend/.env.local
+export const KONNECT_DEFAULT_URL = import.meta.env.VITE_KONNECT_URL || 'https://konnect-u7gv.onrender.com'
 const TIMEOUT_MS = 70000 // Render puede tardar en despertar
 
 export const konnectOn = (s) => !!s.konnect?.enabled
@@ -34,6 +35,57 @@ async function get(path) {
   } catch (e) {
     throw new Error(e.name === 'AbortError' ? 'konnect no respondió a tiempo' : e.message || 'No se pudo conectar con konnect')
   } finally { clearTimeout(t) }
+}
+
+/*
+  Usuarios de konnect → kargo (solo agrega).
+  GET /api/usuarios (sin contraseñas) y GET /api/sucursales. Un usuario de konnect que ya está en
+  kargo (por su id de konnect o por el mismo nombre de usuario) se deja tal cual: la sincronización
+  nunca cambia nombre, agencia, rol ni nada de lo que se haya ajustado en kargo. Los nuevos quedan
+  como usuarios de kargo, sin contraseña: se les asigna con «Restablecer contraseña».
+*/
+// Rol de konnect → rol de kargo
+const KONNECT_ROLE = { chairman: 'r1', administrator: 'r1', field_officer: 'r3', corporate_company: 'r5', vendedor: 'r2', vendedor_con_cambios: 'r2' }
+
+// Agencia de kargo para una sucursal de konnect: mismo nombre, o la agencia (de konnect primero) de esa ciudad
+function branchForSucursal(s, nombre) {
+  const t = norm(nombre)
+  if (!t) return ''
+  const byName = s.branches.find((b) => norm(b.name) === t)
+  if (byName) return byName.id
+  const city = s.cities.find((c) => norm(c.name) === t)
+  if (!city) return ''
+  const inCity = s.branches.filter((b) => b.cityId === city.id && b.status === 'Active')
+  return (inCity.find((b) => b.id.startsWith('k-')) || inCity[0])?.id || ''
+}
+
+export async function syncKonnectUsers() {
+  const [{ usuarios = [] }, { sucursales = [] }] = await Promise.all([get('/api/usuarios'), get('/api/sucursales')])
+  const sucName = new Map(sucursales.map((x) => [Number(x.id), x.nombre]))
+  const s = getState()
+  const known = new Set(s.users.filter((u) => u.konnectId != null).map((u) => String(u.konnectId)))
+  const taken = new Set(s.users.map((u) => String(u.username || '').toLowerCase()))
+  const added = []
+  let existing = 0
+  for (const k of usuarios) {
+    if (k?.id == null) continue
+    const username = String(k.username || '').trim().toLowerCase()
+    if (known.has(String(k.id)) || (username && taken.has(username))) { existing++; continue }
+    if (!/^[a-z0-9._-]{3,}$/.test(username)) continue // kargo no admite ese nombre de usuario
+    const sucursal = sucName.get(Number(k.sucursalId)) || ''
+    added.push({
+      id: `k-u-${k.id}`, konnectId: k.id, name: String(k.nombre || username).trim(), username, password: null,
+      email: '', phone: '-', roleId: KONNECT_ROLE[k.rol] || 'r2', branchId: branchForSucursal(s, sucursal),
+      konnectSucursal: sucursal, syncedAt: new Date().toISOString()
+    })
+    taken.add(username)
+  }
+  const skipped = usuarios.length - added.length - existing
+  if (added.length) {
+    setState((st) => ({ users: [...st.users, ...added] }),
+      { module: 'Usuarios', action: 'Usuarios sincronizados desde konnect', record: 'konnect /api/usuarios', after: `${added.length} nuevos: ${added.map((u) => u.username).join(', ')}` })
+  }
+  return { added, existing, skipped, noBranch: added.filter((u) => !u.branchId).length }
 }
 
 // Ciudades de la ruta de un servicio, en orden de viaje
@@ -140,6 +192,19 @@ export function servicesOn(s, fecha) {
       dispatched: !!disp, source: 'konnect'
     }
   })
+}
+
+/**
+ * Nombre del servicio tal como se elige al crear la encomienda con GRT: con konnect es su nombre
+ * (p. ej. «LIMA-TRUJILLO 15:00»); los servicios de práctica se nombran igual, ORIGEN-DESTINO HH:MM.
+ */
+export function serviceLabel(s, sv, serviceId) {
+  const x = sv || s.services.find((v) => String(v.id) === String(serviceId))
+  if (!x) return serviceId || '-'
+  if (x.source === 'konnect' || x.name) return x.name || x.number || x.id
+  const city = (id) => s.cities.find((c) => c.id === id)?.name || ''
+  const o = city(x.originCityId), d = city(x.finalDestCityId || x.destCityId)
+  return o && d ? `${o}-${d} ${x.time || ''}`.trim().toUpperCase() : x.number || x.id
 }
 
 // ¿La salida pasa por el origen y luego por el destino?

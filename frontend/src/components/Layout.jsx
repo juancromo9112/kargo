@@ -11,6 +11,7 @@ export const MENU = [
   { label: 'Nuevo Manifiesto', to: '/new-manifest', icon: 'bus', priv: 'Show Manifest Tab' },
   { label: 'Recepción de Manifiesto', to: '/receipt-manifest', icon: 'inbox', priv: 'Show Receipt Manifest Tab' },
   { label: 'Depósito', to: '/warehouse', icon: 'store', priv: 'Show Storage Tab' },
+  { label: 'Migración', to: '/migration', icon: 'migrate', priv: 'Show Migration Tab' },
   { label: 'Gastos e ingresos', to: '/expense-income', icon: 'cash', priv: 'Allow access to register Expense and Income' },
   { label: 'Torre de control', to: '/control-tower', icon: 'tower', priv: 'Show Control Tower Tab' },
   {
@@ -28,17 +29,18 @@ export const MENU = [
 
 // Subsecciones de Configuración (barra lateral derecha)
 export const CONFIG_LINKS = [
-  { label: 'Configuración de Cuenta', to: '/account-configuration', priv: 'Show Account Configuration Tab' },
-  { label: 'Configuración de tarifas', to: '/rate-configurations', priv: 'Show Rate Tab' },
-  { label: 'Configuración de Ventanillas', to: '/manage/counter-configuration', priv: 'Activate Counter Module' },
-  { label: 'Tipos de pago', to: '/manage/payment-types', priv: 'Can See Manage Payment Type' },
-  { label: 'Términos y Condiciones', to: '/manage/terms-and-conditions', priv: 'Can Manage Terms and Conditions' },
-  { label: 'Tipo de Servico', to: '/manage/service-type', priv: 'Show General Configuration Tab' },
-  { label: 'Lista de gastos/ingresos', to: '/manage/expense-income-list', priv: 'Allow access to manage the Expense/Income List' },
+  { label: 'Account Configuration', to: '/account-configuration', priv: 'Show Account Configuration Tab' },
+  { label: 'System Configuration', to: '/manage/system-configuration', priv: 'Can Access System Config' },
+  { label: 'Rate Configuration', to: '/rate-configurations', priv: 'Show Rate Tab' },
+  { label: 'Counter Configuration', to: '/manage/counter-configuration', priv: 'Activate Counter Module' },
+  { label: 'Payment Types', to: '/manage/payment-types', priv: 'Can See Manage Payment Type' },
+  { label: 'Terms and Conditions', to: '/manage/terms-and-conditions', priv: 'Can Manage Terms and Conditions' },
+  { label: 'Service Types', to: '/manage/service-type', priv: 'Show General Configuration Tab' },
+  { label: 'Expense/Income List', to: '/manage/expense-income-list', priv: 'Allow access to manage the Expense/Income List' },
   { label: 'Roles', to: '/roles', priv: 'Show Role Tab' },
-  { label: 'Registro de auditoría', to: '/manage/audit-log', priv: 'Can Access Audit History' },
-  { label: 'Sincronización de Reporte Contable', to: '/manage/accounting-report-sync', priv: 'Can access Accounting Report Sync' },
-  { label: 'Series y Correlativos', to: '/series-and-correlatives', priv: 'Show Series Tab' }
+  { label: 'Audit Log', to: '/manage/audit-log', priv: 'Can Access Audit History' },
+  { label: 'Accounting Report Sync', to: '/manage/accounting-report-sync', priv: 'Can access Accounting Report Sync' },
+  { label: 'Series and Correlatives', to: '/series-and-correlatives', priv: 'Show Series Tab' }
 ]
 
 const PATHS = {
@@ -48,6 +50,7 @@ const PATHS = {
   bus: 'M5 16V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v10M5 16h14M5 16v3m14-3v3M5 10h14M8 13h.01M16 13h.01',
   inbox: 'M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6l2-8Z',
   store: 'M3 9l2-5h14l2 5M3 9v11h18V9M3 9h18M9 20v-6h6v6',
+  migrate: 'M4 7h12m0 0-3-3m3 3-3 3M20 17H8m0 0 3-3m-3 3 3 3',
   cash: 'M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
   tower: 'M12 3v18M8 21h8M5 8a7 7 0 0 1 14 0M8 9a4 4 0 0 1 8 0',
   gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7-3 2-1-2-4-2 1-2-1V3H9v2L7 6 5 5 3 9l2 1v4l-2 1 2 4 2-1 2 1v2h6v-2l2-1 2 1 2-4-2-1Z',

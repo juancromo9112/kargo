@@ -1,5 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { statusClass } from '../data/store.js'
+
+// Idioma de los componentes compartidos. La app está en español; Configuración envuelve sus páginas con «en».
+export const LangContext = createContext('es')
+const UI_TEXT = {
+  es: { select: 'Seleccionar', empty: 'No se encontraron datos', perPage: 'Por página:', of: (n) => `De ${n} Artículos`, prev: 'Previo', next: 'Siguiente', close: 'Cerrar', edit: 'Editar' },
+  en: { select: 'Select', empty: 'No data found', perPage: 'Per page:', of: (n) => `Of ${n} items`, prev: 'Previous', next: 'Next', close: 'Close', edit: 'Edit' }
+}
+const useUiText = () => UI_TEXT[useContext(LangContext)] || UI_TEXT.es
 
 export function PageHeader({ title, subtitle, children }) {
   return (
@@ -41,7 +49,9 @@ export function Field({ label, required, children, className = '' }) {
   )
 }
 
-export function Select({ value, onChange, options, placeholder = 'Seleccionar', ...rest }) {
+export function Select({ value, onChange, options, placeholder, ...rest }) {
+  const tx = useUiText()
+  if (placeholder === undefined) placeholder = tx.select
   return (
     <select value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...rest}>
       {placeholder !== null && <option value="">{placeholder}</option>}
@@ -52,7 +62,8 @@ export function Select({ value, onChange, options, placeholder = 'Seleccionar', 
   )
 }
 
-export function Modal({ title, onClose, children, footer, wide, width, footerCenter }) {
+export function Modal({ title, onClose, children, footer, wide, width, footerCenter, headerExtra }) {
+  const tx = useUiText()
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', k)
@@ -62,8 +73,8 @@ export function Modal({ title, onClose, children, footer, wide, width, footerCen
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''}`} style={width ? { width: `min(${width}px, 100%)` } : undefined} role="dialog" aria-label={title}>
         <header className="modal-h">
-          <h3>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="Cerrar">✕</button>
+          <div className="modal-title"><h3>{title}</h3>{headerExtra}</div>
+          <button className="icon-btn" onClick={onClose} aria-label={tx.close}>✕</button>
         </header>
         <div className="modal-b">{children}</div>
         {footer && <footer className={`modal-f ${footerCenter ? 'center' : ''}`}>{footer}</footer>}
@@ -73,7 +84,8 @@ export function Modal({ title, onClose, children, footer, wide, width, footerCen
 }
 
 // Tabla con paginación «Por página / De N Artículos / Previo 1 2 3 Siguiente», como en kargo.
-export function DataTable({ columns, rows, empty = 'No se encontraron datos', pageSizes = [5, 10, 20, 50], initialSize = 10, rowKey = (r, i) => r.id || r.code || i }) {
+export function DataTable({ columns, rows, empty, pageSizes = [5, 10, 20, 50], initialSize = 10, rowKey = (r, i) => r.id || r.code || i }) {
+  const tx = useUiText()
   const [size, setSize] = useState(initialSize)
   const [page, setPage] = useState(1)
   const pages = Math.max(1, Math.ceil(rows.length / size))
@@ -89,7 +101,7 @@ export function DataTable({ columns, rows, empty = 'No se encontraron datos', pa
         </thead>
         <tbody>
           {view.length === 0 && (
-            <tr><td colSpan={columns.length} className="empty">{empty}</td></tr>
+            <tr><td colSpan={columns.length} className="empty">{empty ?? tx.empty}</td></tr>
           )}
           {view.map((r, i) => (
             <tr key={rowKey(r, i)}>
@@ -101,16 +113,16 @@ export function DataTable({ columns, rows, empty = 'No se encontraron datos', pa
       {rows.length > 0 && (
         <div className="pager">
           <div className="row gap">
-            <span className="muted">Por página:</span>
+            <span className="muted">{tx.perPage}</span>
             <select value={size} onChange={(e) => { setSize(+e.target.value); setPage(1) }}>
               {pageSizes.map((n) => <option key={n}>{n}</option>)}
             </select>
-            <span className="muted">De {rows.length} Artículos</span>
+            <span className="muted">{tx.of(rows.length)}</span>
           </div>
           <div className="row">
-            <button className="pg" disabled={page === 1} onClick={() => setPage(page - 1)}>Previo</button>
+            <button className="pg" disabled={page === 1} onClick={() => setPage(page - 1)}>{tx.prev}</button>
             {nums.map((n) => <button key={n} className={`pg ${n === page ? 'on' : ''}`} onClick={() => setPage(n)}>{n}</button>)}
-            <button className="pg" disabled={page === pages} onClick={() => setPage(page + 1)}>Siguiente</button>
+            <button className="pg" disabled={page === pages} onClick={() => setPage(page + 1)}>{tx.next}</button>
           </div>
         </div>
       )}
@@ -162,7 +174,9 @@ export function downloadCsv(name, columns, rows) {
 }
 
 // Botón de acción «Editar» como ícono (lápiz) en el naranja del proyecto
-export function EditButton({ onClick, title = 'Editar' }) {
+export function EditButton({ onClick, title }) {
+  const tx = useUiText()
+  if (title === undefined) title = tx.edit
   return (
     <button type="button" className="icon-action edit" onClick={onClick} title={title} aria-label={title}>
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -10,7 +10,9 @@ const iso = (daysAgo, h = 10, m = 0) => {
 export const ID_TYPES = ['DNI', 'RUC', 'Carnet de extranjería', 'Pasaporte']
 export const PAYMENT_TYPES = ['Efectivo', 'Tarjeta', 'Por pagar', 'Yape', 'Transferencia', 'Plin']
 export const SHIPMENT_STATES = ['Origen', 'En ruta', 'Destino', 'Entregado', 'Anulado']
-// Privilegios tal como aparecen en kargo › Roles › Asignar Privilegios (5 grupos)
+// Migración: ver y entregar las encomiendas migradas / importar y quitar lotes
+export const MIGRATION_PRIVILEGES = ['Show Migration Tab', 'Can Import Migration']
+// Privilegios tal como aparecen en kargo › Roles › Asignar Privilegios (5 grupos + Migración)
 export const PRIVILEGE_GROUPS = [
   { name: 'Gestionar', items: [
     'Show User Tab', 'Show Role Tab', 'Show Destination Tab', 'Show Branch Tab', 'Show Sync Destinations From Konnect',
@@ -31,6 +33,7 @@ export const PRIVILEGE_GROUPS = [
     'Hide Luggage Dimensions / Show Comments', 'Allow to select past dates in the Shipment service selection',
     'Can assign new Consignee for the Shipment', 'Hide Preload field in Shipment creation'
   ] },
+  { name: 'Migración', items: MIGRATION_PRIVILEGES },
   { name: 'Manifiesto', items: [
     'Show Manifest Tab', 'Show Receipt Manifest Tab', 'Allow to Create Manifest with Private Vehicle', 'Allow Receipt of Any Manifest in City',
     'Allow Delete Manifest with GRE', 'Can access to generate GRE', 'Can See Other Branch Manifest', 'Can Access Manifest Actions In Control Tower',
@@ -74,8 +77,8 @@ export function seed() {
 
   const roles = [
     { id: 'r1', name: 'Admin', privileges: [...ALL_PRIVILEGES] },
-    { id: 'r2', name: 'Vendedor', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Manifest Tab', 'Show Receipt Manifest Tab', 'Show Storage Tab', 'Allow access to register Expense and Income', 'Show Control Tower Tab', 'Allow to show in journey services', 'Can access to generate GRE'] },
-    { id: 'r3', name: 'Branch Manager', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Manifest Tab', 'Show Receipt Manifest Tab', 'Show Storage Tab', 'Allow access to register Expense and Income', 'Show Control Tower Tab', 'Allow to show in journey services', 'Can access to generate GRE', 'Can See Other Branch Shipments', 'Can See Other Branch Manifest', 'Show Report Tab', 'Shipment Report', 'Counter Collection Report', 'To Be Paid Shipments Report'] },
+    { id: 'r2', name: 'Vendedor', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Manifest Tab', 'Show Receipt Manifest Tab', 'Show Storage Tab', 'Show Migration Tab','Allow access to register Expense and Income', 'Show Control Tower Tab', 'Allow to show in journey services', 'Can access to generate GRE'] },
+    { id: 'r3', name: 'Branch Manager', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Manifest Tab', 'Show Receipt Manifest Tab', 'Show Storage Tab', 'Show Migration Tab','Allow access to register Expense and Income', 'Show Control Tower Tab', 'Allow to show in journey services', 'Can access to generate GRE', 'Can See Other Branch Shipments', 'Can See Other Branch Manifest', 'Show Report Tab', 'Shipment Report', 'Counter Collection Report', 'To Be Paid Shipments Report'] },
     { id: 'r4', name: 'Accountant', privileges: ['Show Report Tab', 'Shipment Report', 'Counter Collection Report', 'To Be Paid Shipments Report', 'Detailed Accountable Report', 'Allow access to register Expense and Income', 'Allow access to see other users Expense and Income', 'Allow User to access Electronic Invoicing Control', 'Can access Accounting Report Sync'] },
     { id: 'r5', name: 'Comisionista', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Storage Tab'] }
   ]
@@ -159,8 +162,10 @@ export function seed() {
     company: { name: 'Empresa Demo de Transportes', language: 'Español', currency: 'PEN - Peruvian Sol', dateFormat: 'DD/MM/YYYY (15/03/2024)', timeFormat: '24 Hour (23:59)', timezone: 'Lima (-05:00)', status: 'Active', createdAt: iso(120), updatedAt: iso(60) },
     cities, branches, roles, users, serviceTypes, services, series, shipments, manifests,
     // Vínculo con konnect: destinos, servicios, buses y despacho se leen de su API
-    konnect: { enabled: true, baseUrl: 'https://konnect-u7gv.onrender.com', syncedAt: null, schedules: [], buses: [], byDate: {} },
+    konnect: { enabled: true, baseUrl: (import.meta.env || {}).VITE_KONNECT_URL || 'https://konnect-u7gv.onrender.com', syncedAt: null, schedules: [], buses: [], byDate: {} },
     transactions: [],
+    // Migración: encomiendas importadas del sistema anterior de un operador, y sus lotes
+    migrated: [], migrationBatches: [],
     expenseCategories: [
       { id: 'e1', kind: 'Gasto', name: 'Movilidad', description: 'Taxis y traslados', status: 'Active', createdAt: iso(30) },
       { id: 'e2', kind: 'Gasto', name: 'Útiles de oficina', description: 'Papel, cinta, etiquetas', status: 'Active', createdAt: iso(30) },

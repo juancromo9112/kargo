@@ -9,6 +9,7 @@ import Inventory from './pages/Inventory.jsx'
 import NewManifest from './pages/NewManifest.jsx'
 import ReceiptManifest from './pages/ReceiptManifest.jsx'
 import Warehouse from './pages/Warehouse.jsx'
+import Migration from './pages/Migration.jsx'
 import ExpenseIncome from './pages/ExpenseIncome.jsx'
 import ControlTower from './pages/ControlTower.jsx'
 import Reports from './pages/Reports.jsx'
@@ -46,6 +47,7 @@ export default function App() {
           <Route path="/new-manifest" element={<NewManifest />} />
           <Route path="/receipt-manifest" element={<ReceiptManifest />} />
           <Route path="/warehouse" element={<Warehouse />} />
+          <Route path="/migration" element={<Migration />} />
           <Route path="/expense-income" element={<ExpenseIncome />} />
           <Route path="/control-tower" element={<ControlTower />} />
           <Route path="/users" element={<Admin.Users />} />
@@ -54,6 +56,7 @@ export default function App() {
           <Route path="/reports" element={<Reports />} />
           <Route element={<Config.ConfigShell />}>
             <Route path="/account-configuration" element={<Admin.Accounts />} />
+            <Route path="/manage/system-configuration" element={<Admin.SystemConfig />} />
             <Route path="/rate-configurations" element={<Config.Rates />} />
             <Route path="/manage/counter-configuration" element={<Config.Counters />} />
             <Route path="/manage/payment-types" element={<Config.PaymentTypes />} />

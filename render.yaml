@@ -1,0 +1,21 @@
+# Blueprint de Render: kargo como sitio estático (el frontend React está en /frontend).
+# En Render: New › Blueprint › este repositorio. Crea el servicio «kargo».
+services:
+  - type: web
+    name: kargo
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    pullRequestPreviewsEnabled: false
+    envVars:
+      # URL del backend de konnect (sin «/» final). Se lee al compilar.
+      - key: VITE_KONNECT_URL
+        value: https://konnect-u7gv.onrender.com
+      - key: NODE_VERSION
+        value: "22"
+    # react-router: cualquier ruta (p. ej. /migration) sirve index.html
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

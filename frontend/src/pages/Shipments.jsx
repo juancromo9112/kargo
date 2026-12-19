@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useStore, setState, getState, shipmentCode, split, money, branchName, takeCorrelative, uid, fmtDateTime, localYmd, can } from '../data/store.js'
 import { ID_TYPES } from '../data/seed.js'
 import { Card, Field, Select, Modal, toast } from '../components/ui.jsx'
-import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves } from '../data/konnect.js'
+import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel } from '../data/konnect.js'
 
 /*
   Nuevo envío: mismo flujo que la lección «Crear encomiendas» de la Librería.
@@ -86,12 +86,18 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
       <div className="ticket print-area">
         <h3>{s.company.operatorName || s.company.name}</h3>
         {s.company.ruc && <p className="c"><b>RUC:</b> {s.company.ruc}</p>}
-        <p className="c">{branchName(s, shipment.originBranchId)}</p>
-        <p className="c"><strong>{shipment.docNumber ? `${shipment.docType === 'Factura' ? 'FACTURA' : 'BOLETA'} ELECTRÓNICA ${shipment.docNumber}` : 'POR PAGAR · comprobante al entregar'}</strong></p>
+        <p className="c">{shipment.originLabel || branchName(s, shipment.originBranchId)}</p>
+        <p className="c"><strong>{shipment.docNumber ? `${shipment.docType === 'Factura' ? 'FACTURA' : 'BOLETA'} ELECTRÓNICA ${shipment.docNumber}` : !shipment.paid ? 'POR PAGAR · comprobante al entregar' : shipment.legacy ? 'PAGADO EN EL SISTEMA ANTERIOR' : `${shipment.docType === 'Factura' ? 'FACTURA' : 'BOLETA'} ELECTRÓNICA`}</strong></p>
+        {shipment.legacy && <p className="c">Encomienda migrada de {shipment.legacy.operator || 'sistema anterior'}{shipment.legacy.issuedDoc && shipment.collectedAt ? ` · comprobante de origen ${shipment.legacy.issuedDoc}` : ''}</p>}
         <hr />
         <p><b>N° OT:</b> {shipment.code}</p>
         <p><b>Tipo de pago:</b> {shipment.paymentType.toUpperCase()}</p>
         {!shipment.paid && <p><b>Cobro:</b> en destino, al entregar la encomienda</p>}
+        {shipment.collectedAt && <p><b>Cobrado en destino:</b> {fmtDateTime(shipment.collectedAt)} · {branchName(s, shipment.destBranchId)}</p>}
+        {shipment.billing && <>
+          <p><b>{shipment.docType === 'Factura' ? 'Razón social' : 'Cliente'}:</b> {shipment.billing.name} ({shipment.billing.idType} {shipment.billing.doc})</p>
+          {shipment.billing.address && <p><b>Dirección fiscal:</b> {shipment.billing.address}</p>}
+        </>}
         <p><b>Fecha de emisión:</b> {fmtDateTime(shipment.createdAt)}</p>
         <hr />
         <p><b>Remitente:</b> {shipment.sender.name} ({shipment.sender.idType} {shipment.sender.doc})</p>
@@ -100,7 +106,7 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
         {extras.map((p) => <p key={p.doc}><b>También recibe:</b> {p.name} ({p.idType || 'Doc.'} {p.doc})</p>)}
         <p><b>Destino:</b> {branchName(s, shipment.destBranchId)}</p>
         {shipment.homeDelivery && <p><b>Entrega a domicilio:</b> {shipment.homeDelivery.address}</p>}
-        {sv && <p><b>Servicio:</b> {sv.number || sv.id}{sv.date ? ` · ${sv.date.split('-').reverse().join('/')}` : ''} · {sv.time} · Bus {sv.bus || '-'} ({sv.plate || '-'})</p>}
+        {sv && <p><b>Servicio:</b> {serviceLabel(s, sv)}{sv.date ? ` · ${sv.date.split('-').reverse().join('/')}` : ''} · {sv.time} · Bus {sv.bus || '-'} ({sv.plate || '-'})</p>}
         <hr />
         {shipment.items.map((i) => <p key={i.id} className="row between"><span>{i.qty} × {i.desc}{i.weight ? ` (${i.weight} kg)` : ''}</span><span>{money(i.price)}</span></p>)}
         {shipment.homeCharge > 0 && <p className="row between"><span>Domicilio</span><span>{money(shipment.homeCharge)}</span></p>}
@@ -117,7 +123,7 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
 }
 
 /* ---------- Guía de remisión del transportista ---------- */
-function GrtDoc({ shipment, onClose }) {
+export function GrtDoc({ shipment, onClose }) {
   const s = useStore()
   const sv = shipment.service || s.services.find((x) => x.id === shipment.serviceId)
   const weight = shipment.items.reduce((a, i) => a + (+i.weight || 0) * (+i.qty || 1), 0)
@@ -239,7 +245,7 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
             <tbody>
               {list.map((sv) => (
                 <tr key={sv.id} className={`${picked === sv.id ? 'row-on' : ''} ${ready(sv) ? '' : 'row-off'}`} onClick={() => pick(sv)} style={{ cursor: ready(sv) ? 'pointer' : 'not-allowed' }} title={ready(sv) ? undefined : 'konnect aún no despacha esta salida (sin bus ni conductor)'}>
-                  <td>{sv.number || sv.id}{sv.source === 'konnect' && <span className="konnect-tag">konnect</span>}</td>
+                  <td>{serviceLabel(s, sv)}{sv.source === 'konnect' && <span className="konnect-tag">konnect</span>}</td>
                   <td title={`Recorrido del bus: ${(sv.stopCityIds || []).map((c) => s.cities.find((x) => x.id === c)?.name).join(' → ')}`}>{s.cities.find((x) => x.id === originCityId)?.name} → {s.cities.find((x) => x.id === destCityId)?.name}</td>
                   <td>{sv.time}{sv.delay ? <small className="muted"> ({sv.delay > 0 ? '+' : ''}{sv.delay} min)</small> : ''}</td>
                   <td>{s.serviceTypes.find((t) => t.id === sv.serviceTypeId)?.name || '-'}</td>
@@ -383,7 +389,7 @@ export default function Shipments() {
       const mc = takeCorrelative({ ...st, series }, me.branchId, 'Manifiesto')
       series = mc.series
       m = {
-        code: mc.number || `ME-${sv.id}`, type: 'Bus', serviceId: sv.id, service: sv, originBranchId: me.branchId, originCityId: myBranch.cityId, destCityId,
+        code: mc.number || `ME-${sv.id}`, createdBy: me.name, type: 'Bus', serviceId: sv.id, service: sv, originBranchId: me.branchId, originCityId: myBranch.cityId, destCityId,
         date: new Date().toISOString(), travelDate: sv.date, driver1: sv.crew?.[0] || '-', driver2: sv.crew?.[1] || '-', vehicle: sv.plate || '-',
         shipmentCodes: [result.code], status: 'Creado', receivedAt: null, receivedCodes: []
       }
@@ -411,7 +417,7 @@ export default function Shipments() {
         <h2>Encomienda creada</h2>
         <p>
           Envío <strong>{result.code}</strong> de {myBranch.name} a {branchName(s, result.destBranchId)}
-          {result.grtNumber ? <> con su GRT <strong>{result.grtNumber}</strong>, en el manifiesto <strong>{result.manifestCode}</strong> del servicio {result.service?.number || result.serviceId}{result.service?.date ? ` del ${result.service.date.split('-').reverse().join('/')}` : ''}.</> : '.'}
+          {result.grtNumber ? <> con su GRT <strong>{result.grtNumber}</strong>, en el manifiesto <strong>{result.manifestCode}</strong> del servicio {serviceLabel(s, result.service, result.serviceId)}{result.service?.date ? ` del ${result.service.date.split('-').reverse().join('/')}` : ''}.</> : '.'}
         </p>
         <div className="row gap center">
           <button className="btn ghost" onClick={() => setStage('receipt-again')}>Ver comprobante</button>
@@ -547,7 +553,7 @@ export default function Shipments() {
           </div>
           {withGrt && service && (
             <p className="service-info">
-              <span><b>Servicio:</b> {service.number || service.id} · {service.date ? `${service.date.split('-').reverse().join('/')} ` : ''}{service.time}{service.source === 'konnect' && <span className="konnect-tag">konnect</span>}</span>
+              <span><b>Servicio:</b> {serviceLabel(s, service)} · {service.date ? `${service.date.split('-').reverse().join('/')} ` : ''}{service.time}{service.source === 'konnect' && <span className="konnect-tag">konnect</span>}</span>
               <span><b>Bus:</b> {service.bus || '-'} ({service.plate || 'sin patente'})</span>
               <span><b>Conductor:</b> {service.crew?.[0] || '-'}</span>
             </p>

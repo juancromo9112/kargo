@@ -2,6 +2,11 @@ import { useState } from 'react'
 import { useStore, setState, getState, fmtDate, branchName } from '../data/store.js'
 import { Card, DataTable, Field, Badge, Modal, PageHeader, toast } from '../components/ui.jsx'
 import { ManifestDetail } from './NewManifest.jsx'
+import ManifestPrint from '../components/ManifestPrint.jsx'
+
+const CHECK = 'm5 12.5 4.5 4.5L19 7.5'
+const PRINT = 'M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z'
+const RmIco = ({ d, size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 
 export default function ReceiptManifest() {
   const s = useStore()
@@ -13,6 +18,7 @@ export default function ReceiptManifest() {
   const [open, setOpen] = useState(null)
   const [checked, setChecked] = useState([])
   const [detail, setDetail] = useState(null)
+  const [printing, setPrinting] = useState(null)
   const city = (id) => s.cities.find((c) => c.id === id)?.name
 
   const rows = s.manifests.filter((m) => m.status !== 'Anulado' && (isAdmin || m.destCityId === myCity) &&
@@ -42,7 +48,7 @@ export default function ReceiptManifest() {
 
   return (
     <>
-      <PageHeader title="Recepción de Envíos" subtitle="Recibir manifiestos y marcar los artículos que han llegado físicamente" />
+      <PageHeader title="Recepción de Envíos" />
       <Card title="Buscar Manifiesto">
         <form className="filters" onSubmit={(e) => { e.preventDefault(); setApplied(q) }}>
           <Field label="Codigo del Manifiesto"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ME001-0000000001" /></Field>
@@ -62,34 +68,78 @@ export default function ReceiptManifest() {
           { label: 'Estado', render: (m) => <Badge>{m.status}</Badge> },
           { label: 'Destino', render: (m) => city(m.destCityId) },
           { label: 'Fecha De Entrega', render: (m) => fmtDate(m.receivedAt) },
-          { label: 'Acciones', render: (m) => (m.status === 'En ruta' || m.status === 'Recibido parcial' || m.status === 'Creado')
-            ? <button className="btn red xs" onClick={() => start(m)}>Recepcionar</button>
-            : <button className="btn ghost xs" onClick={() => setDetail(m)}>Ver</button> }
+          { label: 'Acciones', render: (m) => {
+            const done = m.status === 'Recibido'
+            return (
+              <span className="rm-actions">
+                <button className="btn orange xs" disabled={done} onClick={() => start(m)} title={done ? 'Manifiesto ya recibido' : 'Recepcionar manifiesto'} aria-label="Recepcionar manifiesto"><RmIco d={CHECK} /></button>
+                <button className="btn orange xs" onClick={() => setPrinting(m)} title="Imprimir manifiesto" aria-label="Imprimir manifiesto"><RmIco d={PRINT} /></button>
+              </span>
+            )
+          } }
         ]} />
       </Card>
 
-      {open && (
-        <Modal wide title={`Recepcionar ${open.code}`} onClose={() => setOpen(null)} footer={<>
-          <button className="btn ghost" onClick={() => setOpen(null)}>Cancelar</button>
-          <button className="btn red" onClick={receive}>Confirmar recepción ({checked.length}/{pending.length})</button>
-        </>}>
-          <p className="muted">Marca solo lo que llegó físicamente. Lo que no marques queda pendiente y el manifiesto pasa a «Recibido parcial».</p>
-          <table className="tbl">
-            <thead><tr>
-              <th><input type="checkbox" aria-label="Marcar todo" checked={checked.length === pending.length && pending.length > 0} onChange={(e) => setChecked(e.target.checked ? pending : [])} /></th>
-              <th>Código</th><th>Artículos</th><th>Destinatario</th><th>Sucursal destino</th><th>Pago</th>
-            </tr></thead>
-            <tbody>{s.shipments.filter((x) => pending.includes(x.code)).map((x) => (
-              <tr key={x.code}>
-                <td><input type="checkbox" checked={checked.includes(x.code)} onChange={(e) => setChecked(e.target.checked ? [...checked, x.code] : checked.filter((c) => c !== x.code))} /></td>
-                <td>{x.code}</td><td>{x.items.map((i) => `${i.qty} ${i.desc}`).join(', ')}</td><td>{x.receiver.name}</td>
-                <td>{branchName(s, x.destBranchId)}</td><td>{x.paid ? 'Pagado' : 'Por pagar'}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </Modal>
-      )}
+      {open && (() => {
+        const ships = s.shipments.filter((x) => pending.includes(x.code))
+        const originBranch = s.branches.find((b) => b.id === open.originBranchId)
+        const destBranch = s.branches.find((b) => b.id === ships[0]?.destBranchId) || s.branches.find((b) => b.cityId === open.destCityId)
+        const where = (cityId, b) => `${city(cityId) || '-'} | ${b?.name || '-'}`
+        const items = ships.flatMap((x) => x.items.map((i, n) => ({ x, i, code: `${x.code}-${String(n + 1).padStart(2, '0')}` })))
+        const nItems = items.filter((r) => checked.includes(r.x.code)).length
+        const toggle = (code) => setChecked(checked.includes(code) ? checked.filter((c) => c !== code) : [...checked, code])
+        const all = checked.length === pending.length && pending.length > 0
+        return (
+          <Modal wide width={1140} title={`Recepción de Manifiesto ${open.code}`} onClose={() => setOpen(null)}>
+            <section className="rm-box">
+              <h4>Información de Manifiesto</h4>
+              <div className="rm-info">
+                <div><b>Codigo</b>{open.code}</div>
+                <div><b>Origen</b>{where(open.originCityId, originBranch)}</div>
+                <div><b>Destino</b>{where(open.destCityId, destBranch)}</div>
+                <div><b>{open.type === 'Bus' ? 'N° de Bus' : 'Tipo'}</b>{open.type === 'Bus' ? (open.service?.bus || s.services.find((v) => String(v.id) === String(open.serviceId))?.bus || '-') : open.type}</div>
+                <div><b>Conductor</b>{open.driver1 || '-'}</div>
+                <div><b>Placa</b>{open.vehicle || '-'}</div>
+                <div><b>Número de licencia de conducir</b>{open.driverLicense || '-'}</div>
+              </div>
+            </section>
+
+            <section className="rm-box">
+              <div className="row between rm-items-h">
+                <h4>Items en el envío</h4>
+                <button type="button" className="btn red sm" disabled={!pending.length} onClick={() => setChecked(all ? [] : pending)}>{all ? 'Quitar selección' : 'Seleccione todo'}</button>
+              </div>
+              {items.length === 0 && <p className="empty">No quedan encomiendas por recibir en este manifiesto.</p>}
+              {items.map(({ x, i, code }) => {
+                const on = checked.includes(x.code)
+                return (
+                  <label key={code} className={`rm-item ${on ? 'on' : ''}`}>
+                    <div className="rm-item-h">
+                      <input type="checkbox" checked={on} onChange={() => toggle(x.code)} />
+                      <span className="rm-code">{code}</span>
+                      {on && <span className="rm-ok" aria-hidden="true"><RmIco d={CHECK} size={22} /></span>}
+                    </div>
+                    <div className="rm-grid">
+                      <p><b>Origen:</b> {where(open.originCityId, originBranch)}</p>
+                      <p><b>Destino:</b> {where(s.branches.find((b) => b.id === x.destBranchId)?.cityId, s.branches.find((b) => b.id === x.destBranchId))}</p>
+                      <p><b>Código de Envío:</b> {x.code}</p>
+                      <p><b>Descripción:</b> {i.desc}</p>
+                      {x.docNumber && <p><b>Número de folio:</b> {x.docNumber}</p>}
+                    </div>
+                  </label>
+                )
+              })}
+              <div className="rm-bar">
+                <span><RmIco d={CHECK} /> {nItems} {nItems === 1 ? 'Item seleccionado' : 'Items seleccionados'}</span>
+                <button className="btn red" disabled={!checked.length} onClick={receive}>Confirmar</button>
+              </div>
+              {checked.length > 0 && checked.length < pending.length && <p className="muted small">Lo que no marques queda pendiente y el manifiesto pasa a «Recibido parcial».</p>}
+            </section>
+          </Modal>
+        )
+      })()}
       {detail && <ManifestDetail manifest={detail} onClose={() => setDetail(null)} />}
+      {printing && <ManifestPrint manifest={printing} onClose={() => setPrinting(null)} />}
     </>
   )
 }

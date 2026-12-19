@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore, setState, money, fmtDateTime, branchName, localYmd } from '../data/store.js'
 import { SHIPMENT_STATES } from '../data/seed.js'
 import { Card, DataTable, Field, Select, Badge, Modal, toast } from '../components/ui.jsx'
-import { Ticket } from './Shipments.jsx'
+import ShipmentDetail from '../components/ShipmentDetail.jsx'
 
 export const inRange = (iso, from, to) => {
   const d = localYmd(iso)
@@ -68,7 +68,7 @@ export default function Inventory() {
           ) }
         ]} />
       </Card>
-      {view && <Ticket shipment={view} onClose={() => setView(null)} />}
+      {view && <ShipmentDetail shipment={view} onClose={() => setView(null)} onCancel={(x) => setCancel(x)} />}
       {cancel && (
         <Modal title={`Anular ${cancel.code}`} onClose={() => setCancel(null)} footer={<>
           <button className="btn ghost" onClick={() => setCancel(null)}>Cancelar</button>

@@ -7,7 +7,9 @@ Réplica del sistema **kargo** (encomiendas de konnect) para capacitación: mism
 ```
 kargo/
 ├── frontend/   App React + Vite (todas las pantallas; datos en localStorage)
-└── backend/    Reservado para la API (aún vacío)
+│   └── vercel.json   Configuración de Vercel
+├── backend/    Reservado para la API (aún vacío)
+└── render.yaml Blueprint de Render (sitio estático)
 ```
 
 ## Uso
@@ -39,10 +41,35 @@ kargo toma de **konnect** (el sistema de pasajes) los destinos y los servicios d
 | Salidas del día | `GET /api/scheduled-bus-services/departures?fecha=` | Botón del bus en Nuevo envío y búsqueda en Nuevo Manifiesto (incluye ciudades intermedias) |
 | Bus y conductores | `GET /api/service-dispatch?fecha=&list=1` y `GET /api/kolectivo/buses` | Bus asignado a la salida; si konnect aún no la despachó, el bus se elige en kargo |
 
-Se configura en **Configuración › Configuración de Cuenta › Integración con konnect** (activar, URL de la API y «Sincronizar ahora»). Por defecto apunta a `https://konnect-u7gv.onrender.com`; en local, el backend de konnect corre en `http://localhost:3001`. kargo se resincroniza solo al entrar si pasaron más de 15 minutos. Con el vínculo desactivado se usan los servicios de práctica.
+Se configura en **Configuración › Account Configuration › konnect integration** (activar, URL de la API y «Sync now»). Por defecto apunta a `https://konnect-u7gv.onrender.com` (o a `VITE_KONNECT_URL`, ver [Despliegue](#despliegue)); en local, el backend de konnect corre en `http://localhost:3001`. kargo se resincroniza solo al entrar si pasaron más de 15 minutos. Con el vínculo desactivado se usan los servicios de práctica.
+
+## Despliegue
+
+kargo es un sitio estático (React + Vite): se compila con `npm run build` dentro de `frontend/` y se publica la carpeta `frontend/dist`. No necesita base de datos ni backend propio; los datos de práctica viven en el `localStorage` de cada navegador.
+
+**Variable de entorno** (se lee al compilar; si cambia, hay que volver a desplegar):
+
+| Variable | Valor | Para qué |
+|---|---|---|
+| `VITE_KONNECT_URL` | `https://konnect-u7gv.onrender.com` | API de konnect, sin «/» final. Si no se define, se usa esa misma URL. |
+
+konnect responde con CORS abierto (`Access-Control-Allow-Origin: *`), así que kargo puede llamarlo desde cualquier dominio. Para desarrollo, copia `frontend/.env.example` como `frontend/.env.local`.
+
+### Vercel
+
+1. **Add New › Project** e importa este repositorio.
+2. **Root Directory:** `frontend`. El resto (Vite, `npm ci`, `npm run build`, salida `dist`) lo toma de `frontend/vercel.json`.
+3. **Environment Variables:** agrega `VITE_KONNECT_URL`.
+4. **Deploy.** `vercel.json` también redirige todas las rutas a `index.html`, para que `/migration` o `/receipt-manifest` carguen al recargar la página.
+
+### Render
+
+1. **New › Blueprint** y elige este repositorio: `render.yaml` crea el sitio estático **kargo** con `rootDir: frontend`, `npm ci && npm run build`, publicación de `dist`, `VITE_KONNECT_URL`, Node 22 y la regla de reescritura `/* → /index.html`.
+2. Sin Blueprint (**New › Static Site**): Root Directory `frontend`, Build Command `npm ci && npm run build`, Publish Directory `dist`, la variable `VITE_KONNECT_URL` y en **Redirects/Rewrites** una regla *Rewrite* de `/*` a `/index.html`.
+
+Requiere Node 18 o superior (`engines` en `frontend/package.json`).
 
 ## Menús replicados
-
 | Menú | Ruta | Qué hace |
 |---|---|---|
 | Envíos | `/shipments` | Nuevo envío: pago (boleta/factura), remitente, destinatario, artículos con precarga, IGV 18 %, ticket imprimible |
@@ -60,9 +87,9 @@ Se configura en **Configuración › Configuración de Cuenta › Integración c
 
 ## Migración de encomiendas pendientes
 
-Para un operador que se pasa a kargo con encomiendas aún sin entregar en su sistema anterior. En **Migración** se elige el operador de origen, se sube un CSV, se revisa la vista previa fila por fila (las filas con error no se importan y se pueden descargar) y se importa el lote. Las encomiendas quedan en la agencia de destino y se entregan como en Depósito: las **pagadas** con código de seguridad (o, si no tienen, escribiendo el documento de quien retira) y las **por pagar** validando la identidad, cobrando y emitiendo boleta o factura con las series de kargo. En «Lotes importados» se ve el avance de cada lote y se pueden quitar sus pendientes.
+Para un operador que se pasa a kargo con encomiendas aún sin entregar en su sistema anterior. En **Migración › Importar** se suelta o elige un CSV, se revisa la vista previa fila por fila (las filas con error no se importan y se pueden descargar) y se confirma. Las encomiendas quedan en la agencia de destino y se entregan como en Depósito: las **pagadas**, con clic en su código («Detalles del artículo»), con el código de seguridad o, si no tienen o se marca «Omitir Código de Seguridad», escribiendo el documento del destinatario o de la persona autorizada; las **por pagar**, desde «POR PAGAR», validando la identidad, cobrando y emitiendo boleta o factura con las series de kargo.
 
-Privilegios (Roles › grupo Migración): `Show Migration Tab` (ver y entregar) y `Can Import Migration` (importar y quitar lotes).
+Privilegios (Roles › grupo Migración): `Show Migration Tab` (ver y entregar) y `Can Import Migration` (importar).
 
 **Formato del archivo** — CSV UTF-8, separado por `;` o `,`, con esta cabecera. Una fila por artículo: las filas con el mismo `codigo_legado` forman una encomienda (sus datos de cabecera se toman de la primera fila). Plantilla con ejemplos: botón «Descargar plantilla».
 

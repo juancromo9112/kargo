@@ -41,7 +41,8 @@ export default function ControlTower() {
       {tab === 'Envíos' ? (
         <Card title={`Envíos (${ships.length} Total)`}>
           <DataTable rows={ships} columns={[
-            { label: 'Codigo', render: (x) => <button className="link" onClick={() => setView(x)}>{x.code}<small className="block muted">{x.items.length} Artículos</small></button> },
+            { label: 'Codigo', render: (x) => <button className="link" onClick={() => setView(x)}>{x.code}</button> },
+            { label: 'Artículos', render: (x) => x.items.length },
             { label: 'Ruta', render: (x) => `${cityOfBranch(x.originBranchId)} → ${cityOfBranch(x.destBranchId)}` },
             { label: 'Estado', render: (x) => <Badge>{x.status}</Badge> },
             { label: 'Pago', render: (x) => x.paid ? x.paymentType.toUpperCase() : 'POR PAGAR' },

@@ -47,7 +47,9 @@ export default function ControlTower() {
             { label: 'Pago', render: (x) => x.paid ? x.paymentType.toUpperCase() : 'POR PAGAR' },
             { label: 'Precio', render: (x) => money(x.total) },
             { label: 'Sucursal De Destino', render: (x) => branchName(s, x.destBranchId) },
-            { label: 'Fecha De Emisión', render: (x) => fmtDate(x.createdAt) }
+            { label: 'Fecha De Emisión', render: (x) => fmtDate(x.createdAt) },
+            // Descripción de cada artículo del envío, una por línea
+            { label: 'Descripción', render: (x) => x.items.map((i, n) => <span key={n} className="block">{i.qty > 1 ? `${i.qty} × ` : ''}{i.desc || i.description || '-'}</span>) }
           ]} />
         </Card>
       ) : (

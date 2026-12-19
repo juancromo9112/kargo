@@ -1,21 +1,21 @@
 import { useState } from 'react'
 import { useStore, setState, getState, fmtDateTime, money, branchName, uid, localYmd, can } from '../data/store.js'
 import { PRIVILEGE_GROUPS } from '../data/seed.js'
-import { syncKonnect, KONNECT_DEFAULT_URL } from '../data/konnect.js'
+import { syncKonnect, syncKonnectUsers, KONNECT_DEFAULT_URL } from '../data/konnect.js'
 import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, Switch, Tabs, toast, EditButton, DeleteButton } from '../components/ui.jsx'
 
 // Formulario genérico de alta/edición. fields: [{ key, label, type, options, required }]
-function EditModal({ title, fields, value, onSave, onClose }) {
+function EditModal({ title, fields, value, onSave, onClose, en = false }) {
   const [v, setV] = useState(value)
   const save = () => {
     const missing = fields.find((f) => f.required && !String(v[f.key] ?? '').trim())
-    if (missing) { toast(`Completa «${missing.label}»`, 'err'); return }
+    if (missing) { toast(en ? `Fill in «${missing.label}»` : `Completa «${missing.label}»`, 'err'); return }
     onSave(v)
   }
   return (
     <Modal title={title} onClose={onClose} footer={<>
-      <button className="btn ghost" onClick={onClose}>Cancelar</button>
-      <button className="btn red" onClick={save}>Guardar</button>
+      <button className="btn ghost" onClick={onClose}>{en ? 'Cancel' : 'Cancelar'}</button>
+      <button className="btn red" onClick={save}>{en ? 'Save' : 'Guardar'}</button>
     </>}>
       <div className="grid2">
         {fields.map((f) => (
@@ -23,7 +23,7 @@ function EditModal({ title, fields, value, onSave, onClose }) {
             {f.options
               ? <Select value={v[f.key]} onChange={(x) => setV({ ...v, [f.key]: x })} options={f.options} placeholder={f.placeholder === undefined ? 'Seleccionar' : f.placeholder} />
               : f.type === 'switch'
-                ? <Switch checked={v[f.key] === 'Active' || v[f.key] === 'Activo' || v[f.key] === true} onChange={(x) => setV({ ...v, [f.key]: f.values ? f.values[x ? 0 : 1] : x })} label={String(v[f.key])} />
+                ? <Switch checked={v[f.key] === 'Active' || v[f.key] === 'Activo' || v[f.key] === true} onChange={(x) => setV({ ...v, [f.key]: f.values ? f.values[x ? 0 : 1] : x })} label={en ? String(v[f.key]).replace('Activo', 'Active').replace('Inactivo', 'Inactive') : String(v[f.key])} />
                 : <input type={f.type || 'text'} value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} />}
           </Field>
         ))}
@@ -32,21 +32,24 @@ function EditModal({ title, fields, value, onSave, onClose }) {
   )
 }
 
-function useCrud(collection, module, label) {
+// Estados guardados en español; en las páginas de Configuración se muestran en inglés
+const statusEn = (st) => ({ Activo: 'Active', Inactivo: 'Inactive', Pendiente: 'Pending', Enviado: 'Sent', Error: 'Error' }[st] || st)
+
+function useCrud(collection, module, label, savedMsg) {
   const [edit, setEdit] = useState(null)
   const save = (row) => {
     const isNew = !row.id
     const r = { ...row, id: row.id || uid(), updatedAt: new Date().toISOString(), createdAt: row.createdAt || new Date().toISOString() }
     setState((st) => ({ [collection]: isNew ? [...st[collection], r] : st[collection].map((x) => x.id === r.id ? r : x) }),
       { module, action: `${label} ${isNew ? 'creado' : 'actualizado'}`, record: `${label}(${r.name})` })
-    toast(`${label} guardado`)
+    toast(savedMsg || `${label} guardado`)
     setEdit(null)
   }
   return { edit, setEdit, save }
 }
 
 // Valores por defecto de los campos del formulario «Editar Configuración de Cuenta» de kargo
-const ACCOUNT_DEFAULTS = {
+export const ACCOUNT_DEFAULTS = {
   timezone: 'Lima (-05:00)', currency: 'PEN - Peruvian Sol', dateFormat: 'DD/MM/YYYY (15/03/2024)', timeFormat: '24 Hour (23:59)',
   language: 'Español', status: 'Active', invoiceProvider: 'Facto', boletaNcDays: 5, facturaNcDays: 3,
   operatorName: 'EMPRESA DEMO DE TRANSPORTES SAC', ruc: '20000000001', address: 'Av. Ejemplo 123, Chimbote',
@@ -80,34 +83,34 @@ export function Accounts() {
 
   const save = (e) => {
     e.preventDefault()
-    if (f.ruc && !/^\d{11}$/.test(f.ruc)) { toast('El RUC debe tener 11 dígitos', 'err'); return }
+    if (f.ruc && !/^\d{11}$/.test(f.ruc)) { toast('RUC must have 11 digits', 'err'); return }
     const changed = Object.keys(ACCOUNT_DEFAULTS).filter((k) => String(f[k]) !== String(c[k]))
     setState({ company: { ...f, boletaNcDays: +f.boletaNcDays, facturaNcDays: +f.facturaNcDays, officeCopies: +f.officeCopies, porPagarCopies: +f.porPagarCopies, updatedAt: new Date().toISOString() } },
       { module: 'Cuentas', action: 'Configuración de cuenta actualizada', record: `Account(${f.name})`, after: changed.join(', ') || 'sin cambios' })
-    toast('Configuración de cuenta actualizada')
+    toast('Account configuration updated')
   }
 
   return (
     <>
-      <PageHeader title="Configuración de Cuenta" subtitle="Datos de la empresa, formatos, facturación electrónica e impresión." />
-      <Card title="Editar Configuración de Cuenta">
+      <PageHeader title="Account Configuration" />
+      <Card title="Edit Account Configuration">
         <form onSubmit={save}>
           <div className="grid2">
-            <Field label="Zona horaria" required>{sel('timezone', ACCOUNT_OPTIONS.timezone)}</Field>
-            <Field label="Moneda" required>{sel('currency', ACCOUNT_OPTIONS.currency)}</Field>
-            <Field label="Formato de fecha" required>{sel('dateFormat', ACCOUNT_OPTIONS.dateFormat)}</Field>
-            <Field label="Formato de hora">{sel('timeFormat', ACCOUNT_OPTIONS.timeFormat)}</Field>
-            <Field label="Idioma">{sel('language', ACCOUNT_OPTIONS.language)}</Field>
-            <Field label="Estado" required>{sel('status', ACCOUNT_OPTIONS.status)}</Field>
-            <Field label="Proveedor de Factura Electronica">{sel('invoiceProvider', ACCOUNT_OPTIONS.invoiceProvider)}</Field>
-            <Field label="Generacion de Boleta Nota de Crédito (dias)">{sel('boletaNcDays', ACCOUNT_OPTIONS.days)}</Field>
-            <Field label="Generacion de Factura Nota de Crédito (dias)">{sel('facturaNcDays', ACCOUNT_OPTIONS.days)}</Field>
-            <Field label="Nombre del Operador"><input value={f.operatorName} onChange={(e) => set({ operatorName: e.target.value })} /></Field>
+            <Field label="Time zone" required>{sel('timezone', ACCOUNT_OPTIONS.timezone)}</Field>
+            <Field label="Currency" required>{sel('currency', ACCOUNT_OPTIONS.currency)}</Field>
+            <Field label="Date format" required>{sel('dateFormat', ACCOUNT_OPTIONS.dateFormat)}</Field>
+            <Field label="Time format">{sel('timeFormat', ACCOUNT_OPTIONS.timeFormat)}</Field>
+            <Field label="Language">{sel('language', ACCOUNT_OPTIONS.language)}</Field>
+            <Field label="Status" required>{sel('status', ACCOUNT_OPTIONS.status)}</Field>
+            <Field label="Electronic invoice provider">{sel('invoiceProvider', ACCOUNT_OPTIONS.invoiceProvider)}</Field>
+            <Field label="Boleta credit note generation (days)">{sel('boletaNcDays', ACCOUNT_OPTIONS.days)}</Field>
+            <Field label="Factura credit note generation (days)">{sel('facturaNcDays', ACCOUNT_OPTIONS.days)}</Field>
+            <Field label="Operator name"><input value={f.operatorName} onChange={(e) => set({ operatorName: e.target.value })} /></Field>
             <Field label="RUC"><input inputMode="numeric" maxLength={11} value={f.ruc} onChange={(e) => set({ ruc: e.target.value.replace(/\D/g, '') })} /></Field>
-            <Field label="Dirección de la empresa"><input value={f.address} onChange={(e) => set({ address: e.target.value })} /></Field>
-            <Field label="Número de impresiones para la copia de oficina"><input type="number" min="0" value={f.officeCopies} onChange={(e) => set({ officeCopies: e.target.value })} /></Field>
-            <Field label="Número de impresiones Por Pagar para la copia de oficina"><input type="number" min="0" value={f.porPagarCopies} onChange={(e) => set({ porPagarCopies: e.target.value })} /></Field>
-            <Field label="Tiempo permitido para generar el manifiesto">
+            <Field label="Company address"><input value={f.address} onChange={(e) => set({ address: e.target.value })} /></Field>
+            <Field label="Number of prints for the office copy"><input type="number" min="0" value={f.officeCopies} onChange={(e) => set({ officeCopies: e.target.value })} /></Field>
+            <Field label="Number of To be paid prints for the office copy"><input type="number" min="0" value={f.porPagarCopies} onChange={(e) => set({ porPagarCopies: e.target.value })} /></Field>
+            <Field label="Time allowed to generate the manifest">
               <div className="row gap">
                 <Select value={f.manifestHH} onChange={(v) => set({ manifestHH: v })} options={HOURS} placeholder="HH" />
                 <span>:</span>
@@ -116,18 +119,17 @@ export function Accounts() {
             </Field>
           </div>
           <div className="switch-list">
-            <Switch checked={f.securityCodeByEmail} onChange={(v) => set({ securityCodeByEmail: v })} label="Permitir enviar Código de Seguridad por Correo" />
-            <Switch checked={f.securityCodeOnEntry} onChange={(v) => set({ securityCodeOnEntry: v })} label="Permitir el código de seguridad por ingreso" />
-            <Switch checked={f.skipBusPlate} onChange={(v) => set({ skipBusPlate: v })} label="Omitir patente del bus" />
-            <Switch checked={f.skipCrew} onChange={(v) => set({ skipCrew: v })} label="Omitir tripulación" />
+            <Switch checked={f.securityCodeByEmail} onChange={(v) => set({ securityCodeByEmail: v })} label="Allow sending the security code by email" />
+            <Switch checked={f.securityCodeOnEntry} onChange={(v) => set({ securityCodeOnEntry: v })} label="Allow security code on entry" />
+            <Switch checked={f.skipBusPlate} onChange={(v) => set({ skipBusPlate: v })} label="Skip bus plate" />
+            <Switch checked={f.skipCrew} onChange={(v) => set({ skipCrew: v })} label="Skip crew" />
           </div>
           <div className="row end">
             <button type="button" className="btn ghost" onClick={() => setF(c)}>Cancel</button>
-            <button type="submit" className="btn red">Actualizar Configuración de Cuenta</button>
+            <button type="submit" className="btn red">Update Account Configuration</button>
           </div>
         </form>
       </Card>
-      {can(s, 'Can Access System Config') && <SystemConfigCard />}
       <KonnectCard />
     </>
   )
@@ -152,6 +154,19 @@ export function Users() {
     setState((st) => ({ users: st.users.filter((x) => x.id !== u.id) }), { module: 'Usuarios', action: 'Usuario eliminado', record: `User(${u.name})`, before: u.username })
     toast(`Usuario ${u.username} eliminado`)
   }
+  // Trae de konnect solo los usuarios que kargo aún no tiene; los existentes no se tocan
+  const [syncing, setSyncing] = useState(false)
+  const syncUsers = async () => {
+    setSyncing(true)
+    try {
+      const r = await syncKonnectUsers()
+      if (!r.added.length) toast(`No hay usuarios nuevos en konnect (${r.existing} ya estaban en kargo)`)
+      else toast(`${r.added.length} usuarios nuevos desde konnect${r.noBranch ? ` · ${r.noBranch} sin agencia: asígnala al editarlos` : ''} · asígnales contraseña con «Restablecer contraseña»`)
+      if (r.skipped) toast(`${r.skipped} usuarios de konnect no se agregaron: su nombre de usuario no es válido en kargo`, 'err')
+    } catch (e) {
+      toast(`No se pudo sincronizar: ${e.message}`, 'err')
+    } finally { setSyncing(false) }
+  }
   const resetPwd = (u) => {
     const pwd = `demo${Math.floor(1000 + Math.random() * 9000)}`
     setState((st) => ({ users: st.users.map((x) => x.id === u.id ? { ...x, password: pwd } : x) }), { module: 'Usuarios', action: 'Contraseña restablecida', record: `User(${u.name})` })
@@ -164,14 +179,17 @@ export function Users() {
         <div className="filters">
           <Field label="Rol:"><Select value={role} onChange={setRole} options={roleOpts} /></Field>
           <Field label="Agencia:"><Select value={branch} onChange={setBranch} options={branchOpts} /></Field>
-          <button className="btn red" onClick={newUser}>Crear nuevo usuario</button>
-          <button className="btn ghost" onClick={() => toast('Usuarios sincronizados con konnect (simulado)')}>Sincronizar Usuarios</button>
+          <div className="filters-actions">
+            <button className="btn ghost" onClick={syncUsers} disabled={syncing}>{syncing ? 'Sincronizando…' : 'Sincronizar Usuarios'}</button>
+            <button className="btn red" onClick={newUser}>Crear nuevo usuario</button>
+          </div>
         </div>
       </Card>
-      <Card title="Usuarios" actions={<button className="btn red sm" onClick={newUser}>+ Nuevo usuario</button>}>
+      <Card>
         <DataTable rows={rows} columns={[
           { label: 'Nombre', render: (u) => <div>{u.name}<button className="link block small" onClick={() => resetPwd(u)}>Restablecer contraseña</button></div> },
-          { label: 'Usuario', key: 'username' }, { label: 'Correo', render: (u) => u.email || '-' }, { label: 'Teléfono', key: 'phone' },
+          { label: 'Usuario', render: (u) => <div>{u.username}{u.konnectId != null && <span className="tag-konnect" title={`Traído de konnect${u.konnectSucursal ? ` · sucursal ${u.konnectSucursal}` : ''}`}>konnect</span>}{!u.password && <small className="block txt-red">Sin contraseña</small>}</div> },
+          { label: 'Correo', render: (u) => u.email || '-' }, { label: 'Teléfono', key: 'phone' },
           { label: 'Rol', render: (u) => s.roles.find((r) => r.id === u.roleId)?.name },
           { label: 'Agencia', render: (u) => branchName(s, u.branchId) },
           { label: 'Ciudad', render: (u) => s.cities.find((c) => c.id === s.branches.find((b) => b.id === u.branchId)?.cityId)?.name },
@@ -209,8 +227,10 @@ export function Branches() {
       <Card>
         <div className="filters">
           <div className="seg">{['Todos', 'Activo', 'Inactivo'].map((x) => <button key={x} className={status === x ? 'on' : ''} onClick={() => setStatus(x)}>{x}</button>)}</div>
-          <Field label="Filtro de ciudad"><Select value={city} onChange={setCity} options={cityOpts} placeholder="Todas" /></Field>
-          <button className="btn red" onClick={() => setEdit({ name: '', cityId: '', contact: '', email: '', address: '', status: 'Active' })}>Crear nueva sucursal</button>
+          <div className="filters-actions">
+            <Field label="Filtro de ciudad" className="inline"><Select value={city} onChange={setCity} options={cityOpts} placeholder="Todas" /></Field>
+            <button className="btn red" onClick={() => setEdit({ name: '', cityId: '', contact: '', email: '', address: '', status: 'Active' })}>Crear nueva sucursal</button>
+          </div>
         </div>
         <DataTable rows={rows} columns={[
           { label: 'Sucursal', key: 'name' }, { label: 'Estado', render: (b) => <Badge>{b.status}</Badge> },
@@ -254,29 +274,29 @@ export function Destinations() {
 
 export function Roles() {
   const s = useStore()
-  const { edit, setEdit, save } = useCrud('roles', 'Roles', 'Rol')
+  const { edit, setEdit, save } = useCrud('roles', 'Roles', 'Rol', 'Role saved')
   const [privs, setPrivs] = useState(null)
   const savePrivs = () => {
     setState((st) => ({ roles: st.roles.map((r) => r.id === privs.id ? { ...r, privileges: privs.privileges } : r) }),
       { module: 'Roles', action: 'Privilegios asignados', record: `Role(${privs.name})`, after: privs.privileges.join(', ') })
-    toast('Privilegios guardados')
+    toast('Privileges saved')
     setPrivs(null)
   }
   return (
     <>
-      <PageHeader title="Roles"><button className="btn red" onClick={() => setEdit({ name: '', privileges: [] })}>Crear</button></PageHeader>
+      <PageHeader title="Roles"><button className="btn red" onClick={() => setEdit({ name: '', privileges: [] })}>Create</button></PageHeader>
       <Card>
         <DataTable rows={s.roles} columns={[
-          { label: 'Nombre', key: 'name' },
-          { label: 'Asignar Privilegios', render: (r) => <button className="btn ghost xs" onClick={() => setPrivs({ ...r })}>Asignar Privilegios</button> },
-          { label: 'Acciones', render: (r) => <EditButton onClick={() => setEdit(r)} /> }
+          { label: 'Name', key: 'name' },
+          { label: 'Assign Privileges', render: (r) => <button className="btn ghost xs" onClick={() => setPrivs({ ...r })}>Assign Privileges</button> },
+          { label: 'Actions', render: (r) => <EditButton title="Edit" onClick={() => setEdit(r)} /> }
         ]} />
       </Card>
-      {edit && <EditModal title={edit.id ? 'Editar rol' : 'Crear rol'} value={edit} onClose={() => setEdit(null)} onSave={save} fields={[{ key: 'name', label: 'Nombre', required: true }]} />}
+      {edit && <EditModal en title={edit.id ? 'Edit role' : 'Create role'} value={edit} onClose={() => setEdit(null)} onSave={save} fields={[{ key: 'name', label: 'Name', required: true }]} />}
       {privs && (
-        <Modal wide title={`Asignar Privilegios · ${privs.name}`} onClose={() => setPrivs(null)} footer={<>
-          <button className="btn ghost" onClick={() => setPrivs(null)}>Cerrar</button>
-          <button className="btn red" onClick={savePrivs}>Actualizar</button>
+        <Modal wide title={`Assign Privileges · ${privs.name}`} onClose={() => setPrivs(null)} footer={<>
+          <button className="btn ghost" onClick={() => setPrivs(null)}>Close</button>
+          <button className="btn red" onClick={savePrivs}>Update</button>
         </>}>
           {PRIVILEGE_GROUPS.map((g) => {
             const all = g.items.every((p) => privs.privileges.includes(p))
@@ -284,7 +304,7 @@ export function Roles() {
             return (
               <section key={g.name} className="priv-group">
                 <h4>{g.name}</h4>
-                <label className="check"><input type="checkbox" checked={all} onChange={(e) => toggleAll(e.target.checked)} /> <b>Seleccione todo</b></label>
+                <label className="check"><input type="checkbox" checked={all} onChange={(e) => toggleAll(e.target.checked)} /> <b>Select all</b></label>
                 <div className="check-grid">
                   {g.items.map((p) => (
                     <label key={p} className="check"><input type="checkbox" checked={privs.privileges.includes(p)} onChange={(e) => setPrivs({ ...privs, privileges: e.target.checked ? [...privs.privileges, p] : privs.privileges.filter((x) => x !== p) })} /> {p}</label>
@@ -307,27 +327,27 @@ export function KonnectCard() {
   const setK = (patch, action) => setState((st) => ({ konnect: { ...st.konnect, ...patch } }), action && { module: 'konnect', action, record: 'konnect', after: JSON.stringify(patch) })
   const sync = async () => {
     if (url.trim() !== k.baseUrl) setK({ baseUrl: url.trim().replace(/\/+$/, '') }, 'URL de konnect cambiada')
-    try { const r = await syncKonnect(); toast(`konnect sincronizado: ${r.services} servicios`) } catch (e) { toast(e.message, 'err') }
+    try { const r = await syncKonnect(); toast(`konnect synced: ${r.services} services`) } catch (e) { toast(e.message, 'err') }
   }
   const kc = s.cities.filter((c) => c.source).length
   const kt = s.serviceTypes.filter((t) => t.source).length
   return (
-    <Card title="Integración con konnect">
-      <p className="muted small">kargo vende encomiendas solo hacia los destinos con servicio en konnect y asigna cada encomienda a una salida de bus (servicio + fecha). Solo lee de konnect: no modifica sus datos.</p>
-      <Switch checked={!!k.enabled} onChange={(v) => setK({ enabled: v }, v ? 'Vínculo con konnect activado' : 'Vínculo con konnect desactivado')} label={<strong>Usar destinos y servicios de konnect</strong>} />
+    <Card title="konnect integration">
+      <p className="muted small">kargo sells shipments only to destinations with a konnect service and assigns each shipment to a bus departure (service + date). It only reads from konnect: it never changes its data.</p>
+      <Switch checked={!!k.enabled} onChange={(v) => setK({ enabled: v }, v ? 'Vínculo con konnect activado' : 'Vínculo con konnect desactivado')} label={<strong>Use konnect destinations and services</strong>} />
       <div className="grid2" style={{ marginTop: 12 }}>
-        <Field label="URL de la API de konnect"><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={KONNECT_DEFAULT_URL} /></Field>
-        <Field label=" "><button type="button" className="btn red" disabled={k.syncing || !(can(s, 'Show Sync Destinations From Konnect') || can(s, 'Show Sync Service Types From Konnect'))} title="Requiere «Show Sync Destinations From Konnect» o «Show Sync Service Types From Konnect»" onClick={sync}>{k.syncing ? 'Sincronizando…' : 'Sincronizar ahora'}</button></Field>
+        <Field label="konnect API URL"><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={KONNECT_DEFAULT_URL} /></Field>
+        <Field label=" "><button type="button" className="btn red" disabled={k.syncing || !(can(s, 'Show Sync Destinations From Konnect') || can(s, 'Show Sync Service Types From Konnect'))} title="Requires «Show Sync Destinations From Konnect» or «Show Sync Service Types From Konnect»" onClick={sync}>{k.syncing ? 'Syncing…' : 'Sync now'}</button></Field>
       </div>
       <div className="konnect-status">
-        <span><b>Última sincronización:</b> {k.syncedAt ? fmtDateTime(k.syncedAt) : 'nunca'}</span>
-        <span><b>Servicios:</b> {(k.schedules || []).length}</span>
-        <span><b>Destinos:</b> {kc}</span>
-        <span><b>Tipos de servicio:</b> {kt}</span>
+        <span><b>Last sync:</b> {k.syncedAt ? fmtDateTime(k.syncedAt) : 'never'}</span>
+        <span><b>Services:</b> {(k.schedules || []).length}</span>
+        <span><b>Destinations:</b> {kc}</span>
+        <span><b>Service types:</b> {kt}</span>
         <span><b>Buses:</b> {(k.buses || []).length}</span>
       </div>
-      {k.error && <p className="konnect-error">No se pudo sincronizar: {k.error}. kargo sigue con los últimos datos descargados.</p>}
-      <p className="muted small">En local, el backend de konnect corre en <code>http://localhost:3001</code>.</p>
+      {k.error && <p className="konnect-error">Sync failed: {k.error}. kargo keeps using the last downloaded data.</p>}
+      <p className="muted small">Locally, the konnect backend runs at <code>http://localhost:3001</code>.</p>
     </Card>
   )
 }
@@ -350,10 +370,10 @@ export function SystemConfigCard() {
   const s = useStore()
   const toggle = (k, v) => {
     setState((st) => ({ config: { ...st.config, [k]: v } }), { module: 'Configuración del Sistema', action: 'Configuración cambiada', record: k, before: String(!v), after: String(v) })
-    toast(`${CONFIG_TEXT.find((c) => c[0] === k)[1]}: ${v ? 'activado' : 'desactivado'}`)
+    toast(`${CONFIG_TEXT.find((c) => c[0] === k)[1]}: ${v ? 'enabled' : 'disabled'}`)
   }
   return (
-    <Card title="Configuración del Sistema">
+    <Card title="System Settings">
       <ul className="sys-config">
         {CONFIG_TEXT.map(([k, t, d]) => (
           <li key={k}>
@@ -366,6 +386,16 @@ export function SystemConfigCard() {
   )
 }
 
+// Página propia de Configuración del Sistema (enlace en la barra lateral derecha de Configuración)
+export function SystemConfig() {
+  return (
+    <>
+      <PageHeader title="System Configuration" />
+      <SystemConfigCard />
+    </>
+  )
+}
+
 export function AuditLog() {
   const s = useStore()
   const [f, setF] = useState({ module: '', user: '', date: '' })
@@ -375,18 +405,18 @@ export function AuditLog() {
   const rows = s.audit.filter((a) => (!applied.module || a.module === applied.module) && (!applied.user || a.user === applied.user) && (!applied.date || localYmd(a.at) === applied.date))
   return (
     <>
-      <h1 className="h-page">Registro de auditoría</h1>
+      <h1 className="h-page">Audit Log</h1>
       <Card>
         <form className="filters" onSubmit={(e) => { e.preventDefault(); setApplied(f) }}>
-          <Field label="Módulo"><Select value={f.module} onChange={(v) => setF({ ...f, module: v })} options={modules} placeholder="Todos" /></Field>
-          <Field label="Usuario"><Select value={f.user} onChange={(v) => setF({ ...f, user: v })} options={users} placeholder="Todos" /></Field>
-          <Field label="Fecha"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
-          <button className="btn red" type="submit">Buscar</button>
+          <Field label="Module"><Select value={f.module} onChange={(v) => setF({ ...f, module: v })} options={modules} placeholder="All" /></Field>
+          <Field label="User"><Select value={f.user} onChange={(v) => setF({ ...f, user: v })} options={users} placeholder="All" /></Field>
+          <Field label="Date"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+          <button className="btn red" type="submit">Search</button>
         </form>
         <DataTable rows={rows} columns={[
-          { label: 'Usuario', key: 'user' }, { label: 'Fecha Y Hora', render: (a) => fmtDateTime(a.at) }, { label: 'Dirección IP', key: 'ip' },
-          { label: 'Módulo', key: 'module' }, { label: 'Acción Realizada', key: 'action' }, { label: 'Registro Afectado', key: 'record' },
-          { label: 'Valor Anterior', key: 'before' }, { label: 'Valor Nuevo', key: 'after' }
+          { label: 'User', key: 'user' }, { label: 'Date And Time', render: (a) => fmtDateTime(a.at) }, { label: 'IP Address', key: 'ip' },
+          { label: 'Module', key: 'module' }, { label: 'Action Taken', key: 'action' }, { label: 'Affected Record', key: 'record' },
+          { label: 'Previous Value', key: 'before' }, { label: 'New Value', key: 'after' }
         ]} />
       </Card>
     </>
@@ -397,11 +427,11 @@ export function ServiceTypes() {
   const s = useStore()
   return (
     <>
-      <PageHeader title="Tipo de Servico"><button className="btn red" onClick={() => toast('Tipos de servicio sincronizados con konnect (simulado)')}>Sincronizar Tipos de Servicio</button></PageHeader>
-      <Card title="Tipo de Servico">
+      <PageHeader title="Service Types"><button className="btn red" onClick={() => toast('Service types synced with konnect (simulated)')}>Sync Service Types</button></PageHeader>
+      <Card title="Service Types">
         <DataTable rows={s.serviceTypes} columns={[
-          { label: 'Nombre', key: 'name' }, { label: 'ID De Tipo De Servicio Konnect', key: 'konnectId' },
-          { label: 'Estado', render: (x) => <Badge>{x.status}</Badge> }
+          { label: 'Name', key: 'name' }, { label: 'Konnect Service Type ID', key: 'konnectId' },
+          { label: 'Status', render: (x) => <Badge>{statusEn(x.status)}</Badge> }
         ]} />
       </Card>
     </>
@@ -410,26 +440,26 @@ export function ServiceTypes() {
 
 export function ExpenseList() {
   const s = useStore()
-  const [tab, setTab] = useState('Gastos')
-  const kind = tab === 'Gastos' ? 'Gasto' : 'Ingreso'
-  const { edit, setEdit, save } = useCrud('expenseCategories', 'Lista de gastos/ingresos', 'Concepto')
+  const [tab, setTab] = useState('Expenses')
+  const kind = tab === 'Expenses' ? 'Gasto' : 'Ingreso'
+  const { edit, setEdit, save } = useCrud('expenseCategories', 'Lista de gastos/ingresos', 'Concepto', 'Item saved')
   return (
     <>
-      <h1 className="h-page">Lista de gastos/ingresos</h1>
+      <h1 className="h-page">Expense/Income List</h1>
       <Card>
         <div className="row between">
-          <Tabs tabs={['Gastos', 'Ingresos']} value={tab} onChange={setTab} />
-          <button className="btn red sm" onClick={() => setEdit({ kind, name: '', description: '', status: 'Active' })}>Crear</button>
+          <Tabs tabs={['Expenses', 'Income']} value={tab} onChange={setTab} />
+          <button className="btn red sm" onClick={() => setEdit({ kind, name: '', description: '', status: 'Active' })}>Create</button>
         </div>
         <DataTable rows={s.expenseCategories.filter((c) => c.kind === kind)} columns={[
-          { label: 'Nombre', key: 'name' }, { label: 'Descripción', key: 'description' }, { label: 'Estado', render: (c) => <Badge>{c.status}</Badge> },
-          { label: 'Creado En', render: (c) => fmtDateTime(c.createdAt) },
-          { label: '', render: (c) => <EditButton onClick={() => setEdit(c)} /> }
+          { label: 'Name', key: 'name' }, { label: 'Description', key: 'description' }, { label: 'Status', render: (c) => <Badge>{statusEn(c.status)}</Badge> },
+          { label: 'Created At', render: (c) => fmtDateTime(c.createdAt) },
+          { label: '', render: (c) => <EditButton title="Edit" onClick={() => setEdit(c)} /> }
         ]} />
       </Card>
-      {edit && <EditModal title={`${edit.id ? 'Editar' : 'Crear'} ${edit.kind.toLowerCase()}`} value={edit} onClose={() => setEdit(null)} onSave={save} fields={[
-        { key: 'name', label: 'Nombre', required: true }, { key: 'description', label: 'Descripción' },
-        { key: 'status', label: 'Estado', type: 'switch', values: ['Active', 'Inactive'] }
+      {edit && <EditModal en title={`${edit.id ? 'Edit' : 'Create'} ${edit.kind === 'Gasto' ? 'expense' : 'income'}`} value={edit} onClose={() => setEdit(null)} onSave={save} fields={[
+        { key: 'name', label: 'Name', required: true }, { key: 'description', label: 'Description' },
+        { key: 'status', label: 'Status', type: 'switch', values: ['Active', 'Inactive'] }
       ]} />}
     </>
   )
@@ -439,22 +469,22 @@ export function AccountingSync() {
   const s = useStore()
   const rows = s.accounting.filter((a) => a.status !== 'Enviado')
   const sync = () => {
-    if (!rows.length) { toast('No hay asientos pendientes'); return }
+    if (!rows.length) { toast('No pending entries'); return }
     setState((st) => ({ accounting: st.accounting.map((a) => a.status !== 'Enviado' ? { ...a, status: 'Enviado', retries: a.retries + 1 } : a) }),
       { module: 'Reporte Contable', action: 'Asientos enviados a konnect', record: `${rows.length} asientos` })
-    toast(`${rows.length} asientos enviados a konnect (simulado)`)
+    toast(`${rows.length} entries sent to konnect (simulated)`)
   }
   return (
     <>
-      <PageHeader title="Sincronización de Reporte Contable" subtitle="Asientos contables de los documentos fiscales pendientes de enviar a Konnect (pendientes o fallidos).">
-        <button className="btn red" onClick={sync}>Sincronizar con Konnect</button>
+      <PageHeader title="Accounting Report Sync" subtitle="Accounting entries of fiscal documents not yet sent to Konnect (pending or failed).">
+        <button className="btn red" onClick={sync}>Sync with Konnect</button>
       </PageHeader>
-      <Card title="Asientos contables pendientes">
+      <Card title="Pending accounting entries">
         <DataTable rows={rows} columns={[
-          { label: 'Encomienda', key: 'shipment' }, { label: 'Documento', key: 'doc' }, { label: 'Tipo De Asiento', key: 'kind' },
-          { label: 'Cliente', render: (a) => <div>{a.client}<small className="block muted">{a.clientDoc}</small></div> },
-          { label: 'Monto', render: (a) => money(a.amount) }, { label: 'Fecha De Emisión', render: (a) => fmtDateTime(a.at) },
-          { label: 'Estado', render: (a) => <Badge>{a.status}</Badge> }, { label: 'Reintentos', key: 'retries' }, { label: 'Último Error', key: 'error' }
+          { label: 'Shipment', key: 'shipment' }, { label: 'Document', key: 'doc' }, { label: 'Entry Type', key: 'kind' },
+          { label: 'Customer', render: (a) => <div>{a.client}<small className="block muted">{a.clientDoc}</small></div> },
+          { label: 'Amount', render: (a) => money(a.amount) }, { label: 'Issue Date', render: (a) => fmtDateTime(a.at) },
+          { label: 'Status', render: (a) => <Badge>{statusEn(a.status)}</Badge> }, { label: 'Retries', key: 'retries' }, { label: 'Last Error', key: 'error' }
         ]} />
       </Card>
     </>

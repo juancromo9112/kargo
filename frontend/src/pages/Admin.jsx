@@ -271,7 +271,7 @@ export function Branches() {
         ]} />
       </Card>
       {edit && <EditModal title={edit.id ? 'Editar sucursal' : 'Crear nueva sucursal'} value={edit} onClose={() => setEdit(null)} onSave={save} fields={[
-        { key: 'name', label: 'Sucursal', required: true }, { key: 'cityId', label: 'Ciudad', options: cityOpts, required: true },
+        { key: 'name', label: 'Sucursal', required: true }, { key: 'cityId', label: 'Ciudad', options: s.cities.filter((c) => c.status === 'Active' || c.id === edit.cityId).map((c) => ({ value: c.id, label: c.name })), required: true },
         { key: 'contact', label: 'Contacto' }, { key: 'email', label: 'Correo', type: 'email' },
         { key: 'address', label: 'Dirección', required: true }, { key: 'status', label: 'Estado', type: 'switch', values: ['Active', 'Inactive'] }
       ]} />}
@@ -282,6 +282,16 @@ export function Branches() {
 export function Destinations() {
   const s = useStore()
   const { edit, setEdit, save } = useCrud('cities', 'Destino', 'Destino')
+  // Inactivar en vez de borrar: el historial (encomiendas, manifiestos, sucursales) sigue apuntando a la ciudad,
+  // pero deja de ofrecerse para vender o crear manifiestos
+  const toggle = (c) => {
+    const off = c.status === 'Active'
+    if (off && !confirm(`¿Inactivar el destino ${c.name}? Dejará de aparecer al vender encomiendas y crear manifiestos. Lo ya registrado no cambia.`)) return
+    const status = off ? 'Inactive' : 'Active'
+    setState((st) => ({ cities: st.cities.map((x) => x.id === c.id ? { ...x, status, updatedAt: new Date().toISOString() } : x) }),
+      { module: 'Destino', action: off ? 'Destino inactivado' : 'Destino activado', record: `Destino(${c.name})`, before: c.status, after: status })
+    toast(`Destino ${c.name} ${off ? 'inactivado' : 'activado'}`)
+  }
   return (
     <>
       <h1 className="h-page">Gestion de Destino</h1>
@@ -292,7 +302,7 @@ export function Destinations() {
         <DataTable rows={[...s.cities].sort((a, b) => a.name.localeCompare(b.name))} columns={[
           { label: 'Nombre Del Destino', key: 'name' }, { label: 'Fuente', render: (c) => c.source ? <span className="konnect-tag">konnect</span> : 'kargo' }, { label: 'Región', key: 'region' }, { label: 'Estado', render: (c) => <Badge>{c.status}</Badge> },
           { label: 'Creado En', render: (c) => fmtDateTime(c.createdAt) }, { label: 'Actualizado En', render: (c) => fmtDateTime(c.updatedAt) },
-          { label: 'Acciones', render: (c) => <EditButton onClick={() => setEdit(c)} /> }
+          { label: 'Acciones', render: (c) => <span className="row-actions"><EditButton onClick={() => setEdit(c)} /><button type="button" className={`btn xs ${c.status === 'Active' ? 'ghost danger' : 'red'}`} onClick={() => toggle(c)}>{c.status === 'Active' ? 'Inactivar' : 'Activar'}</button></span> }
         ]} />
       </Card>
       {edit && <EditModal title={edit.id ? 'Editar destino' : 'Crear nuevo destino'} value={edit} onClose={() => setEdit(null)} onSave={save} fields={[

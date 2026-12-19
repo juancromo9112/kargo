@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useStore, money, branchName } from '../data/store.js'
+import { useStore, money } from '../data/store.js'
 import { Icon } from '../components/Layout.jsx'
 
 export default function Dashboard() {
@@ -29,12 +29,6 @@ export default function Dashboard() {
 
   return (
     <div className="dash">
-      <div className="dash-banner">
-        <div>
-          <h1>Hola, {me.name.split(' ')[0]}</h1>
-          <p>Estás trabajando en <strong>{branchName(s, me.branchId)}</strong>. Este es un entorno de práctica: lo que registres aquí no llega al sistema real.</p>
-        </div>
-      </div>
       <div className="kpis">
         {kpis.map((k) => (
           <Link key={k.label} to={k.to} className="kpi">

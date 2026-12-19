@@ -1,13 +1,18 @@
 # kargo · réplica de práctica del sistema de encomiendas
 
-Réplica del sistema **kargo** (encomiendas de konnect) para capacitación: mismos menús, pantallas y flujo de trabajo, con datos ficticios. No se conecta al sistema real; todo se guarda en el `localStorage` del navegador.
+Réplica del sistema **kargo** (encomiendas de konnect) para capacitación: mismos menús, pantallas y flujo de trabajo, con datos ficticios. No se conecta al sistema real.
+
+Puede funcionar de dos formas:
+- **Solo frontend:** los datos se guardan en el `localStorage` de cada navegador.
+- **Con backend:** los datos son compartidos y viven en la API de `backend/` (Express + SQLite, respaldo en Vercel Blob), como konnect.
 
 ## Estructura
 
 ```
 kargo/
-├── frontend/   App React + Vite (todas las pantallas; datos en localStorage)
-└── backend/    Reservado para la API (aún vacío)
+├── frontend/   App React + Vite (todas las pantallas) · se despliega en Vercel
+├── backend/    API Express + SQLite (login y datos compartidos) · se despliega en Render
+└── render.yaml Blueprint de Render para la API
 ```
 
 ## Uso
@@ -18,7 +23,7 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:3002 e ingresa con un usuario de práctica:
+Abre http://localhost:3002 e ingresa con un usuario de práctica. Para probar con el backend, mira [backend/README.md](backend/README.md) (`npm run dev:api`, puerto 3004).
 
 | Usuario | Contraseña | Rol · agencia |
 |---|---|---|
@@ -27,6 +32,13 @@ Abre http://localhost:3002 e ingresa con un usuario de práctica:
 | `jefe` | `jefe123` | Branch Manager · Lima |
 
 El código de seguridad de las encomiendas de ejemplo es `1234`. En el menú del avatar, **Restablecer datos de práctica** vuelve todo al estado inicial.
+
+## Despliegue
+
+- **Frontend (Vercel):** proyecto con Root Directory `frontend` (usa `frontend/vercel.json`). Variable `VITE_API_URL` con la URL de la API en Render; sin ella, el frontend guarda los datos en el navegador.
+- **Backend (Render):** New → Blueprint con este repositorio (`render.yaml`). Detalle de variables en [backend/README.md](backend/README.md).
+
+Con backend, la pantalla de ingreso no muestra los usuarios de práctica. Cambia la contraseña de `admin` con `KARGO_ADMIN_PASSWORD` antes del primer arranque.
 
 ## Vínculo con konnect
 

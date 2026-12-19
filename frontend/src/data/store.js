@@ -1,31 +1,127 @@
-// Almacén de datos de práctica. Todo vive en localStorage del navegador:
-// no hay conexión con el sistema real. «Restablecer datos» vuelve al estado inicial.
+// Almacén de datos de kargo.
+// - Sin VITE_API_URL: todo vive en el localStorage del navegador (modo práctica local).
+// - Con VITE_API_URL: los datos son compartidos y viven en el backend de kargo
+//   (backend/). El navegador guarda solo su sesión; cada cambio se envía a la API.
 import { useSyncExternalStore } from 'react'
 import { seed, ALL_PRIVILEGES, LEGACY_PRIVILEGES } from './seed.js'
 
 const KEY = 'kargo-sandbox-v1'
-let state = load()
+const SESSION_KEY = 'kargo-session'
+export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+export const remote = !!API_URL
+
+let version = 0          // versión del estado en el servidor
+let saveTimer = null
+let saving = null        // guardado en curso
+let dirty = false        // cambios locales aún no enviados
 const listeners = new Set()
+let state = load()
+
+/** Ajustes a datos guardados con versiones anteriores de kargo. */
+function migrate(s) {
+  if (!s.konnect) s.konnect = seed().konnect
+  s.roles = (s.roles || []).map((r) => r.privileges.some((p) => LEGACY_PRIVILEGES[p])
+    ? { ...r, privileges: r.id === 'r1' ? [...ALL_PRIVILEGES] : [...new Set(r.privileges.flatMap((p) => LEGACY_PRIVILEGES[p] || (ALL_PRIVILEGES.includes(p) ? [p] : [])))] }
+    : r)
+  return s
+}
 
 function load() {
+  if (remote) {
+    // Hasta cargar del servidor se usa la estructura vacía de los datos de ejemplo
+    const base = { ...seed(), users: [], shipments: [], manifests: [], audit: [] }
+    const saved = readSession()
+    return { ...base, session: saved?.user || null, remote: { status: saved ? 'loading' : 'idle', error: null } }
+  }
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const s = JSON.parse(raw)
-      // Datos guardados antes del vínculo con konnect
-      if (!s.konnect) s.konnect = seed().konnect
-      // Roles con los privilegios antiguos (uno por menú) → privilegios de kargo
-      s.roles = (s.roles || []).map((r) => r.privileges.some((p) => LEGACY_PRIVILEGES[p])
-        ? { ...r, privileges: r.id === 'r1' ? [...ALL_PRIVILEGES] : [...new Set(r.privileges.flatMap((p) => LEGACY_PRIVILEGES[p] || (ALL_PRIVILEGES.includes(p) ? [p] : [])))] }
-        : r)
-      return s
-    }
+    if (raw) return migrate(JSON.parse(raw))
   } catch (e) { /* sin almacenamiento */ }
   return seed()
 }
 
+function readSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') } catch { return null }
+}
+
+const emit = () => listeners.forEach((l) => l())
+const notify = (msg, kind = 'err') => import('../components/ui.jsx').then((m) => m.toast(msg, kind))
+
+async function api(path, opts = {}) {
+  const token = readSession()?.token
+  const r = await fetch(API_URL + path, {
+    ...opts,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...opts.headers }
+  })
+  const body = await r.json().catch(() => ({}))
+  if (r.status === 401 && path !== '/api/auth/login') {
+    localStorage.removeItem(SESSION_KEY)
+    state = { ...state, session: null, remote: { status: 'idle', error: null } }
+    emit()
+  }
+  if (!r.ok) throw Object.assign(new Error(body.error || `Error ${r.status}`), { status: r.status, body })
+  return body
+}
+
+/** Lo que se envía al servidor: sin la sesión ni el estado de conexión. */
+const forServer = ({ session, remote: _r, ...rest }) => rest
+
+function applyServer(serverState, v) {
+  version = v
+  state = { ...migrate(serverState), session: state.session, remote: { status: 'ready', error: null } }
+  emit()
+}
+
+/** Descarga el estado compartido del servidor. */
+export async function loadRemote() {
+  if (!remote || !readSession()) return
+  state = { ...state, remote: { status: 'loading', error: null } }
+  emit()
+  try {
+    const { version: v, state: s } = await api('/api/state')
+    applyServer(s, v)
+  } catch (e) {
+    if (e.status !== 401) { state = { ...state, remote: { status: 'error', error: e.message } }; emit() }
+  }
+}
+
+async function pushRemote() {
+  if (saving) { dirty = true; return }
+  dirty = false
+  const sent = state
+  try {
+    saving = api('/api/state', { method: 'PUT', body: JSON.stringify({ baseVersion: version, state: forServer(sent) }) })
+    const { version: v } = await saving
+    version = v
+    // Las contraseñas nuevas ya quedaron como hash en el servidor: no se guardan aquí
+    if (state.users.some((u) => u.password)) { state = { ...state, users: state.users.map(({ password, ...u }) => u) }; emit() }
+  } catch (e) {
+    if (e.status === 409) {
+      applyServer(e.body.state, e.body.version)
+      notify('Otro usuario guardó cambios al mismo tiempo: se cargaron sus datos. Repite tu último cambio.')
+    } else if (e.status !== 401) {
+      notify(`No se pudo guardar en el servidor: ${e.message}`)
+    }
+  } finally {
+    saving = null
+    if (dirty) pushRemote()
+  }
+}
+
 function persist() {
+  if (remote) {
+    if (!state.session || state.remote?.status !== 'ready') return
+    clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => { saveTimer = null; pushRemote() }, 400)
+    return
+  }
   try { localStorage.setItem(KEY, JSON.stringify(state)) } catch (e) { /* lleno o privado */ }
+}
+
+// Al volver a la pestaña se traen los cambios de otros usuarios
+if (remote && typeof window !== 'undefined') {
+  window.addEventListener('focus', () => { if (!saving && !saveTimer && state.remote?.status === 'ready') loadRemote() })
+  if (readSession()) loadRemote()
 }
 
 export function getState() { return state }
@@ -36,20 +132,52 @@ export function setState(updater, audit) {
   if (audit) {
     const u = state.session
     state.audit = [{
-      id: uid(), user: u ? u.name : 'Sistema', at: new Date().toISOString(), ip: '127.0.0.1',
+      id: uid(), user: u ? u.name : 'Sistema', at: new Date().toISOString(), ip: remote ? '-' : '127.0.0.1',
       module: audit.module, action: audit.action, record: audit.record || '-',
       before: audit.before || '-', after: audit.after || '-'
     }, ...state.audit].slice(0, 500)
   }
   persist()
-  listeners.forEach((l) => l())
+  emit()
 }
 
+/** Inicia sesión: contra la API si hay backend, si no con los usuarios locales. */
+export async function login(username, password) {
+  if (remote) {
+    const { token, user } = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username: username.trim(), password }) })
+    const session = { id: user.id, name: user.name, roleId: user.roleId, branchId: user.branchId }
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ token, user: session }))
+    state = { ...state, session }
+    await loadRemote()
+    if (state.remote.status !== 'ready') throw new Error(state.remote.error || 'No se pudo cargar los datos del servidor.')
+    return session
+  }
+  const u = state.users.find((x) => x.username === username.trim() && x.password === password)
+  if (!u) throw new Error('Usuario o contraseña incorrectos.')
+  return { id: u.id, name: u.name, roleId: u.roleId, branchId: u.branchId }
+}
+
+export async function logout() {
+  if (remote) {
+    // Enviar lo pendiente (p. ej. el registro de cierre de sesión) antes de borrar el token
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; await pushRemote() }
+    if (saving) await saving.catch(() => {})
+    localStorage.removeItem(SESSION_KEY)
+    state = { ...state, session: null, remote: { status: 'idle', error: null } }
+    emit()
+    return
+  }
+  setState({ session: null })
+}
+
+/** Vuelve a los datos de ejemplo. Con backend se conservan usuarios y roles. */
 export function resetData() {
-  const session = state.session
-  state = { ...seed(), session }
-  persist()
-  listeners.forEach((l) => l())
+  const fresh = seed()
+  state = remote
+    ? { ...fresh, users: state.users, roles: state.roles, session: state.session, remote: state.remote }
+    : { ...fresh, session: state.session }
+  if (remote) { clearTimeout(saveTimer); saveTimer = null; pushRemote() } else persist()
+  emit()
 }
 
 export function useStore(selector = (s) => s) {

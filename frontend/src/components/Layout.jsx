@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useStore, setState, getState, resetData, branchName, fmtDateTime, money } from '../data/store.js'
+import { useStore, setState, getState, resetData, branchName, fmtDateTime, money, logout as endSession } from '../data/store.js'
 import { syncKonnect } from '../data/konnect.js'
 import { Badge, Modal, toast } from './ui.jsx'
 
@@ -147,7 +147,8 @@ export default function Layout() {
     setTrack(search)
   }
   const logout = () => {
-    setState({ session: null }, { module: 'Autenticación', action: 'El usuario ha cerrado sesión', record: `User(${user.name})` })
+    setState({}, { module: 'Autenticación', action: 'El usuario ha cerrado sesión', record: `User(${user.name})` })
+    endSession()
     nav('/login')
   }
 

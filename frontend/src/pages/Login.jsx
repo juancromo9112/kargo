@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { getState, setState, useStore } from '../data/store.js'
+import { setState, useStore, login, remote } from '../data/store.js'
 import './Login.css'
 
 // Mismo estilo que el login de konnect (D:\Proyectos\konnect · login-modal.css):
@@ -17,15 +17,19 @@ export default function Login() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   if (session) return <Navigate to="/dashboard" replace />
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    const u = getState().users.find((x) => x.username === username.trim() && x.password === password)
-    if (!u) { setError('Usuario o contraseña incorrectos.'); return }
-    setState({ session: { id: u.id, name: u.name, roleId: u.roleId, branchId: u.branchId } },
-      { module: 'Autenticación', action: 'El usuario ha iniciado sesión', record: `User(${u.name})`, after: 'login: successful' })
-    nav('/dashboard')
+    setBusy(true)
+    try {
+      const session = await login(username, password)
+      setState({ session }, { module: 'Autenticación', action: 'El usuario ha iniciado sesión', record: `User(${session.name})`, after: 'login: successful' })
+      nav('/dashboard')
+    } catch (err) {
+      setError(err.message === 'Failed to fetch' ? 'No se pudo conectar con el servidor de kargo.' : err.message)
+    } finally { setBusy(false) }
   }
 
   return (
@@ -54,10 +58,11 @@ export default function Login() {
             </div>
             {error && <p className="login-modal-error" role="alert">{error}</p>}
             <div className="login-modal-actions">
-              <button type="submit" className="login-modal-btn login-modal-btn-submit">Iniciar sesión</button>
+              <button type="submit" className="login-modal-btn login-modal-btn-submit" disabled={busy}>{busy ? (remote ? 'Conectando…' : 'Ingresando…') : 'Iniciar sesión'}</button>
             </div>
           </form>
-          <div className="login-modal-current">
+          {/* Con backend las contraseñas son reales: no se muestran usuarios de práctica */}
+          {!remote && <div className="login-modal-current">
             Usuarios de práctica:{' '}
             {DEMO.map((d, i) => (
               <span key={d.user}>
@@ -65,7 +70,7 @@ export default function Login() {
                 <button type="button" className="login-demo" title={d.role} onClick={() => { setUsername(d.user); setPassword(d.pass); setError('') }}>{d.user}</button>
               </span>
             ))}
-          </div>
+          </div>}
         </section>
       </div>
     </main>

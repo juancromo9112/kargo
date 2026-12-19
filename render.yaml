@@ -1,0 +1,26 @@
+# Blueprint de Render para la API de kargo (backend/).
+# En Render: New → Blueprint → elige este repositorio.
+services:
+  - type: web
+    name: kargo-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # Firma de las sesiones: Render genera un valor aleatorio
+      - key: KARGO_SECRET
+        generateValue: true
+      # Token de Vercel Blob (lectura/escritura) para respaldar los datos
+      - key: BLOB_READ_WRITE_TOKEN
+        sync: false
+      # Contraseña inicial del usuario admin (solo se usa la primera vez)
+      - key: KARGO_ADMIN_PASSWORD
+        sync: false
+      # Dominio del frontend en Vercel, p. ej. https://kargo.vercel.app (vacío = cualquiera)
+      - key: KARGO_CORS_ORIGINS
+        sync: false

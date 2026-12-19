@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { useStore } from './data/store.js'
+import { useStore, loadRemote, remote } from './data/store.js'
 import Layout from './components/Layout.jsx'
 import { Toaster } from './components/ui.jsx'
 import Login from './pages/Login.jsx'
@@ -20,7 +20,19 @@ import * as Config from './pages/Config.jsx'
 
 function Private({ children }) {
   const session = useStore((s) => s.session)
-  return session ? children : <Navigate to="/login" replace />
+  const sync = useStore((s) => s.remote)
+  if (!session) return <Navigate to="/login" replace />
+  // Con backend: esperar los datos del servidor (en Render gratis puede tardar ~1 min si estaba dormido)
+  if (remote && sync?.status !== 'ready') {
+    return (
+      <main className="server-wait">
+        {sync?.status === 'error'
+          ? <><p>No se pudo conectar con el servidor de kargo: {sync.error}</p><button className="btn red" onClick={loadRemote}>Reintentar</button></>
+          : <><div className="spinner" aria-hidden="true" /><p>Conectando con el servidor de kargo…</p><small className="muted">Si estaba en reposo, puede tardar hasta un minuto.</small></>}
+      </main>
+    )
+  }
+  return children
 }
 
 export default function App() {

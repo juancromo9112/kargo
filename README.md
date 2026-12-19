@@ -1,15 +1,19 @@
 # kargo · réplica de práctica del sistema de encomiendas
 
-Réplica del sistema **kargo** (encomiendas de konnect) para capacitación: mismos menús, pantallas y flujo de trabajo, con datos ficticios. No se conecta al sistema real; todo se guarda en el `localStorage` del navegador.
+Réplica del sistema **kargo** (encomiendas de konnect) para capacitación: mismos menús, pantallas y flujo de trabajo, con datos ficticios. No se conecta al sistema real.
+
+Puede funcionar de dos formas:
+- **Solo frontend:** los datos se guardan en el `localStorage` de cada navegador.
+- **Con backend:** los datos son compartidos y viven en la API de `backend/` (Express + SQLite, respaldo en Vercel Blob), como konnect.
 
 ## Estructura
 
 ```
 kargo/
-├── frontend/   App React + Vite (todas las pantallas; datos en localStorage)
+├── frontend/   App React + Vite (todas las pantallas) · se despliega en Vercel
 │   └── vercel.json   Configuración de Vercel
-├── backend/    Reservado para la API (aún vacío)
-└── render.yaml Blueprint de Render (sitio estático)
+├── backend/    API Express + SQLite (login y datos compartidos) · se despliega en Render
+└── render.yaml Blueprint de Render para la API
 ```
 
 ## Uso
@@ -20,7 +24,7 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:3002 e ingresa con un usuario de práctica:
+Abre http://localhost:3002 e ingresa con un usuario de práctica. Para probar con el backend, mira [backend/README.md](backend/README.md) (`npm run dev:api`, puerto 3004).
 
 | Usuario | Contraseña | Rol · agencia |
 |---|---|---|
@@ -45,30 +49,32 @@ Se configura en **Configuración › Account Configuration › konnect integrati
 
 ## Despliegue
 
-kargo es un sitio estático (React + Vite): se compila con `npm run build` dentro de `frontend/` y se publica la carpeta `frontend/dist`. No necesita base de datos ni backend propio; los datos de práctica viven en el `localStorage` de cada navegador.
+El frontend se publica en **Vercel** y la API (`backend/`) en **Render**. Primero Render, porque Vercel necesita su URL.
 
-**Variable de entorno** (se lee al compilar; si cambia, hay que volver a desplegar):
+**Variables del frontend** (se leen al compilar; si cambian, hay que volver a desplegar):
 
 | Variable | Valor | Para qué |
 |---|---|---|
+| `VITE_API_URL` | URL de la API en Render, p. ej. `https://kargo-api.onrender.com` | Datos compartidos y login con el backend. Sin ella, cada navegador guarda sus propios datos de práctica. |
 | `VITE_KONNECT_URL` | `https://konnect-u7gv.onrender.com` | API de konnect, sin «/» final. Si no se define, se usa esa misma URL. |
 
 konnect responde con CORS abierto (`Access-Control-Allow-Origin: *`), así que kargo puede llamarlo desde cualquier dominio. Para desarrollo, copia `frontend/.env.example` como `frontend/.env.local`.
 
-### Vercel
+### 1. Render (API)
+
+1. **New › Blueprint** y elige este repositorio: `render.yaml` crea el servicio web **kargo-api** (`rootDir: backend`, `npm install`, `npm start`, chequeo en `/api/health`).
+2. Completa las variables que pide: `BLOB_READ_WRITE_TOKEN` (Vercel Blob, para que los datos sobrevivan a reinicios), `KARGO_ADMIN_PASSWORD` (contraseña inicial de `admin`) y, cuando tengas el dominio de Vercel, `KARGO_CORS_ORIGINS`. `KARGO_SECRET` lo genera Render.
+3. Copia la URL del servicio (p. ej. `https://kargo-api.onrender.com`). Detalle en [backend/README.md](backend/README.md).
+
+### 2. Vercel (frontend)
 
 1. **Add New › Project** e importa este repositorio.
 2. **Root Directory:** `frontend`. El resto (Vite, `npm ci`, `npm run build`, salida `dist`) lo toma de `frontend/vercel.json`.
-3. **Environment Variables:** agrega `VITE_KONNECT_URL`.
+3. **Environment Variables:** `VITE_API_URL` con la URL de Render y `VITE_KONNECT_URL`.
 4. **Deploy.** `vercel.json` también redirige todas las rutas a `index.html`, para que `/migration` o `/receipt-manifest` carguen al recargar la página.
+5. Vuelve a Render y pon el dominio de Vercel en `KARGO_CORS_ORIGINS`.
 
-### Render
-
-1. **New › Blueprint** y elige este repositorio: `render.yaml` crea el sitio estático **kargo** con `rootDir: frontend`, `npm ci && npm run build`, publicación de `dist`, `VITE_KONNECT_URL`, Node 22 y la regla de reescritura `/* → /index.html`.
-2. Sin Blueprint (**New › Static Site**): Root Directory `frontend`, Build Command `npm ci && npm run build`, Publish Directory `dist`, la variable `VITE_KONNECT_URL` y en **Redirects/Rewrites** una regla *Rewrite* de `/*` a `/index.html`.
-
-Requiere Node 18 o superior (`engines` en `frontend/package.json`).
-
+Con backend, la pantalla de ingreso no muestra los usuarios de práctica. En el plan gratis, Render duerme la API tras 15 minutos sin uso: el primer ingreso puede tardar alrededor de un minuto. El frontend requiere Node 18 o superior (`engines` en `frontend/package.json`).
 ## Menús replicados
 | Menú | Ruta | Qué hace |
 |---|---|---|

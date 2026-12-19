@@ -188,7 +188,7 @@ export function servicesOn(s, fecha) {
       serviceTypeId: type?.id || null,
       busId: disp?.busId || null, bus: bus?.numeracion || '', plate: bus?.patente || '',
       // konnect guarda un registro por conductor y por tramo: el mismo conductor puede venir repetido
-      crew: [...new Set((disp?.conductores || []).map((c) => String(c.nombre || '').trim()).filter(Boolean))],
+      crew: [...new Set((disp?.conductores || []).map((c) => String(c.nombre || '').trim()).filter(Boolean))], driverLicense: (disp?.conductores || []).find((c) => c.licencia)?.licencia || '', aux: String(disp?.auxiliar?.nombre || '').trim(),
       dispatched: !!disp, source: 'konnect'
     }
   })

@@ -529,3 +529,14 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .server-wait { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 20px; }
 .spinner { width: 34px; height: 34px; border: 3px solid var(--red-soft); border-top-color: var(--red); border-radius: 50%; animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* Detalles del manifiesto */
+.md-info { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; background: #f1f2fa; padding: 14px 32px; margin: -4px -18px 18px; font-size: 13px; color: #444; }
+.md-info p { margin: 0; line-height: 32px; }
+.md-items { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.md-items h3 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 12px 8px; font-size: 18px; color: #777; }
+.md-items .tbl th { background: #f6f6f8; }
+.md-items .tbl td, .md-items .tbl th { padding: 14px 12px; }
+.md-check { accent-color: var(--red); width: 16px; height: 16px; }
+.md-pdf { border: 0; background: none; color: #3b6fd8; padding: 2px; cursor: pointer; }
+.md-actions { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 10px; }
+.btn.red:disabled { background: #fca5ae; opacity: 1; }

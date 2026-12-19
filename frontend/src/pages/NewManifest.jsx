@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useStore, setState, getState, takeCorrelative, fmtDateTime, branchName, uid, localYmd, can } from '../data/store.js'
 import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, toast } from '../components/ui.jsx'
+import ManifestPrint from '../components/ManifestPrint.jsx'
+import ShipmentDetail from '../components/ShipmentDetail.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel } from '../data/konnect.js'
 
 const CAR = 'Vehículo Particular'
@@ -9,41 +11,158 @@ const TypeIcon = ({ d }) => <svg width="26" height="26" viewBox="0 0 24 24" fill
 const BUS_ICON = 'M4 16c0 .88.39 1.67 1 2.22V20a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h8v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10Zm3.5 1a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm9 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3ZM18 11H6V6h12v5Z'
 const CAR_ICON = 'M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8l-2.08-5.99ZM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3ZM5 11l1.5-4.5h11L19 11H5Z'
 
+// Hora «22:00» → «10:00 PM», como en el detalle del sistema real
+const hour12 = (t) => {
+  if (!t) return '-'
+  const [h, m] = String(t).split(':').map(Number)
+  if (Number.isNaN(h)) return '-'
+  return `${String(h % 12 || 12).padStart(2, '0')}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+const PDF_ICON = 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Zm0 0v5h5M8.5 17v-4h1a1 1 0 0 1 0 2h-1m4 2v-4h.8a1.6 1.6 0 0 1 0 4h-.8m4-4h-1.5v4m0-2h1.2'
+const BOX_ICON = 'M21 8 12 3 3 8v8l9 5 9-5V8Zm-9 5L3.6 8.3M12 13l8.4-4.7M12 13v8'
+
+/* Detalles del manifiesto (como en el sistema real): datos del servicio y del bus,
+   artículos con su documento y GRT, y acciones para agregar o quitar encomiendas,
+   eliminar el manifiesto o generar su impresión. */
 export function ManifestDetail({ manifest, onClose }) {
   const s = useStore()
-  const ships = s.shipments.filter((x) => manifest.shipmentCodes.includes(x.code))
-  const city = (id) => s.cities.find((c) => c.id === id)?.name
+  const m = s.manifests.find((x) => x.code === manifest.code) || manifest
+  const ships = s.shipments.filter((x) => m.shipmentCodes.includes(x.code))
+  const city = (id) => s.cities.find((c) => c.id === id)?.name || '-'
+  const sv = m.service || {}
+  const originBranch = s.branches.find((b) => b.id === m.originBranchId)
+  const typeName = s.serviceTypes.find((t) => t.id === sv.serviceTypeId)?.name
+  const isCar = m.type === CAR
+  const editable = m.status === 'Creado'
+  const canEdit = editable && can(s, 'Allow to edit Manifest')
+  const canDelete = editable && can(s, 'Allow to Delete Manifest')
+  const [sel, setSel] = useState([])
+  const [adding, setAdding] = useState(false)
+  const [addSel, setAddSel] = useState([])
+  const [printing, setPrinting] = useState(false)
+  const [viewing, setViewing] = useState(null)
+
+  // Encomiendas que se pueden sumar: en origen, sin manifiesto, de la agencia y con destino en la ciudad del manifiesto
+  const addable = s.shipments.filter((x) => x.status === 'Origen' && !x.manifestCode && x.originBranchId === m.originBranchId &&
+    s.branches.find((b) => b.id === x.destBranchId)?.cityId === m.destCityId)
+
+  const addItems = () => {
+    if (!addSel.length) { toast('Selecciona al menos una encomienda', 'err'); return }
+    setState((st) => ({
+      manifests: st.manifests.map((x) => x.code === m.code ? { ...x, shipmentCodes: [...x.shipmentCodes, ...addSel] } : x),
+      shipments: st.shipments.map((x) => addSel.includes(x.code) ? { ...x, manifestCode: m.code } : x)
+    }), { module: 'Manifiesto', action: 'Artículos agregados', record: `Manifest(${m.code})`, after: addSel.join(', ') })
+    toast(`${addSel.length} encomienda(s) agregada(s)`)
+    setAdding(false); setAddSel([])
+  }
+  const removeItems = () => {
+    if (!sel.length || !confirm(`¿Quitar ${sel.length} encomienda(s) del manifiesto ${m.code}?`)) return
+    setState((st) => ({
+      manifests: st.manifests.map((x) => x.code === m.code ? { ...x, shipmentCodes: x.shipmentCodes.filter((c) => !sel.includes(c)) } : x),
+      shipments: st.shipments.map((x) => sel.includes(x.code) ? { ...x, manifestCode: null } : x)
+    }), { module: 'Manifiesto', action: 'Artículos eliminados', record: `Manifest(${m.code})`, before: sel.join(', ') })
+    toast('Artículos eliminados del manifiesto')
+    setSel([])
+  }
+  const removeManifest = () => {
+    if (!confirm(`¿Eliminar el manifiesto ${m.code}? Sus encomiendas vuelven a quedar libres.`)) return
+    setState((st) => ({
+      manifests: st.manifests.filter((x) => x.code !== m.code),
+      shipments: st.shipments.map((x) => m.shipmentCodes.includes(x.code) ? { ...x, manifestCode: null } : x)
+    }), { module: 'Manifiesto', action: 'Manifiesto eliminado', record: `Manifest(${m.code})`, before: m.status })
+    toast(`Manifiesto ${m.code} eliminado`)
+    onClose()
+  }
+
+  const travelDate = sv.date || m.travelDate || localYmd(new Date(m.date))
+  const left = [
+    ['Codigo del Manifiesto', m.code],
+    isCar ? ['Tipo', CAR] : ['Servicio', `${serviceLabel(s, m.service, m.serviceId)}${typeName ? ` (${typeName})` : ''}`],
+    ['N° Bus', isCar ? '-' : sv.bus || '-'],
+    ['Permiso de Circulación N°', m.permit || '-'],
+    ['N° Matrícula', m.vehicle || sv.plate || '-'],
+    ['Conductor1', m.driver1 || '-'],
+    ['Conductor2', m.driver2 || '-'],
+    ['Auxiliar', sv.aux || m.aux || '-']
+  ]
+  const right = [
+    ['Licencia del conductor', m.driverLicense || sv.driverLicense || '-'],
+    ['Origen', [city(m.originCityId), originBranch?.address].filter(Boolean).join(', ')],
+    ['Destino', city(m.destCityId)],
+    ['Fecha de salida', travelDate],
+    ['Hora de salida', isCar ? '-' : hour12(sv.time)]
+  ]
+  const allSel = ships.length > 0 && sel.length === ships.length
+
   return (
-    <Modal wide title={`Manifiesto ${manifest.code}`} onClose={onClose} footer={<>
-      <button className="btn ghost" onClick={onClose}>Cerrar</button>
-      <button className="btn red" onClick={() => window.print()}>Imprimir</button>
-    </>}>
-      <div className="print-area">
-        <div className="detail-grid">
-          <div><small>Ruta</small>{city(manifest.originCityId)} → {city(manifest.destCityId)}</div>
-          {manifest.type === CAR ? <>
-            <div><small>Tipo</small>{CAR}{manifest.travelDate ? ` · ${manifest.travelDate.split('-').reverse().join('/')}` : ''}</div>
-            <div><small>Conductor</small>{manifest.driver1} (DNI {manifest.driverDoc || '-'})</div>
-            <div><small>Licencia del conductor</small>{manifest.driverLicense || '-'}</div>
-            <div><small>Matrícula</small>{manifest.vehicle}</div>
-            <div><small>Permiso de circulación</small>{manifest.permit || '-'}</div>
-          </> : <>
-            <div><small>Servicio</small>{serviceLabel(s, manifest.service, manifest.serviceId)}{manifest.travelDate ? ` · ${manifest.travelDate.split('-').reverse().join('/')}` : ''}</div>
-            <div><small>Conductor 1</small>{manifest.driver1}</div>
-            <div><small>Conductor 2</small>{manifest.driver2}</div>
-            <div><small>Vehículo</small>{manifest.vehicle}</div>
-          </>}
-          <div><small>Estado</small><Badge>{manifest.status}</Badge></div>
+    <>
+      <Modal width={1140} title={`Detalles del manifiesto ${m.code}`} onClose={onClose} footer={
+        <div className="md-actions">
+          <div className="row gap-s">
+            {canEdit && <button className="btn red" onClick={() => { setAddSel([]); setAdding(true) }}>Agregar Artículos</button>}
+            {canEdit && <button className="btn red" disabled={!sel.length} onClick={removeItems}>Eliminar Artículos</button>}
+            {canDelete && <button className="btn red" onClick={removeManifest}>Eliminar manifiesto</button>}
+          </div>
+          <button className="btn orange" onClick={() => setPrinting(true)}>Generar Manifiesto</button>
         </div>
-        <table className="tbl">
-          <thead><tr><th>Código</th><th>Remitente</th><th>Destinatario</th><th>Destino</th><th>Artículos</th><th>Estado</th></tr></thead>
-          <tbody>{ships.map((x) => (
-            <tr key={x.code}><td>{x.code}</td><td>{x.sender.name}</td><td>{x.receiver.name}</td><td>{branchName(s, x.destBranchId)}</td>
-              <td>{x.items.map((i) => `${i.qty} ${i.desc}`).join(', ')}</td><td><Badge>{x.status}</Badge></td></tr>
-          ))}</tbody>
-        </table>
-      </div>
-    </Modal>
+      }>
+        <div className="md-info">
+          <div>{left.map(([k, v]) => <p key={k}>{k}: {v}</p>)}</div>
+          <div>{right.map(([k, v]) => <p key={k}>{k}: {v}</p>)}</div>
+        </div>
+        <section className="md-items">
+          <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d={BOX_ICON} /></svg> Artículos</h3>
+          <div className="table-wrap">
+            <table className="tbl">
+              <thead><tr>
+                <th>{canEdit && <input type="checkbox" className="md-check" aria-label="Seleccionar todo" checked={allSel} onChange={(e) => setSel(e.target.checked ? ships.map((x) => x.code) : [])} />}</th>
+                <th>Codigo</th><th>Descripción</th><th>Comentarios</th><th>Número De Documento</th><th>Número De GRT</th><th>Estado</th><th />
+              </tr></thead>
+              <tbody>
+                {ships.length === 0 && <tr><td colSpan={8} className="empty">Este manifiesto no tiene artículos.</td></tr>}
+                {ships.map((x) => (
+                  <tr key={x.code}>
+                    <td>{canEdit && <input type="checkbox" className="md-check" aria-label={`Seleccionar ${x.code}`} checked={sel.includes(x.code)} onChange={(e) => setSel(e.target.checked ? [...sel, x.code] : sel.filter((c) => c !== x.code))} />}</td>
+                    <td>{x.code}</td>
+                    <td>{x.items.map((i) => `${i.qty} ${i.desc}`).join(', ').toUpperCase()}</td>
+                    <td>{x.items.map((i) => i.comment).filter(Boolean).join(', ').toUpperCase()}</td>
+                    <td>{x.docNumber || '-'}</td>
+                    <td>{x.grtNumber || '-'}</td>
+                    <td><Badge>{x.status}</Badge></td>
+                    <td><button type="button" className="md-pdf" title="Ver encomienda" aria-label={`Ver ${x.code}`} onClick={() => setViewing(x)}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PDF_ICON} /></svg>
+                    </button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </Modal>
+
+      {adding && (
+        <Modal wide title={`Agregar artículos · ${m.code}`} onClose={() => setAdding(false)} footer={<>
+          <button className="btn ghost" onClick={() => setAdding(false)}>Cancelar</button>
+          <button className="btn red" onClick={addItems}>Agregar ({addSel.length})</button>
+        </>}>
+          <p className="muted">Encomiendas en origen de {branchName(s, m.originBranchId)} que van a {city(m.destCityId)} y aún no están en un manifiesto.</p>
+          {addable.length === 0 ? <p className="empty">No hay encomiendas pendientes para este destino.</p> : (
+            <table className="tbl">
+              <thead><tr><th><input type="checkbox" aria-label="Seleccionar todo" checked={addSel.length === addable.length} onChange={(e) => setAddSel(e.target.checked ? addable.map((x) => x.code) : [])} /></th>
+                <th>Código</th><th>Descripción</th><th>Destinatario</th><th>Sucursal destino</th></tr></thead>
+              <tbody>{addable.map((x) => (
+                <tr key={x.code}>
+                  <td><input type="checkbox" checked={addSel.includes(x.code)} onChange={(e) => setAddSel(e.target.checked ? [...addSel, x.code] : addSel.filter((c) => c !== x.code))} /></td>
+                  <td>{x.code}</td><td>{x.items.map((i) => `${i.qty} ${i.desc}`).join(', ')}</td><td>{x.receiver.name}</td><td>{branchName(s, x.destBranchId)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          )}
+        </Modal>
+      )}
+      {printing && <ManifestPrint manifest={m} onClose={() => setPrinting(false)} />}
+      {viewing && <ShipmentDetail shipment={viewing} onClose={() => setViewing(null)} />}
+    </>
   )
 }
 

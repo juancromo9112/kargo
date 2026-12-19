@@ -20,6 +20,8 @@ let state = load()
 /** Ajustes a datos guardados con versiones anteriores de kargo. */
 function migrate(s) {
   if (!s.konnect) s.konnect = seed().konnect
+  // «Sincronizando» es de la sesión, no un dato: si quedó guardado (recarga o conflicto a mitad), se limpia
+  if (s.konnect.syncing) s.konnect = { ...s.konnect, syncing: false }
   s.roles = (s.roles || []).map((r) => r.privileges.some((p) => LEGACY_PRIVILEGES[p])
     ? { ...r, privileges: r.id === 'r1' ? [...ALL_PRIVILEGES] : [...new Set(r.privileges.flatMap((p) => LEGACY_PRIVILEGES[p] || (ALL_PRIVILEGES.includes(p) ? [p] : [])))] }
     : r)

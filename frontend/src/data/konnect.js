@@ -107,8 +107,9 @@ const cityTerminals = (svc) => (svc.ciudadesEtapas || []).flatMap((c) =>
 export async function syncKonnect({ silent } = {}) {
   setState((st) => ({ konnect: { ...st.konnect, syncing: true, error: null } }))
   try {
-    const [svc, types, buses] = await Promise.all([
-      get('/api/scheduled-bus-services'), get('/api/service-types-config'), get('/api/kolectivo/buses')
+    const [svc, types, buses, dest] = await Promise.all([
+      get('/api/scheduled-bus-services'), get('/api/service-types-config'), get('/api/kolectivo/buses'),
+      get('/api/kolectivo/destinos').catch(() => ({ destinos: [] }))
     ])
     const schedules = (svc.services || []).filter((x) => x.activo !== false && norm(x.estado) !== 'inactivo')
     const st = getState()
@@ -122,6 +123,8 @@ export async function syncKonnect({ silent } = {}) {
       return c.id
     }
     schedules.forEach((x) => routeCities(x).forEach(cityId))
+    // Además, todos los destinos de konnect (Administrar › Destinos), tengan o no servicio programado
+    ;(dest.destinos || []).map((d) => d.nombre).filter(Boolean).forEach(cityId)
 
     // Terminales de konnect como agencias de destino; toda ciudad con servicio tiene al menos una
     const branches = [...st.branches]

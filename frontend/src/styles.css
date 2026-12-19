@@ -125,8 +125,9 @@ code { background: #f1f1f3; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .ei-list-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
 .pill-tabs { display: inline-flex; border: 1px solid var(--red); border-radius: 8px; overflow: hidden; }
-.pill-tabs button { border: 0; background: #fff; color: var(--red); padding: 6px 25px; font-size: 12.5px; }
+.pill-tabs button { border: 0; background: #fff; color: var(--red); padding: 6px 25px; font-size: 12.5px; font-weight: 600; }
 .pill-tabs button.on { background: var(--red); color: #fff; }
+.pill-tabs button + button { border-left: 1px solid var(--red); }
 .ei-search { display: flex; align-items: center; gap: 10px; }
 .ei-search input { width: 200px; min-height: 28px; padding: 4px 12px; }
 .ei-search-ico { font-size: 22px; line-height: 1; color: #555; transform: scaleX(-1); }

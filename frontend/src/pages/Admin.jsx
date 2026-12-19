@@ -4,6 +4,40 @@ import { PRIVILEGE_GROUPS } from '../data/seed.js'
 import { syncKonnect, syncKonnectUsers, KONNECT_DEFAULT_URL } from '../data/konnect.js'
 import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, Switch, Tabs, toast, EditButton, DeleteButton } from '../components/ui.jsx'
 
+// Restablecer contraseña: el administrador escribe la nueva y la confirma
+function ResetPasswordModal({ user, onClose }) {
+  const [pwd, setPwd] = useState('')
+  const [pwd2, setPwd2] = useState('')
+  const [show, setShow] = useState(false)
+  const save = () => {
+    if (pwd.length < 6) { toast('La contraseña debe tener al menos 6 caracteres', 'err'); return }
+    if (pwd !== pwd2) { toast('Las contraseñas no coinciden', 'err'); return }
+    setState((st) => ({ users: st.users.map((x) => x.id === user.id ? { ...x, password: pwd } : x) }),
+      { module: 'Usuarios', action: 'Contraseña restablecida', record: `User(${user.name})` })
+    toast(`Contraseña de ${user.username} actualizada`)
+    onClose()
+  }
+  const mismatch = pwd2 && pwd !== pwd2
+  return (
+    <Modal title={`Restablecer contraseña · ${user.username}`} onClose={onClose} footerCenter footer={<>
+      <button className="btn ghost" onClick={onClose}>Cancelar</button>
+      <button className="btn red" onClick={save} disabled={!pwd || !pwd2}>Guardar</button>
+    </>}>
+      <form className="pwd-form" onSubmit={(e) => { e.preventDefault(); save() }}>
+        <Field label="Nueva contraseña" required>
+          <input type={show ? 'text' : 'password'} value={pwd} onChange={(e) => setPwd(e.target.value)} autoComplete="new-password" autoFocus minLength={6} placeholder="Mínimo 6 caracteres" />
+        </Field>
+        <Field label="Confirmar contraseña" required>
+          <input type={show ? 'text' : 'password'} value={pwd2} onChange={(e) => setPwd2(e.target.value)} autoComplete="new-password" aria-invalid={mismatch || undefined} />
+          {mismatch && <small className="txt-red">Las contraseñas no coinciden</small>}
+        </Field>
+        <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Mostrar contraseñas</label>
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  )
+}
+
 // Formulario genérico de alta/edición. fields: [{ key, label, type, options, required }]
 function EditModal({ title, fields, value, onSave, onClose, en = false }) {
   const [v, setV] = useState(value)
@@ -156,6 +190,7 @@ export function Users() {
   }
   // Trae de konnect solo los usuarios que kargo aún no tiene; los existentes no se tocan
   const [syncing, setSyncing] = useState(false)
+  const [pwdUser, setPwdUser] = useState(null)
   const syncUsers = async () => {
     setSyncing(true)
     try {
@@ -166,11 +201,6 @@ export function Users() {
     } catch (e) {
       toast(`No se pudo sincronizar: ${e.message}`, 'err')
     } finally { setSyncing(false) }
-  }
-  const resetPwd = (u) => {
-    const pwd = `demo${Math.floor(1000 + Math.random() * 9000)}`
-    setState((st) => ({ users: st.users.map((x) => x.id === u.id ? { ...x, password: pwd } : x) }), { module: 'Usuarios', action: 'Contraseña restablecida', record: `User(${u.name})` })
-    alert(`Nueva contraseña de práctica para ${u.username}: ${pwd}`)
   }
   return (
     <>
@@ -187,7 +217,7 @@ export function Users() {
       </Card>
       <Card>
         <DataTable rows={rows} columns={[
-          { label: 'Nombre', render: (u) => <div>{u.name}<button className="link block small" onClick={() => resetPwd(u)}>Restablecer contraseña</button></div> },
+          { label: 'Nombre', render: (u) => <div>{u.name}<button className="link block small" onClick={() => setPwdUser(u)}>Restablecer contraseña</button></div> },
           { label: 'Usuario', render: (u) => <div>{u.username}{u.konnectId != null && <span className="tag-konnect" title={`Traído de konnect${u.konnectSucursal ? ` · sucursal ${u.konnectSucursal}` : ''}`}>konnect</span>}{!u.password && <small className="block txt-red">Sin contraseña</small>}</div> },
           { label: 'Correo', render: (u) => u.email || '-' }, { label: 'Teléfono', key: 'phone' },
           { label: 'Rol', render: (u) => s.roles.find((r) => r.id === u.roleId)?.name },
@@ -196,6 +226,7 @@ export function Users() {
           { label: 'Acciones', render: (u) => <span className="row-actions"><EditButton onClick={() => setEdit(u)} /><DeleteButton onClick={() => remove(u)} disabled={u.id === me.id || isLastAdmin(u)} title={u.id === me.id ? 'No puedes eliminar tu propio usuario' : isLastAdmin(u) ? 'Debe quedar al menos un Admin' : 'Eliminar'} /></span> }
         ]} />
       </Card>
+      {pwdUser && <ResetPasswordModal user={pwdUser} onClose={() => setPwdUser(null)} />}
       {edit && <EditModal title={edit.id ? 'Editar usuario' : 'Crear nuevo usuario'} value={edit} onClose={() => setEdit(null)} onSave={(v) => {
         const username = v.username.trim().toLowerCase()
         if (!/^[a-z0-9._-]{3,}$/.test(username)) { toast('El usuario debe tener al menos 3 caracteres, sin espacios', 'err'); return }

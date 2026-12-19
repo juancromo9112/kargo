@@ -540,3 +540,5 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .md-pdf { border: 0; background: none; color: #3b6fd8; padding: 2px; cursor: pointer; }
 .md-actions { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 10px; }
 .btn.red:disabled { background: #fca5ae; opacity: 1; }
+.pwd-form { display: grid; gap: 4px; width: min(380px, 100%); margin: 0 auto; }
+.pwd-form .field input { width: 100%; }

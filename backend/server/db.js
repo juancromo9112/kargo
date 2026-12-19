@@ -28,14 +28,12 @@ async function openSqlite() {
   return db
 }
 
+// El almacén de Blob es privado: se lee con get() y el token (sin caché, para traer lo último)
 async function readBlob() {
-  const { list } = await import('@vercel/blob')
-  const { blobs } = await list({ prefix: 'kargo-db-state/', token: blobToken() })
-  const match = blobs.find((b) => b.pathname === BLOB_PATHNAME)
-  if (!match) return null
-  const r = await fetch(match.url, { headers: { Authorization: `Bearer ${blobToken()}` } })
-  if (!r.ok) throw new Error(`Blob respondió ${r.status}`)
-  return r.json()
+  const { get } = await import('@vercel/blob')
+  const r = await get(BLOB_PATHNAME, { access: 'private', useCache: false, token: blobToken() })
+  if (!r || r.statusCode !== 200) return null
+  return JSON.parse(await new Response(r.stream).text())
 }
 
 export async function flushBlob() {
@@ -52,7 +50,8 @@ function scheduleBlobFlush() {
 /** Carga el estado guardado; si no hay ninguno, usa makeInitial(). */
 export async function init(makeInitial) {
   if (blobToken()) {
-    try { doc = await readBlob() } catch (e) { console.error('[kargo] no se pudo leer el respaldo de Blob:', e.message) }
+    // Si la lectura falla, no se arranca: crear datos nuevos pisaría el respaldo existente
+    try { doc = await readBlob() } catch (e) { throw new Error(`No se pudo leer el respaldo de Vercel Blob: ${e.message}`) }
     if (!doc) { doc = { version: 1, state: makeInitial() }; await flushBlob() }
     console.log(`[kargo] datos en memoria con respaldo en Vercel Blob (versión ${doc.version})`)
     return

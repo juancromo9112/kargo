@@ -55,24 +55,56 @@ function Login({ s, onLogin }) {
   )
 }
 
-function Home({ s, driver, onOpen }) {
-  const list = assigned(s, driver)
+// Inicio del conductor (diseño en Figma: «kargo app · Home conductor»)
+const ICON_SCAN = 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16'
+
+function ManifestCard({ s, m, onOpen }) {
+  const ck = m.driverCheck
+  const n = Array.isArray(ck?.scanned) ? ck.scanned.length : Number(ck?.scanned) || 0
+  const date = m.service?.date || m.travelDate
+  const when = [date ? date.slice(5).split('-').reverse().join('/') : null, m.service?.time ? String(m.service.time).slice(0, 5) : null].filter(Boolean).join(' · ')
+  return (
+    <button className="ka-mcard" onClick={() => onOpen(m.code)}>
+      <span className="ka-mcard-top"><span>{m.code}</span><em className={ck ? (ck.ok ? 'ok' : 'bad') : ''}>{ck ? (ck.ok ? 'Verificado' : 'Con diferencias') : 'En ruta'}</em></span>
+      <span className="ka-mroute"><b>{cityName(s, m.originCityId)}</b><svg width="40" height="12" viewBox="0 0 40 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="2.5" fill="currentColor" /><path d="M8 6h26" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3" /><path d="M32 2l5 4-5 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg><b>{cityName(s, m.destCityId)}</b></span>
+      <span className="ka-mmeta">
+        <i>{m.shipmentCodes.length === 1 ? '1 encomienda' : `${m.shipmentCodes.length} encomiendas`}</i>
+        {m.vehicle && m.vehicle !== '-' && <i>{m.vehicle}</i>}
+        {when && <i>{when}</i>}
+      </span>
+      {ck
+        ? <span className={`ka-mdone${ck.ok ? '' : ' bad'}`}><span className="ka-mdone-ico">{ck.ok ? '✓' : '!'}</span>{n} de {ck.total} escaneadas · {new Date(ck.at).toTimeString().slice(0, 5)}</span>
+        : <span className="ka-mbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={ICON_SCAN} /></svg>Escanear encomiendas</span>}
+    </button>
+  )
+}
+
+function Home({ s, account, onOpen }) {
+  const list = assigned(s, account.name)
+  const pending = list.filter((m) => !m.driverCheck)
+  const done = list.filter((m) => m.driverCheck)
+  const total = list.reduce((a, m) => a + m.shipmentCodes.length, 0)
+  const sec = (label, items) => items.length > 0 && <>
+    <h4 className="ka-sec">{label}<span>{items.length}</span></h4>
+    {items.map((m) => <ManifestCard key={m.code} s={s} m={m} onOpen={onOpen} />)}
+  </>
   return (
     <div className="ka-home">
-      <p className="ka-hi">Hola, <b>{driver}</b></p>
-      <h4 className="ka-h">Encomiendas asignadas</h4>
-      {list.length === 0 ? (
-        <div className="ka-empty">
-          <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 7l9-4 9 4-9 4-9-4Zm0 0v10l9 4 9-4V7M12 11v10" /></svg>
-          <p>No tienes encomiendas asignadas en ruta.</p>
+      <header className="ka-hero">
+        <div className="ka-stats">
+          <div><b>{list.length}</b><small>{list.length === 1 ? 'Manifiesto' : 'Manifiestos'}</small></div>
+          <div><b>{total}</b><small>{total === 1 ? 'Encomienda' : 'Encomiendas'}</small></div>
+          <div><b>{done.length}</b><small>{done.length === 1 ? 'Verificado' : 'Verificados'}</small></div>
         </div>
-      ) : list.map((m) => (
-        <button key={m.code} className="ka-card" onClick={() => onOpen(m.code)}>
-          <span className="ka-card-top"><b>{m.code}</b>{m.driverCheck && <em className={m.driverCheck.ok ? 'ok' : 'bad'}>{m.driverCheck.ok ? 'Verificado' : 'Con diferencias'}</em>}</span>
-          <span className="ka-route">{cityName(s, m.originCityId)} → {cityName(s, m.destCityId)}</span>
-          <span className="ka-meta">{[`${m.shipmentCodes.length} encomiendas`, m.vehicle && m.vehicle !== '-' ? m.vehicle : null, m.travelDate ? m.travelDate.split('-').reverse().join('/') : null].filter(Boolean).join(' · ')}</span>
-        </button>
-      ))}
+      </header>
+      <div className="ka-body">
+        {list.length === 0 ? (
+          <div className="ka-empty">
+            <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 7l9-4 9 4-9 4-9-4Zm0 0v10l9 4 9-4V7M12 11v10" /></svg>
+            <p>No tienes encomiendas asignadas en ruta.</p>
+          </div>
+        ) : <>{sec('Por escanear', pending)}{sec('Verificados', done)}</>}
+      </div>
     </div>
   )
 }
@@ -200,7 +232,7 @@ export default function KargoApp() {
     <div className="ka-page">
       <h1 className="h-page">kargo app</h1>
       <div className="ka-stage">
-        <div className="ka-phone">
+        <div className={`ka-phone${driver && !open ? ' is-home' : ''}`}>
           <div className="ka-notch" />
           <div className="ka-status"><span>{hm}</span><span>▮▮▮ 5G ▭</span></div>
           <div className="ka-appbar">
@@ -210,7 +242,7 @@ export default function KargoApp() {
           <div className="ka-screen">
             {!driver ? <Login s={s} onLogin={login} />
               : open ? <Scanner s={s} driver={driver} code={open} scanned={scanned} onScan={scan} onBack={() => { setOpen(null); setScanned([]) }} onFinish={finish} />
-                : <Home s={s} driver={driver} onOpen={openManifest} />}
+                : <Home s={s} account={account} onOpen={openManifest} />}
           </div>
           {flash && <div className={`ka-flash ${flash.kind}`}>{flash.text}</div>}
           {alert && (

@@ -796,18 +796,11 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .ka-practice p { margin: 0 0 6px; }
 .ka-practice button { display: block; width: 100%; text-align: left; background: #fff; border: 1px dashed #ccc; border-radius: 8px; padding: 7px 10px; margin-bottom: 6px; font: inherit; font-size: 12.5px; cursor: pointer; }
 /* home */
-.ka-hi { margin: 0 0 12px; font-size: 14px; }
-.ka-h { margin: 0 0 10px; font-size: 13px; color: #666; text-transform: uppercase; letter-spacing: .4px; }
 .ka-empty { text-align: center; color: #aaa; padding: 60px 10px; }
 .ka-empty p { margin: 10px 0 0; font-size: 13.5px; }
-.ka-card { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid #eee; border-left: 4px solid var(--orange); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; font: inherit; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.04); }
-.ka-card span { display: block; }
-.ka-card-top { display: flex !important; justify-content: space-between; align-items: center; font-size: 14px; }
 .ka-card em, .ka-log em { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
 .ka-card em.ok, .ka-log em.ok { background: #e6f6ec; color: #1e8e3e; }
 .ka-card em.bad, .ka-log em.bad { background: #fdecea; color: #d93025; }
-.ka-route { font-weight: 700; margin: 6px 0 2px; }
-.ka-meta { font-size: 12px; color: #777; }
 /* escaneo */
 .ka-scan-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .ka-scan-h small { display: block; color: #777; font-size: 12px; }
@@ -865,3 +858,32 @@ textarea { resize: vertical; margin-bottom: 12px; }
 @media (max-width: 760px) { .ka-stage { grid-template-columns: 1fr; justify-items: center; } .ka-phone, .ka-side { grid-column: 1; } .ka-side { width: 100%; } }
 .ko-sync { margin: 0 0 8px; }
 .md-items .tbl tbody td { padding-top: 6.5px; padding-bottom: 6.5px; }
+/* kargo app · inicio del conductor (Figma «kargo app · Home conductor») */
+.ka-phone.is-home .ka-status, .ka-phone.is-home .ka-appbar { background: #fd8a24; color: #fff; border-bottom: 0; }
+.ka-phone.is-home .ka-logo, .ka-phone.is-home .ka-logo small { color: #fff; }
+.ka-phone.is-home .ka-out { background: rgba(255,255,255,.22); border-color: transparent; color: #fff; font-weight: 600; }
+.ka-phone.is-home .ka-screen { padding: 0; background: #f5f5f7; }
+.ka-hero { background: linear-gradient(180deg, #fd8a24 0%, #f26a06 100%); color: #fff; padding: 8px 20px 22px; border-radius: 0 0 28px 28px; }
+.ka-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ka-stats div { background: #fff; border-radius: 14px; padding: 10px 12px; color: #1d1d1f; }
+.ka-stats b { display: block; font-size: 22px; font-weight: 800; line-height: 1.2; }
+.ka-stats small { font-size: 11px; font-weight: 500; color: #6b6b73; }
+.ka-body { padding: 18px 16px 26px; }
+.ka-sec { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 12px; font-weight: 700; color: #6b6b73; text-transform: uppercase; letter-spacing: .3px; }
+.ka-sec span { background: #e7e6ea; border-radius: 20px; padding: 1px 9px; font-size: 11px; letter-spacing: 0; }
+.ka-mcard + .ka-sec { margin-top: 20px; }
+.ka-mcard { display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; background: #fff; border: 0; border-radius: 18px; padding: 16px; margin-bottom: 12px; font: inherit; color: #1d1d1f; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.06); transition: transform .15s, box-shadow .15s; }
+.ka-mcard:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,.08); }
+.ka-mcard-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; color: #6b6b73; }
+.ka-mcard-top em { font-style: normal; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; color: var(--orange); background: rgba(253,126,20,.12); }
+.ka-mcard-top em.ok { color: #1e8e3e; background: rgba(30,142,62,.1); }
+.ka-mcard-top em.bad { color: #d93025; background: rgba(217,48,37,.1); }
+.ka-mroute { display: flex; align-items: center; gap: 10px; color: var(--orange); }
+.ka-mroute b { font-size: 19px; color: #1d1d1f; }
+.ka-mmeta { display: flex; flex-wrap: wrap; gap: 6px; }
+.ka-mmeta i { font-style: normal; background: #f5f5f7; border-radius: 8px; padding: 4px 8px; font-size: 11.5px; font-weight: 500; color: #6b6b73; }
+.ka-mbtn { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--orange); color: #fff; border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 700; }
+.ka-mdone { display: flex; align-items: center; gap: 8px; background: rgba(30,142,62,.08); color: #1e8e3e; border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 600; }
+.ka-mdone.bad { background: rgba(217,48,37,.08); color: #d93025; }
+.ka-mdone-ico { width: 18px; height: 18px; border-radius: 50%; background: #1e8e3e; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
+.ka-mdone.bad .ka-mdone-ico { background: #d93025; }

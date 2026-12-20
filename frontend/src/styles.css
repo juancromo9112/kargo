@@ -165,7 +165,7 @@ code { background: #f1f1f3; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .btn.sm { padding: 6px 12px; font-size: 12px; }
 .btn.xs { padding: 4px 9px; font-size: 11.5px; font-weight: 500; }
 /* Enlaces siempre anaranjados y subrayados (códigos de encomienda, manifiestos, acciones de texto) */
-.link { background: none; border: 0; padding: 0; color: var(--orange); text-align: left; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.link { background: none; border: 0; padding: 0; color: var(--orange); text-align: left; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .link:hover { color: #e46a05; }
 .tbl .link { white-space: nowrap; }
 .link small.block { display: inline-block; width: 100%; font-weight: 400; } /* textos secundarios dentro del enlace, sin subrayado */
@@ -329,7 +329,7 @@ select:disabled { color: #999; background: #fafafa; }
 .rm-item.on { border-color: var(--red); }
 .rm-item-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .rm-item-h input { width: 18px; height: 18px; margin: 0; accent-color: var(--red); }
-.rm-code { color: var(--red); font-size: 16px; font-weight: 500; }
+.rm-code { color: var(--red); font-size: 16px; font-weight: 700; }
 .rm-ok { margin-left: auto; color: #1d9e52; line-height: 0; }
 .rm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; }
 .rm-grid p { margin: 0 0 8px; font-size: 15px; }

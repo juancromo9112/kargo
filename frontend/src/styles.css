@@ -802,8 +802,6 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .ka-card em.ok, .ka-log em.ok { background: #e6f6ec; color: #1e8e3e; }
 .ka-card em.bad, .ka-log em.bad { background: #fdecea; color: #d93025; }
 /* escaneo */
-.ka-scan-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.ka-scan-h small { display: block; color: #777; font-size: 12px; }
 .ka-back { border: 0; background: #fff; width: 32px; height: 32px; border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
 .ka-count { background: #fff; border-radius: 14px; padding: 12px 14px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.04); }
 .ka-count strong { font-size: 38px; color: var(--orange); }
@@ -824,10 +822,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .ka-manual { display: flex; gap: 6px; margin-top: 10px; }
 .ka-manual input { flex: 1; min-width: 0; padding: 10px; border: 1px solid #ddd; border-radius: 10px; font: inherit; font-size: 13px; }
 .ka-manual button { border: 0; border-radius: 10px; padding: 0 14px; background: #333; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-.ka-list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 120px; overflow-y: auto; }
-.ka-list li { display: flex; gap: 8px; align-items: center; background: #fff; border-radius: 8px; padding: 7px 10px; margin-bottom: 5px; font-size: 12.5px; font-weight: 600; }
-.ka-list li span { color: #1e8e3e; font-weight: 800; }
-.ka-flash { position: absolute; left: 16px; right: 16px; top: 96px; z-index: 6; padding: 10px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 700; color: #fff; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.ka-flash { position: absolute; left: 16px; right: 16px; bottom: 28px; z-index: 6; padding: 10px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 700; color: #fff; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
 .ka-flash.ok { background: #1e8e3e; }
 .ka-flash.warn { background: #e3a008; }
 .ka-flash.bad { background: #d93025; }
@@ -885,3 +880,22 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .ka-mdone.bad { background: rgba(217,48,37,.08); color: #d93025; }
 .ka-mdone-ico { width: 18px; height: 18px; border-radius: 50%; background: #1e8e3e; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
 .ka-mdone.bad .ka-mdone-ico { background: #d93025; }
+.ka-appbar-t { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ka-appbar-t b { display: block; font-size: 14px; }
+.ka-appbar-t small { display: block; color: #777; font-size: 12px; }
+.ka-appbar .ka-back { flex: none; width: 30px; height: 30px; background: #f0f0f3; box-shadow: none; color: #1d1d1f; }
+.ka-btn.coral { background: var(--coral, #ff5c60); }
+.ka-det { background: #fff; border-radius: 18px; padding: 16px; width: 100%; max-height: 100%; display: flex; flex-direction: column; }
+.ka-det-h { display: flex; justify-content: space-between; align-items: center; }
+.ka-det-h h4 { margin: 0; font-size: 16px; }
+.ka-det-h button { border: 0; background: #f0f0f3; width: 28px; height: 28px; border-radius: 50%; font-size: 18px; line-height: 1; cursor: pointer; }
+.ka-det-sub { margin: 2px 0 10px; font-size: 12px; color: #777; }
+.ka-det-body { overflow-y: auto; min-height: 0; flex: 1; }
+.ka-det-body ul { list-style: none; margin: 0; padding: 0; }
+.ka-det-body h5 { margin: 12px 0 6px; font-size: 12px; color: #6b6b73; text-transform: uppercase; letter-spacing: .3px; }
+.ka-det-body li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 10px; background: #f5f5f7; margin-bottom: 6px; }
+.ka-det-body li.ok { background: rgba(30,142,62,.08); }
+.ka-det-body li b { display: block; font-size: 13px; }
+.ka-det-body li small { display: block; font-size: 11.5px; color: #6b6b73; }
+.ka-det-ico { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; border: 1.5px dashed #bbb; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; }
+li.ok .ka-det-ico { background: #1e8e3e; border: 0; }

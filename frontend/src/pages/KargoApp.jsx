@@ -105,6 +105,7 @@ function Scanner({ s, driver, code, scanned, onScan, onBack, onFinish }) {
   const m = s.manifests.find((x) => x.code === code)
   const [manual, setManual] = useState('')
   const [cam, setCam] = useState(null) // null | 'on' | mensaje de error
+  const [details, setDetails] = useState(false)
   const video = useRef(null)
   const total = m?.shipmentCodes.length || 0
   const n = scanned.length
@@ -133,10 +134,6 @@ function Scanner({ s, driver, code, scanned, onScan, onBack, onFinish }) {
   const canCam = 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia
   return (
     <div className="ka-scan">
-      <div className="ka-scan-h">
-        <button className="ka-back" onClick={onBack} aria-label="Volver">‹</button>
-        <div><b>{m.code}</b><small>{cityName(s, m.originCityId)} → {cityName(s, m.destCityId)}</small></div>
-      </div>
       <div className="ka-count">
         <strong>{n}</strong><span>/ {total}</span>
         <small>encomiendas escaneadas</small>
@@ -156,15 +153,44 @@ function Scanner({ s, driver, code, scanned, onScan, onBack, onFinish }) {
         <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="Código de la encomienda" />
         <button>OK</button>
       </form>
-      <ul className="ka-list">
-        {[...scanned].reverse().map((c) => <li key={c}><span>✓</span>{c}</li>)}
-      </ul>
+      <button className="ka-btn coral" onClick={() => setDetails(true)}>Ver detalles</button>
       <button className="ka-btn" onClick={onFinish}>Finalizar</button>
+      {details && <ScanDetails s={s} m={m} scanned={scanned} onClose={() => setDetails(false)} />}
     </div>
   )
 }
 
 /* ---------- Página: celular simulado + paquetes para escanear ---------- */
+
+// Detalle de las encomiendas del manifiesto: escaneadas y pendientes
+function ScanDetails({ s, m, scanned, onClose }) {
+  const ships = m.shipmentCodes.map((c) => s.shipments.find((x) => x.code === c) || { code: c, items: [] })
+  const done = ships.filter((x) => scanned.includes(x.code))
+  const left = ships.filter((x) => !scanned.includes(x.code))
+  const row = (x, ok) => (
+    <li key={x.code} className={ok ? 'ok' : ''}>
+      <span className="ka-det-ico">{ok ? '✓' : ''}</span>
+      <div>
+        <b>{x.code}</b>
+        <small>{(x.items || []).map((i) => `${i.qty > 1 ? `${i.qty} × ` : ''}${i.desc}`).join(', ') || '-'}</small>
+        <small>{[branchName(s, x.destBranchId), x.receiver?.name].filter(Boolean).join(' · ')}</small>
+      </div>
+    </li>
+  )
+  return (
+    <div className="ka-alert-bg" onClick={onClose}>
+      <div className="ka-det" role="dialog" aria-label="Detalle de encomiendas" onClick={(e) => e.stopPropagation()}>
+        <div className="ka-det-h"><h4>Encomiendas escaneadas</h4><button onClick={onClose} aria-label="Cerrar">×</button></div>
+        <p className="ka-det-sub">{done.length} de {ships.length} · {m.code}</p>
+        <div className="ka-det-body">
+          {done.length === 0 ? <p className="ka-muted">Aún no escaneaste ninguna encomienda.</p> : <ul>{done.map((x) => row(x, true))}</ul>}
+          {left.length > 0 && <><h5>{left.length === 1 ? 'Falta 1' : `Faltan ${left.length}`}</h5><ul>{left.map((x) => row(x, false))}</ul></>}
+        </div>
+        <button className="ka-btn" onClick={onClose}>Cerrar</button>
+      </div>
+    </div>
+  )
+}
 
 export default function KargoApp() {
   const s = useStore()
@@ -183,6 +209,7 @@ export default function KargoApp() {
   const login = (u) => { sessionStorage.setItem(SESSION, JSON.stringify(u)); setAccount(u) }
   const logout = () => { sessionStorage.removeItem(SESSION); setAccount(null); setOpen(null); setScanned([]); setAlert(null) }
   const openManifest = (c) => { setOpen(c); setScanned([]); setAlert(null) }
+  const closeManifest = () => { setOpen(null); setScanned([]) }
   const m = open ? s.manifests.find((x) => x.code === open) : null
 
   const notify = (kind, text) => {
@@ -228,12 +255,17 @@ export default function KargoApp() {
           <div className="ka-notch" />
           <div className="ka-status"><span>{hm}</span><span>▮▮▮ 5G ▭</span></div>
           <div className="ka-appbar">
-            <span className="ka-logo">kupos<small>.cl</small></span>
+            {open ? (
+              <div className="ka-appbar-t">
+                <button className="ka-back" onClick={closeManifest} aria-label="Volver al inicio">‹</button>
+                {m && <div><b>{m.code}</b><small>{cityName(s, m.originCityId)} → {cityName(s, m.destCityId)}</small></div>}
+              </div>
+            ) : <span className="ka-logo">kupos<small>.cl</small></span>}
             {driver && <button className="ka-out" onClick={logout}>Salir</button>}
           </div>
           <div className="ka-screen">
             {!driver ? <Login s={s} onLogin={login} />
-              : open ? <Scanner s={s} driver={driver} code={open} scanned={scanned} onScan={scan} onBack={() => { setOpen(null); setScanned([]) }} onFinish={finish} />
+              : open ? <Scanner s={s} driver={driver} code={open} scanned={scanned} onScan={scan} onBack={closeManifest} onFinish={finish} />
                 : <Home s={s} account={account} onOpen={openManifest} />}
           </div>
           {flash && <div className={`ka-flash ${flash.kind}`}>{flash.text}</div>}

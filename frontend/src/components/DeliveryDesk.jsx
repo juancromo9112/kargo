@@ -12,7 +12,7 @@
 import { useState } from 'react'
 import { useStore, setState, getState, money, fmtDate, fmtDateTime, takeCorrelative, uid, split, branchName } from '../data/store.js'
 import { ID_TYPES } from '../data/seed.js'
-import { Card, DataTable, Field, Select, Modal, toast } from './ui.jsx'
+import { Card, DataTable, Field, Select, Modal, toast, cleanDoc, docProps } from './ui.jsx'
 import { Ticket } from '../pages/Shipments.jsx'
 import { matches } from '../pages/Inventory.jsx'
 
@@ -128,6 +128,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   const validateId = () => {
     const doc = idCheck.doc.trim()
     if (!doc) { setError('Ingresa el número de documento de quien retira.'); return }
+    if (idCheck.idType === 'DNI' && !/^\d{8}$/.test(doc)) { setError('El DNI debe tener 8 dígitos.'); return }
     const person = pickupPeople(payFor).find((p) => (p.idType || 'DNI') === idCheck.idType && sameDoc(p.doc, doc))
     if (!person) { setError('El documento no corresponde a ningún destinatario registrado. No es posible continuar.'); return }
     setError('')
@@ -143,7 +144,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
       : { fiscal, idType: person.idType || 'DNI', doc: person.doc, name: person.name, address: '' })
   }
   const setPayDoc = (raw) => {
-    const doc = pay.fiscal === 'Factura' ? digits(raw).slice(0, 11) : raw.toUpperCase()
+    const doc = cleanDoc(pay.fiscal === 'Factura' ? 'RUC' : pay.idType, raw)
     const found = (pay.fiscal === 'Factura' ? doc.length === 11 : doc.length >= 8) ? findPerson(doc) : null
     setP({ doc, ...(found && { name: found.name, ...(pay.fiscal === 'Factura' && found.address ? { address: found.address } : {}) }) })
   }
@@ -157,6 +158,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
       if (!pay.address.trim()) { setError('Ingresa la dirección fiscal de la empresa.'); return }
     } else {
       if (!pay.doc.trim()) { setError('Ingresa el número de documento del cliente.'); return }
+      if (pay.idType === 'DNI' && !/^\d{8}$/.test(pay.doc.trim())) { setError('El DNI debe tener 8 dígitos.'); return }
       if (!pay.name.trim()) { setError('Ingresa el nombre del cliente.'); return }
     }
     // Configuración del Sistema › Validate the receiver name and document number on To be paid delivery
@@ -264,7 +266,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
                   </Field>
                 ) : (
                   <Field label="N° de documento de quien recoge">
-                    <input autoComplete="off" value={pickupDoc} onChange={(e) => { setPickupDoc(e.target.value); setError('') }} onKeyDown={(e) => e.key === 'Enter' && ready(d) && deliverPaid()} />
+                    <input autoComplete="off" maxLength={12} value={pickupDoc} onChange={(e) => { setPickupDoc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setError('') }} onKeyDown={(e) => e.key === 'Enter' && ready(d) && deliverPaid()} />
                   </Field>
                 )}
                 {d.securityCode && (
@@ -290,8 +292,8 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
             <>
               <p className="muted">Valida la identidad: ingresa el documento de la persona que retira.</p>
               <div className="grid2">
-                <Field label="Tipo de documento"><Select value={idCheck.idType} onChange={(v) => { setIdCheck({ ...idCheck, idType: v }); setError('') }} options={ID_TYPES} placeholder={null} /></Field>
-                <Field label="Número de documento"><input autoFocus value={idCheck.doc} onChange={(e) => { setIdCheck({ ...idCheck, doc: e.target.value }); setError('') }} onKeyDown={(e) => e.key === 'Enter' && validateId()} /></Field>
+                <Field label="Tipo de documento"><Select value={idCheck.idType} onChange={(v) => { setIdCheck({ idType: v, doc: cleanDoc(v, idCheck.doc) }); setError('') }} options={ID_TYPES} placeholder={null} /></Field>
+                <Field label="Número de documento"><input autoFocus {...docProps(idCheck.idType)} value={idCheck.doc} onChange={(e) => { setIdCheck({ ...idCheck, doc: cleanDoc(idCheck.idType, e.target.value) }); setError('') }} onKeyDown={(e) => e.key === 'Enter' && validateId()} /></Field>
               </div>
             </>
           ) : (
@@ -306,8 +308,8 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
                 {['Boleta', 'Factura'].map((x) => <label key={x}><input type="radio" name="fiscal" checked={pay.fiscal === x} onChange={() => setFiscal(x)} /> {x}</label>)}
               </div>
               <div className="grid2">
-                <Field label="Tipo de documento"><Select value={pay.idType} disabled={pay.fiscal === 'Factura'} onChange={(v) => setP({ idType: v })} options={ID_TYPES} placeholder={null} /></Field>
-                <Field label={pay.fiscal === 'Factura' ? 'RUC' : 'Número de documento'} required><input inputMode={pay.fiscal === 'Factura' ? 'numeric' : undefined} value={pay.doc} onChange={(e) => setPayDoc(e.target.value)} /></Field>
+                <Field label="Tipo de documento"><Select value={pay.idType} disabled={pay.fiscal === 'Factura'} onChange={(v) => setP({ idType: v, doc: cleanDoc(v, pay.doc) })} options={ID_TYPES} placeholder={null} /></Field>
+                <Field label={pay.fiscal === 'Factura' ? 'RUC' : 'Número de documento'} required><input {...docProps(pay.fiscal === 'Factura' ? 'RUC' : pay.idType)} value={pay.doc} onChange={(e) => setPayDoc(e.target.value)} /></Field>
               </div>
               <Field label={pay.fiscal === 'Factura' ? 'Razón social' : 'Nombre'} required><input value={pay.name} onChange={(e) => setP({ name: e.target.value })} /></Field>
               {pay.fiscal === 'Factura' && <Field label="Dirección fiscal" required><input value={pay.address} onChange={(e) => setP({ address: e.target.value })} /></Field>}

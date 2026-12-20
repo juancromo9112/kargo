@@ -53,7 +53,7 @@ code { background: #f1f1f3; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .sidebar:hover { scrollbar-color: rgba(255,255,255,.28) transparent; }
 .app.collapsed .sidebar { width: 84px; scrollbar-width: none; }
 .sidebar nav ul { list-style: none; margin: 0; padding: 0; }
-.sidebar nav > ul { padding: 8px 0; }
+.sidebar nav > ul { padding: 28px 0 8px; }
 .sidebar nav > ul > li { margin-bottom: 5px; }
 .nav-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 20px; min-height: 42px; color: #fff; text-decoration: none; background: none; border: 0; text-align: left; font-size: 14px; font-weight: 500; transition: background-color .3s; line-height: 1.25; cursor: pointer; }
 .nav-item svg { flex: none; width: 20px; height: 20px; }

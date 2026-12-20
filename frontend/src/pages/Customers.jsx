@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore, setState, fmtDateTime, customerKey } from '../data/store.js'
 import { ID_TYPES } from '../data/seed.js'
-import { Card, DataTable, Field, Select, Modal, toast, EditButton, DeleteButton } from '../components/ui.jsx'
+import { Card, DataTable, Field, Select, Modal, toast, EditButton, DeleteButton, cleanDoc } from '../components/ui.jsx'
 
 /*
   Configuración › Clientes (como en konnect): fichas guardadas por documento.
@@ -39,7 +39,7 @@ function CustomerModal({ initial, onClose, customers }) {
       <div className="grid2">
         <Field label="Tipo ID" required><Select value={f.idType} onChange={(v) => set({ idType: v, doc: '' })} options={ID_TYPES} placeholder={null} search={false} /></Field>
         <Field label="N° Documento" required>
-          <input value={f.doc} inputMode={len ? 'numeric' : 'text'} maxLength={len || 12} onChange={(e) => set({ doc: len ? digits(e.target.value) : e.target.value.toUpperCase() })} />
+          <input value={f.doc} inputMode={len ? 'numeric' : 'text'} maxLength={len || 12} onChange={(e) => set({ doc: cleanDoc(f.idType, e.target.value) })} />
         </Field>
         <Field label="Nombre completo" required><input value={f.name} onChange={(e) => set({ name: e.target.value.toUpperCase() })} /></Field>
         <Field label="Teléfono"><input value={f.phone} inputMode="tel" maxLength={9} onChange={(e) => set({ phone: digits(e.target.value) })} /></Field>

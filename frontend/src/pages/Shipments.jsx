@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, setState, getState, shipmentCode, split, money, branchName, takeCorrelative, uid, fmtDateTime, localYmd, can, upsertCustomers, findCustomer } from '../data/store.js'
 import { ID_TYPES } from '../data/seed.js'
-import { Card, Field, Select, Modal, toast, DateInput } from '../components/ui.jsx'
+import { Card, Field, Select, Modal, toast, DateInput, cleanDoc } from '../components/ui.jsx'
 import { ACCOUNT_DEFAULTS } from './Admin.jsx'
 import { Qr } from '../components/ManifestPrint.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel } from '../data/konnect.js'
@@ -214,8 +214,8 @@ function PersonRow({ p, onChange, lockIdType, nameLabel = 'Nombre completo', bad
   // Si el documento ya está en Clientes, se completan nombre, teléfono (y dirección del remitente)
   const fill = (doc = p.doc, base = p) => {
     const found = findPerson(doc.trim(), base.idType)
-    if (!found) return
-    if (found.name === base.name && (found.phone || '') === base.phone) return
+    // Sin cliente guardado (o con los mismos datos) solo se guarda el documento escrito
+    if (!found || (found.name === base.name && (found.phone || '') === base.phone)) { if (base !== p) onChange(base); return }
     onChange({ ...base, doc, name: found.name, phone: found.phone || base.phone, ...(found.address && 'address' in base && !base.address ? { address: found.address } : {}) })
     toast('Cliente encontrado: datos completados')
   }
@@ -226,7 +226,7 @@ function PersonRow({ p, onChange, lockIdType, nameLabel = 'Nombre completo', bad
       </Field>
       <Field label="N° Documento" required>
         <input className={bad.doc ? 'invalid' : ''} inputMode={len ? 'numeric' : 'text'} maxLength={len || 12} value={p.doc}
-          onChange={(e) => { const doc = len ? digits(e.target.value) : e.target.value.toUpperCase(); if (len && doc.length === len && doc !== p.doc) fill(doc, { ...p, doc }); else set({ doc }) }} onBlur={() => fill()} />
+          onChange={(e) => { const doc = cleanDoc(p.idType, e.target.value); if (len && doc.length === len && doc !== p.doc) fill(doc, { ...p, doc }); else set({ doc }) }} onBlur={() => fill()} />
       </Field>
       <Field label={nameLabel} required>
         <input className={bad.name ? 'invalid' : ''} value={p.name} onChange={(e) => set({ name: e.target.value.toUpperCase() })} />

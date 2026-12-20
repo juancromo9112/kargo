@@ -142,6 +142,14 @@ const ymdOf = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).p
 const todayYmd = () => { const t = new Date(); return ymdOf(t.getFullYear(), t.getMonth(), t.getDate()) }
 const CAL_ICON = <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V2Zm12 8H5v9h14v-9ZM7 12h2v2H7v-2Zm4 0h2v2h-2v-2Zm4 0h2v2h-2v-2Zm-8 3h2v2H7v-2Zm4 0h2v2h-2v-2Zm4 0h2v2h-2v-2Z" /></svg>
 
+// Documento de identidad: DNI solo 8 dígitos y RUC 11; los demás, letras y números (máx. 12)
+export const DOC_LEN = { DNI: 8, RUC: 11 }
+export function cleanDoc(idType, v) {
+  const len = DOC_LEN[idType]
+  return len ? String(v).replace(/\D/g, '').slice(0, len) : String(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12)
+}
+export const docProps = (idType) => ({ inputMode: DOC_LEN[idType] ? 'numeric' : 'text', maxLength: DOC_LEN[idType] || 12 })
+
 export function DateInput({ value, onChange, min, max, disabled, className = '', placeholder = 'dd/mm/aaaa', clearable = true, ...rest }) {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState(null)

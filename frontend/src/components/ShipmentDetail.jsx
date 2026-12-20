@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore, setState, money, fmtDateTime } from '../data/store.js'
 import { ID_TYPES } from '../data/seed.js'
-import { Modal, Field, Select, Badge, toast } from './ui.jsx'
+import { Modal, Field, Select, Badge, toast, cleanDoc, docProps } from './ui.jsx'
 import { Ticket, GrtDoc } from '../pages/Shipments.jsx'
 
 /*
@@ -135,9 +135,9 @@ export default function ShipmentDetail({ shipment, onClose, onCancel }) {
           <p className="muted small">Otra persona autorizada a recoger la encomienda. Al entregar se valida con su documento.</p>
           <div className="grid2">
             <Field label="Tipo de documento" required><Select value={addPerson.idType} onChange={(v) => setAddPerson({ ...addPerson, idType: v, doc: '' })} options={ID_TYPES} placeholder={null} /></Field>
-            <Field label="N° de documento" required><input autoFocus value={addPerson.doc} onChange={(e) => setAddPerson({ ...addPerson, doc: e.target.value })} /></Field>
+            <Field label="N° de documento" required><input autoFocus {...docProps(addPerson.idType)} value={addPerson.doc} onChange={(e) => setAddPerson({ ...addPerson, doc: cleanDoc(addPerson.idType, e.target.value) })} /></Field>
             <Field label="Nombre completo" required><input value={addPerson.name} onChange={(e) => setAddPerson({ ...addPerson, name: e.target.value })} /></Field>
-            <Field label="Teléfono"><input value={addPerson.phone} onChange={(e) => setAddPerson({ ...addPerson, phone: e.target.value })} /></Field>
+            <Field label="Teléfono"><input inputMode="tel" maxLength={9} value={addPerson.phone} onChange={(e) => setAddPerson({ ...addPerson, phone: e.target.value.replace(/\D/g, '').slice(0, 9) })} /></Field>
           </div>
         </Modal>
       )}

@@ -304,7 +304,7 @@ export default function NewManifest() {
               <Field label="Matrícula"><input value={car.plate} onChange={(e) => setCar({ ...car, plate: e.target.value })} /></Field>
               <Field label="Permiso de Circulación"><input value={car.permit} onChange={(e) => setCar({ ...car, permit: e.target.value })} /></Field>
               <Field label="Licencia del conductor"><input value={car.driverLicense} onChange={(e) => setCar({ ...car, driverLicense: e.target.value })} /></Field>
-              <Field label="DNI del conductor"><input inputMode="numeric" maxLength={8} value={car.driverDoc} onChange={(e) => setCar({ ...car, driverDoc: e.target.value.replace(/\D/g, '') })} /></Field>
+              <Field label="DNI del conductor"><input inputMode="numeric" maxLength={8} value={car.driverDoc} onChange={(e) => setCar({ ...car, driverDoc: e.target.value.replace(/\D/g, '').slice(0, 8) })} /></Field>
               <Field label="Nombre del Conductor"><input value={car.driverName} onChange={(e) => setCar({ ...car, driverName: e.target.value })} /></Field>
               <Field label="Apellido del conductor"><input value={car.driverLast} onChange={(e) => setCar({ ...car, driverLast: e.target.value })} /></Field>
             </div>

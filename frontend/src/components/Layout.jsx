@@ -24,7 +24,8 @@ export const MENU = [
   { label: 'Informes', to: '/reports', icon: 'chart', priv: 'Show Report Tab' },
   // Como en konnect: un solo ítem en el menú izquierdo; sus subsecciones van en la barra lateral derecha
   { label: 'Configuración', to: '/account-configuration', icon: 'sliders', rightLinks: true },
-  { label: 'Control de Facturación Electrónica', to: '/electronic-invoicing-control', icon: 'receipt', priv: 'Allow User to access Electronic Invoicing Control' }
+  { label: 'Control de Facturación Electrónica', to: '/electronic-invoicing-control', icon: 'receipt', priv: 'Allow User to access Electronic Invoicing Control' },
+  { label: 'kargo app', to: '/kargo-app', icon: 'phone', priv: 'Show kargo app Tab' }
 ]
 
 // Subsecciones de Configuración (barra lateral derecha)
@@ -58,6 +59,7 @@ const PATHS = {
   hash: 'M5 9h14M5 15h14M10 3 8 21M16 3l-2 18',
   chart: 'M4 20V10m6 10V4m6 16v-7m4 7H2',
   sliders: 'M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0M14 4v4M8 10v4M16 16v4',
+  phone: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm3 17h2',
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6'
 }
 export const Icon = ({ name, size = 18 }) => (

@@ -19,7 +19,7 @@ export const PRIVILEGE_GROUPS = [
     'Show User Tab', 'Show Role Tab', 'Show Destination Tab', 'Show Branch Tab', 'Show Sync Destinations From Konnect',
     'Show Sync Users From Konnect', 'Show User Reset Password Link', 'Activate Counter Module', 'Force Counter Login',
     'Log Counter Account Activity', 'Can See Manage Payment Type', 'Allow Bypass Shippment', 'Allow User to Cancel the Shipment',
-    'Can Access System Config', 'Allow Courtesy Shipment', 'Can Access Audit History', 'Allow User to access Electronic Invoicing Control',
+    'Can Access System Config', 'Allow Courtesy Shipment', 'Can Access Audit History', 'Allow User to access Electronic Invoicing Control', 'Show kargo app Tab',
     'Can Manage Terms and Conditions', 'Allow Reset Security Code', 'Can edit payload in Electronic Invoicing Control',
     'Show Sync Service Types From Konnect', 'Allow access to manage the Expense/Income List', 'Allow access to register Expense and Income',
     'Can access Accounting Report Sync', 'Allow access to see other users Expense and Income', 'Allow access to the shipment XML',
@@ -81,7 +81,8 @@ export function seed() {
     { id: 'r2', name: 'Vendedor', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Manifest Tab', 'Show Receipt Manifest Tab', 'Show Storage Tab', 'Show Migration Tab','Allow access to register Expense and Income', 'Show Control Tower Tab', 'Allow to show in journey services', 'Can access to generate GRE'] },
     { id: 'r3', name: 'Branch Manager', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Manifest Tab', 'Show Receipt Manifest Tab', 'Show Storage Tab', 'Show Migration Tab','Allow access to register Expense and Income', 'Show Control Tower Tab', 'Allow to show in journey services', 'Can access to generate GRE', 'Can See Other Branch Shipments', 'Can See Other Branch Manifest', 'Show Report Tab', 'Shipment Report', 'Counter Collection Report', 'To Be Paid Shipments Report'] },
     { id: 'r4', name: 'Accountant', privileges: ['Show Report Tab', 'Shipment Report', 'Counter Collection Report', 'To Be Paid Shipments Report', 'Detailed Accountable Report', 'Allow access to register Expense and Income', 'Allow access to see other users Expense and Income', 'Allow User to access Electronic Invoicing Control', 'Can access Accounting Report Sync'] },
-    { id: 'r5', name: 'Comisionista', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Storage Tab'] }
+    { id: 'r5', name: 'Comisionista', privileges: ['Show Shipment Tab', 'Show Inventory Tab', 'Show Storage Tab'] },
+    { id: 'r6', name: 'Kargo Officer', privileges: ['Show kargo app Tab'] }
   ]
 
   const users = [

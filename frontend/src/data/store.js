@@ -59,6 +59,19 @@ function migrate(s) {
     const add = { r1: MIGRATION_PRIVILEGES, r2: ['Show Migration Tab'], r3: ['Show Migration Tab'] }
     s.roles = s.roles.map((r) => add[r.id] ? { ...r, privileges: [...new Set([...r.privileges, ...add[r.id]])] } : r)
   }
+  // Sección kargo app (una sola vez): el Admin recibe su privilegio
+  if (!(s.flags || {}).kargoApp) {
+    s.roles = (s.roles || []).map((r) => r.id === 'r1' ? { ...r, privileges: [...new Set([...r.privileges, 'Show kargo app Tab'])] } : r)
+    s.flags = { ...(s.flags || {}), kargoApp: true }
+  }
+  // Rol por defecto «Kargo Officer»: solo la sección kargo app (una sola vez, por si se borra después)
+  if (!(s.flags || {}).kargoOfficer) {
+    if (!s.roles.some((r) => r.name === 'Kargo Officer')) {
+      const id = s.roles.some((r) => r.id === 'r6') ? `r-${Math.random().toString(36).slice(2, 8)}` : 'r6'
+      s.roles = [...s.roles, { id, name: 'Kargo Officer', privileges: ['Show kargo app Tab'] }]
+    }
+    s.flags = { ...(s.flags || {}), kargoOfficer: true }
+  }
   // Antes de la sección Clientes: se arma la lista con los envíos guardados y se da el privilegio al Admin
   if (!s.customers) {
     s.customers = [...(s.shipments || [])].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))

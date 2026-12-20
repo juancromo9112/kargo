@@ -18,6 +18,7 @@ import Invoicing from './pages/Invoicing.jsx'
 import * as Admin from './pages/Admin.jsx'
 import * as Config from './pages/Config.jsx'
 import Customers from './pages/Customers.jsx'
+import KargoApp from './pages/KargoApp.jsx'
 
 function Private({ children }) {
   const session = useStore((s) => s.session)
@@ -71,6 +72,7 @@ export default function App() {
             <Route path="/manage/customers" element={<Customers />} />
           </Route>
           <Route path="/electronic-invoicing-control" element={<Invoicing />} />
+          <Route path="/kargo-app" element={<KargoApp />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>

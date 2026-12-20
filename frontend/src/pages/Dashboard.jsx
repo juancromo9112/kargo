@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useStore, money, localYmd, branchName, can } from '../data/store.js'
 import { PAYMENT_TYPES } from '../data/seed.js'
-import { Icon } from '../components/Layout.jsx'
+import { Icon, MENU } from '../components/Layout.jsx'
 import { DateInput } from '../components/ui.jsx'
 
 /*
@@ -29,6 +29,9 @@ export default function Dashboard() {
   const me = s.session
   const [day, setDay] = useState(localYmd())
   const seeAll = can(s, 'Can See Other Branch Shipments') || me.roleId === 'r1'
+  // Quien solo tiene la sección kargo app (p. ej. rol Kargo Officer) entra directo a ella
+  const menuAccess = MENU.flatMap((m) => m.children ? m.children.map((c) => c.priv) : [m.priv]).filter((p) => p && can(s, p))
+  const onlyKargoApp = menuAccess.length === 1 && menuAccess[0] === 'Show kargo app Tab'
 
   // ---- Resumen de caja (usuario conectado) ----
   const created = s.shipments.filter((x) => x.createdBy === me.name && sameDay(x.createdAt, day))
@@ -78,6 +81,8 @@ export default function Dashboard() {
     { label: 'En depósito', value: inWarehouse.length, sub: 'listos para entregar', to: '/warehouse' }
   ]
 
+
+  if (onlyKargoApp) return <Navigate to="/kargo-app" replace />
 
   return (
     <div className="dash">

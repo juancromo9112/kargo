@@ -899,3 +899,11 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .ka-det-body li small { display: block; font-size: 11.5px; color: #6b6b73; }
 .ka-det-ico { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; border: 1.5px dashed #bbb; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; }
 li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
+/* kargo app a pantalla completa (APK del conductor) */
+.ka-standalone { position: fixed; inset: 0; background: #fff; }
+.ka-standalone .h-page, .ka-standalone .ka-notch, .ka-standalone .ka-status, .ka-standalone .ka-homebar, .ka-standalone .ka-side { display: none; }
+.ka-standalone .ka-stage { display: block; height: 100%; }
+.ka-standalone .ka-phone { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+.ka-standalone .ka-appbar { padding-top: calc(10px + env(safe-area-inset-top)); }
+.ka-standalone .ka-screen { padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
+.ka-standalone .ka-flash { bottom: calc(20px + env(safe-area-inset-bottom)); }

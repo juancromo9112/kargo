@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useStore, setState, getState, branchName, fmtDateTime, checkCredentials, remote } from '../data/store.js'
+import { Capacitor } from '@capacitor/core'
+import { useStore, setState, getState, branchName, fmtDateTime, checkCredentials, remote, login as storeLogin, logout as storeLogout } from '../data/store.js'
 import { Qr } from '../components/ManifestPrint.jsx'
 
 /*
@@ -11,6 +12,7 @@ import { Qr } from '../components/ManifestPrint.jsx'
 */
 const SESSION = 'kargo-driver-user'
 const APP_PRIV = 'Show kargo app Tab'
+const NATIVE = Capacitor.isNativePlatform() // APK de Android (Capacitor)
 
 // El conductor del manifiesto se reconoce por su nombre (sin mayúsculas, tildes ni «(demo)»)
 const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(demo\)/gi, '').replace(/\s+/g, ' ').trim().toLowerCase()
@@ -19,7 +21,7 @@ const cityName = (s, id) => s.cities.find((c) => c.id === id)?.name || '-'
 
 /* ---------- Pantallas del celular ---------- */
 
-function Login({ s, onLogin }) {
+function Login({ s, onLogin, standalone }) {
   const [user, setUser] = useState('')
   const [pass, setPass] = useState('')
   const [err, setErr] = useState('')
@@ -30,9 +32,14 @@ function Login({ s, onLogin }) {
     if (!user.trim() || !pass) return setErr('Ingresa tu usuario y contraseña')
     setBusy(true)
     try {
-      const u = await checkCredentials(user, pass)
+      // App del conductor (APK): sesión real para traer los datos del servidor; en el simulador solo se validan las credenciales
+      const u = standalone ? await storeLogin(user, pass) : await checkCredentials(user, pass)
       const role = getState().roles.find((r) => r.id === u.roleId)
-      if (!role?.privileges.includes(APP_PRIV)) throw new Error('Tu usuario no tiene acceso a kargo app')
+      if (!role?.privileges.includes(APP_PRIV)) {
+        if (standalone && remote) await storeLogout()
+        throw new Error('Tu usuario no tiene acceso a kargo app')
+      }
+      if (standalone && !remote) setState({ session: { id: u.id, name: u.name, roleId: u.roleId, branchId: u.branchId } }) // modo práctica local
       onLogin({ id: u.id, name: u.name, username: u.username })
     } catch (ex) { setErr(ex.message || 'No se pudo iniciar sesión') } finally { setBusy(false) }
   }
@@ -130,8 +137,26 @@ function Scanner({ s, driver, code, scanned, onScan, onBack, onFinish }) {
     return () => { stop = true; stream?.getTracks().forEach((t) => t.stop()) }
   }, [cam])
 
+  // En el APK: lector de QR nativo (Google ML Kit), un paquete por toque
+  const nativeScan = async () => {
+    try {
+      const { BarcodeScanner, BarcodeFormat } = await import('@capacitor-mlkit/barcode-scanning')
+      const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable()
+      if (!available) {
+        setCam('Preparando el lector de QR… vuelve a tocar en unos segundos')
+        await BarcodeScanner.installGoogleBarcodeScannerModule()
+        return
+      }
+      setCam(null)
+      const { barcodes } = await BarcodeScanner.scan({ formats: [BarcodeFormat.QrCode] })
+      if (barcodes[0]?.rawValue) onScan(barcodes[0].rawValue)
+    } catch (e) {
+      if (!/cancel/i.test(e?.message || '')) setCam('No se pudo abrir la cámara')
+    }
+  }
+
   if (!m) return <div className="ka-home"><p>El manifiesto ya no está disponible.</p><button className="ka-btn" onClick={onBack}>Volver</button></div>
-  const canCam = 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia
+  const canCam = !NATIVE && 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia
   return (
     <div className="ka-scan">
       <div className="ka-count">
@@ -143,11 +168,12 @@ function Scanner({ s, driver, code, scanned, onScan, onBack, onFinish }) {
         {cam === 'on' ? <video ref={video} playsInline muted /> : (
           <div className="ka-view-ph">
             <span className="ka-line" />
-            <p>{typeof cam === 'string' ? cam : canCam ? 'Apunta al QR del paquete' : 'Escanea con el panel de la derecha o ingresa el código'}</p>
+            <p>{typeof cam === 'string' && cam !== 'on' ? cam : NATIVE ? 'Toca «Escanear QR» y apunta al QR del paquete' : canCam ? 'Apunta al QR del paquete' : 'Escanea con el panel de la derecha o ingresa el código'}</p>
           </div>
         )}
         <span className="ka-corner tl" /><span className="ka-corner tr" /><span className="ka-corner bl" /><span className="ka-corner br" />
       </div>
+      {NATIVE && <button className="ka-btn ghost" onClick={nativeScan}>Escanear QR</button>}
       {canCam && cam !== 'on' && <button className="ka-btn ghost" onClick={() => setCam('on')}>Activar cámara</button>}
       <form className="ka-manual" onSubmit={(e) => { e.preventDefault(); if (manual.trim()) { onScan(manual); setManual('') } }}>
         <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="Código de la encomienda" />
@@ -192,9 +218,13 @@ function ScanDetails({ s, m, scanned, onClose }) {
   )
 }
 
-export default function KargoApp() {
+// standalone: app del conductor a pantalla completa (APK); sin él, simulación del celular dentro de kargo
+export default function KargoApp({ standalone = false }) {
   const s = useStore()
-  const [account, setAccount] = useState(() => { try { return JSON.parse(sessionStorage.getItem(SESSION)) } catch { return null } })
+  const [simAccount, setAccount] = useState(() => { try { return JSON.parse(sessionStorage.getItem(SESSION)) } catch { return null } })
+  // En el APK solo entra una sesión cuyo rol tenga acceso a kargo app
+  const appUser = standalone && s.session && s.roles.find((r) => r.id === s.session.roleId)?.privileges.includes(APP_PRIV)
+  const account = standalone ? (appUser ? { id: s.session.id, name: s.session.name, branchId: s.session.branchId } : null) : simAccount
   const driver = account?.name || ''
   const [open, setOpen] = useState(null)       // código del manifiesto abierto
   const [scanned, setScanned] = useState([])
@@ -206,8 +236,12 @@ export default function KargoApp() {
   useEffect(() => { scannedRef.current = scanned }, [scanned])
   useEffect(() => { const t = setInterval(() => setClock(new Date()), 30000); return () => clearInterval(t) }, [])
 
-  const login = (u) => { sessionStorage.setItem(SESSION, JSON.stringify(u)); setAccount(u) }
-  const logout = () => { sessionStorage.removeItem(SESSION); setAccount(null); setOpen(null); setScanned([]); setAlert(null) }
+  const login = (u) => { if (!standalone) { sessionStorage.setItem(SESSION, JSON.stringify(u)); setAccount(u) } }
+  const logout = () => {
+    if (standalone) storeLogout()
+    else { sessionStorage.removeItem(SESSION); setAccount(null) }
+    setOpen(null); setScanned([]); setAlert(null)
+  }
   const openManifest = (c) => { setOpen(c); setScanned([]); setAlert(null) }
   const closeManifest = () => { setOpen(null); setScanned([]) }
   const m = open ? s.manifests.find((x) => x.code === open) : null
@@ -248,7 +282,7 @@ export default function KargoApp() {
   const ships = m ? s.shipments.filter((x) => m.shipmentCodes.includes(x.code)) : []
 
   return (
-    <div className="ka-page">
+    <div className={`ka-page${standalone ? ' ka-standalone' : ''}`}>
       <h1 className="h-page">kargo app</h1>
       <div className="ka-stage">
         <div className={`ka-phone${driver && !open ? ' is-home' : ''}`}>
@@ -264,7 +298,7 @@ export default function KargoApp() {
             {driver && <button className="ka-out" onClick={logout}>Salir</button>}
           </div>
           <div className="ka-screen">
-            {!driver ? <Login s={s} onLogin={login} />
+            {!driver ? <Login s={s} onLogin={login} standalone={standalone} />
               : open ? <Scanner s={s} driver={driver} code={open} scanned={scanned} onScan={scan} onBack={closeManifest} onFinish={finish} />
                 : <Home s={s} account={account} onOpen={openManifest} />}
           </div>

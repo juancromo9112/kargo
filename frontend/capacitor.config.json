@@ -1,0 +1,7 @@
+{
+  "appId": "com.kargo.conductores",
+  "appName": "kargo app",
+  "webDir": "dist-driver",
+  "android": { "allowMixedContent": false },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}

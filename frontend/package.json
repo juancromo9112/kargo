@@ -10,9 +10,14 @@
     "dev": "vite",
     "dev:api": "vite --mode api --port 3004",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:driver": "vite build --config vite.driver.config.js --mode driver && node -e \"require('fs').renameSync('dist-driver/driver.html','dist-driver/index.html')\"",
+    "apk": "npm run build:driver && npx cap sync android && cd android && gradlew.bat assembleDebug"
   },
   "dependencies": {
+    "@capacitor-mlkit/barcode-scanning": "^8.2.2",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "qrcode": "^1.5.4",
     "react": "^18.2.0",
@@ -20,6 +25,7 @@
     "react-router-dom": "^6.20.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@vitejs/plugin-react": "^4.2.1",
     "vite": "^5.0.0"
   }

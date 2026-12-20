@@ -21,7 +21,28 @@ const readPrefs = () => { try { return { vibrate: true, ...JSON.parse(localStora
 
 // El conductor del manifiesto se reconoce por su nombre (sin mayúsculas, tildes ni «(demo)»)
 const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(demo\)/gi, '').replace(/\s+/g, ' ').trim().toLowerCase()
-const assigned = (s, driver) => s.manifests.filter((m) => m.status === 'En ruta' && [m.driver1, m.driver2].some((d) => d && d !== '-' && norm(d) === norm(driver)))
+// Visibilidad en el Tablero: el manifiesto se muestra hasta 2 horas después de terminado su servicio
+const GRACE_MS = 2 * 60 * 60 * 1000
+const toMin = (hh, mm) => (Number(hh) || 0) * 60 + (Number(mm) || 0)
+// Minutos de viaje del servicio de konnect: suma de la duración y la espera de cada etapa (ciudadesEtapas)
+function tripMinutes(s, sv) {
+  const sch = (s.konnect?.schedules || []).find((x) => String(x.id) === String(sv?.konnectId))
+  const min = (sch?.ciudadesEtapas || []).flatMap((c) => c.etapas || [])
+    .reduce((a, e) => a + toMin(e.duracionHH, e.duracionMM) + toMin(e.tiempoEsperaHH, e.tiempoEsperaMM), 0)
+  return min > 0 ? min : null
+}
+// Fin del servicio: salida + duración del viaje; sin horario conocido (vehículo particular), el fin del día de viaje
+function serviceEnd(s, m) {
+  const day = m.travelDate || m.service?.date || (m.date || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+  const [y, mo, d] = day.split('-').map(Number)
+  const time = /^\d{1,2}:\d{2}/.test(m.service?.time || '') ? m.service.time : null
+  const trip = time ? tripMinutes(s, m.service) : null
+  if (trip) { const [h, mi] = time.split(':').map(Number); return new Date(y, mo - 1, d, h, mi + trip) }
+  return new Date(y, mo - 1, d, 23, 59)
+}
+const visible = (s, m, now) => { const end = serviceEnd(s, m); return !end || now <= end.getTime() + GRACE_MS }
+const assigned = (s, driver, now = Date.now()) => s.manifests.filter((m) => m.status === 'En ruta' && [m.driver1, m.driver2].some((d) => d && d !== '-' && norm(d) === norm(driver)) && visible(s, m, now))
 const cityName = (s, id) => s.cities.find((c) => c.id === id)?.name || '-'
 
 /* ---------- Pantallas del celular ---------- */

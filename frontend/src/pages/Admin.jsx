@@ -218,7 +218,7 @@ export function Users() {
       <Card>
         <DataTable rows={rows} columns={[
           { label: 'Nombre', render: (u) => <div>{u.name}<button className="link block small" onClick={() => setPwdUser(u)}>Restablecer contraseña</button></div> },
-          { label: 'Usuario', render: (u) => <div>{u.username}{u.konnectId != null && <span className="tag-konnect" title={`Traído de konnect${u.konnectSucursal ? ` · sucursal ${u.konnectSucursal}` : ''}`}>konnect</span>}{!u.password && <small className="block txt-red">Sin contraseña</small>}</div> },
+          { label: 'Usuario', render: (u) => <div>{u.username}{u.konnectId != null && <span className="tag-konnect" title={`Traído de konnect${u.konnectSucursal ? ` · sucursal ${u.konnectSucursal}` : ''}`}>konnect</span>}</div> },
           { label: 'Correo', render: (u) => u.email || '-' }, { label: 'Teléfono', key: 'phone' },
           { label: 'Rol', render: (u) => s.roles.find((r) => r.id === u.roleId)?.name },
           { label: 'Agencia', render: (u) => branchName(s, u.branchId) },

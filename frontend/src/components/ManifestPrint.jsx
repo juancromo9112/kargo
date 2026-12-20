@@ -49,7 +49,7 @@ export default function ManifestPrint({ manifest: m, onClose }) {
   const bultos = (x) => x.items.reduce((a, i) => a + (+i.qty || 0), 0)
 
   return (
-    <Modal wide width={1140} footerCenter title={`Detalles del manifiesto ${m.code}`} onClose={onClose}
+    <Modal wide width={1300} footerCenter title={`Detalles del manifiesto ${m.code}`} onClose={onClose}
       headerExtra={<button className="icon-btn mp-print" onClick={() => window.print()} title="Imprimir" aria-label="Imprimir">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PRINT} /></svg>
       </button>}
@@ -104,7 +104,7 @@ export default function ManifestPrint({ manifest: m, onClose }) {
                 </tr></thead>
                 <tbody>{g.rows.map((x) => (
                   <tr key={x.code}>
-                    <td>{x.code}{x.docNumber ? ` - ${x.docNumber}` : ''}</td>
+                    <td className="mp-doc"><span>{x.code}</span>{x.docNumber && <span>{x.docNumber}</span>}</td>
                     <td>{String(x.receiver.name).toUpperCase()}/{x.receiver.doc}</td>
                     <td>{x.items.map((i, n) => <div key={n}>{i.qty} / {i.desc}</div>)}</td>
                     <td className="r">{num(weight(x))}</td>

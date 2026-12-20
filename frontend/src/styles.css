@@ -529,7 +529,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* Detalles del manifiesto */
 .md-info { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 32px; padding: 6px 14px; margin: -4px 0 18px; font-size: 13px; color: #444; }
-.md-info p { margin: 0; line-height: 32px; }
+.md-info p { margin: 0; line-height: 25px; }
 .md-items { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .md-items h3 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 12px 8px; font-size: 18px; color: #777; }
 .md-items .tbl th { background: #f6f6f8; }
@@ -991,6 +991,16 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .grt-qr { display: flex; justify-content: center; margin: 14px 0 10px; }
 .grt-foot { text-align: center; font-size: 10px; color: #777; margin: 6px 0 0; }
 .md-pdf:disabled { color: #c3c3c8; cursor: not-allowed; }
+/* Impresión del manifiesto: código de la encomienda y comprobante uno debajo del otro */
+.mp-doc span { display: block; white-space: nowrap; }
+/* Vista previa del manifiesto como hoja A4 (solo en pantalla; la impresión no cambia).
+   210 × 297 mm con 10 mm de margen, igual que @page al imprimir */
+@media screen {
+  .modal:has(.print-area.mp) .modal-b { background: #e6e6ea; padding: 24px; }
+  .print-area.mp { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+  .print-area.mp .mp-page { box-sizing: border-box; width: 210mm; max-width: 100%; min-height: 297mm; padding: 10mm; background: #fff; box-shadow: 0 2px 10px #0003; }
+  .print-area.mp .mp-page + .mp-page { border-top: 0; margin-top: 0; }
+}
 /* Detalles del manifiesto: más aire a los lados y un poco más alto */
 .modal:has(.md-info) { max-height: 94vh; }
 .modal:has(.md-info) .modal-h { padding: 18px 32px; }

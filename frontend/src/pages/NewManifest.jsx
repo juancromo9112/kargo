@@ -20,7 +20,8 @@ const hour12 = (t) => {
   return `${String(h % 12 || 12).padStart(2, '0')}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 const PDF_ICON = 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Zm0 0v5h5M8.5 17v-4h1a1 1 0 0 1 0 2h-1m4 2v-4h.8a1.6 1.6 0 0 1 0 4h-.8m4-4h-1.5v4m0-2h1.2'
-const BOX_ICON = 'M21 8 12 3 3 8v8l9 5 9-5V8Zm-9 5L3.6 8.3M12 13l8.4-4.7M12 13v8'
+const PRINT_ICON = 'M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z'
+const BOX_ICON ='M21 8 12 3 3 8v8l9 5 9-5V8Zm-9 5L3.6 8.3M12 13l8.4-4.7M12 13v8'
 
 /* Detalles del manifiesto (como en el sistema real): datos del servicio y del bus,
    artículos con su documento y GRT, y acciones para agregar o quitar encomiendas,
@@ -34,7 +35,9 @@ export function ManifestDetail({ manifest, onClose }) {
   const originBranch = s.branches.find((b) => b.id === m.originBranchId)
   const typeName = s.serviceTypes.find((t) => t.id === sv.serviceTypeId)?.name
   const isCar = m.type === CAR
-  const editable = m.status === 'Creado'
+  // Se edita mientras está creado o ya generado (En ruta); recibido o anulado ya no
+  const generated = m.status === 'En ruta'
+  const editable = m.status === 'Creado' || generated
   const canEdit = editable && can(s, 'Allow to edit Manifest')
   const canDelete = editable && can(s, 'Allow to Delete Manifest')
   const [sel, setSel] = useState([])
@@ -52,7 +55,8 @@ export function ManifestDetail({ manifest, onClose }) {
     if (!addSel.length) { toast('Selecciona al menos una encomienda', 'err'); return }
     setState((st) => ({
       manifests: st.manifests.map((x) => x.code === m.code ? { ...x, shipmentCodes: [...x.shipmentCodes, ...addSel] } : x),
-      shipments: st.shipments.map((x) => addSel.includes(x.code) ? { ...x, manifestCode: m.code } : x)
+      // En un manifiesto ya generado, lo que se suma sale también en ruta
+      shipments: st.shipments.map((x) => addSel.includes(x.code) ? { ...x, manifestCode: m.code, ...(generated ? { status: 'En ruta' } : {}) } : x)
     }), { module: 'Manifiesto', action: 'Artículos agregados', record: `Manifest(${m.code})`, after: addSel.join(', ') })
     toast(`${addSel.length} encomienda(s) agregada(s)`)
     setAdding(false); setAddSel([])
@@ -61,7 +65,8 @@ export function ManifestDetail({ manifest, onClose }) {
     if (!sel.length || !confirm(`¿Quitar ${sel.length} encomienda(s) del manifiesto ${m.code}?`)) return
     setState((st) => ({
       manifests: st.manifests.map((x) => x.code === m.code ? { ...x, shipmentCodes: x.shipmentCodes.filter((c) => !sel.includes(c)) } : x),
-      shipments: st.shipments.map((x) => sel.includes(x.code) ? { ...x, manifestCode: null } : x)
+      // Lo que se quita vuelve a quedar en origen
+      shipments: st.shipments.map((x) => sel.includes(x.code) ? { ...x, manifestCode: null, ...(x.status === 'En ruta' ? { status: 'Origen' } : {}) } : x)
     }), { module: 'Manifiesto', action: 'Artículos eliminados', record: `Manifest(${m.code})`, before: sel.join(', ') })
     toast('Artículos eliminados del manifiesto')
     setSel([])
@@ -81,7 +86,7 @@ export function ManifestDetail({ manifest, onClose }) {
     if (!confirm(`¿Eliminar el manifiesto ${m.code}? Sus encomiendas vuelven a quedar libres.`)) return
     setState((st) => ({
       manifests: st.manifests.filter((x) => x.code !== m.code),
-      shipments: st.shipments.map((x) => m.shipmentCodes.includes(x.code) ? { ...x, manifestCode: null } : x)
+      shipments: st.shipments.map((x) => m.shipmentCodes.includes(x.code) ? { ...x, manifestCode: null, ...(x.status === 'En ruta' ? { status: 'Origen' } : {}) } : x)
     }), { module: 'Manifiesto', action: 'Manifiesto eliminado', record: `Manifest(${m.code})`, before: m.status })
     toast(`Manifiesto ${m.code} eliminado`)
     onClose()
@@ -110,14 +115,20 @@ export function ManifestDetail({ manifest, onClose }) {
 
   return (
     <>
-      <Modal width={1240} title={`Detalles del manifiesto ${m.code}`} onClose={onClose} footer={
+      <Modal width={1240} title={`Detalles del manifiesto ${m.code}`} onClose={onClose}
+        headerExtra={m.status !== 'Creado' && m.shipmentCodes.length > 0 && (
+          <button className="icon-btn mp-print" onClick={() => setPrinting(true)} title="Imprimir manifiesto" aria-label="Imprimir manifiesto">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PRINT_ICON} /></svg>
+          </button>
+        )}
+        footer={
         <div className="md-actions">
           <div className="row gap-s">
             {canEdit && <button className="btn red" onClick={() => { setAddSel([]); setAdding(true) }}>Agregar Artículos</button>}
             {canEdit && <button className="btn red" disabled={!sel.length} onClick={removeItems}>Eliminar Artículos</button>}
             {canDelete && <button className="btn red" onClick={removeManifest}>Eliminar manifiesto</button>}
           </div>
-          <button className="btn orange" onClick={generate} disabled={!m.shipmentCodes.length} title={m.status === 'Creado' ? 'Genera el manifiesto y lo pone En ruta' : undefined}>Generar Manifiesto</button>
+          {m.status === 'Creado' && <button className="btn orange" onClick={generate} disabled={!m.shipmentCodes.length} title="Genera el manifiesto y lo pone En ruta">Generar Manifiesto</button>}
         </div>
       }>
         <div className="md-info">

@@ -64,6 +64,17 @@ export function ManifestDetail({ manifest, onClose }) {
     toast('Artículos eliminados del manifiesto')
     setSel([])
   }
+  // Generar Manifiesto: si aún está «Creado», queda despachado (En ruta) con sus encomiendas y se abre la impresión
+  const generate = () => {
+    if (m.status === 'Creado') {
+      setState((st) => ({
+        manifests: st.manifests.map((x) => x.code === m.code ? { ...x, status: 'En ruta', dispatchedAt: new Date().toISOString() } : x),
+        shipments: st.shipments.map((x) => m.shipmentCodes.includes(x.code) ? { ...x, status: 'En ruta' } : x)
+      }), { module: 'Manifiesto', action: 'Manifiesto generado y despachado', record: `Manifest(${m.code})`, before: 'Creado', after: 'En ruta' })
+      toast(`Manifiesto ${m.code} en ruta`)
+    }
+    setPrinting(true)
+  }
   const removeManifest = () => {
     if (!confirm(`¿Eliminar el manifiesto ${m.code}? Sus encomiendas vuelven a quedar libres.`)) return
     setState((st) => ({
@@ -104,7 +115,7 @@ export function ManifestDetail({ manifest, onClose }) {
             {canEdit && <button className="btn red" disabled={!sel.length} onClick={removeItems}>Eliminar Artículos</button>}
             {canDelete && <button className="btn red" onClick={removeManifest}>Eliminar manifiesto</button>}
           </div>
-          <button className="btn orange" onClick={() => setPrinting(true)}>Generar Manifiesto</button>
+          <button className="btn orange" onClick={generate} disabled={!m.shipmentCodes.length} title={m.status === 'Creado' ? 'Genera el manifiesto y lo pone En ruta' : undefined}>Generar Manifiesto</button>
         </div>
       }>
         <div className="md-info">
@@ -264,13 +275,6 @@ export default function NewManifest() {
     setResults(null)
   }
 
-  const dispatch = (m) => {
-    setState((st) => ({
-      manifests: st.manifests.map((x) => x.code === m.code ? { ...x, status: 'En ruta' } : x),
-      shipments: st.shipments.map((x) => m.shipmentCodes.includes(x.code) ? { ...x, status: 'En ruta' } : x)
-    }), { module: 'Manifiesto', action: 'Manifiesto despachado', record: `Manifest(${m.code})`, before: 'Creado', after: 'En ruta' })
-    toast(`Manifiesto ${m.code} en ruta`)
-  }
   const cancelManifest = (m) => {
     if (!confirm(`¿Anular el manifiesto ${m.code}? Sus encomiendas vuelven a quedar libres.`)) return
     setState((st) => ({
@@ -332,7 +336,6 @@ export default function NewManifest() {
           { label: 'Artículos', render: (m) => m.shipmentCodes.length },
           { label: 'Acciones', render: (m) => (
             <div className="row gap-s">
-              {m.status === 'Creado' && <button className="btn red xs" onClick={() => dispatch(m)}>Despachar</button>}
               {m.status === 'Creado' && <button className="btn ghost xs danger" onClick={() => cancelManifest(m)}>Anular</button>}
               <button className="btn ghost xs" onClick={() => setDetail(m)}>Ver</button>
             </div>

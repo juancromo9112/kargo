@@ -550,13 +550,10 @@ export default function Shipments() {
                   <tr key={i.id} className={errors[`item${n}`] ? 'row-err' : ''}>
                     <td>{n + 1}</td>
                     <td>
-                      <select value={i.preload} aria-label={`Precarga del artículo ${n + 1}`} onChange={(e) => {
-                        const p = PRELOADS.find((x) => x.name === e.target.value)
+                      <Select value={i.preload} aria-label={`Precarga del artículo ${n + 1}`} placeholder="" options={PRELOADS.map((p) => p.name)} onChange={(v) => {
+                        const p = PRELOADS.find((x) => x.name === v)
                         setItem(i.id, p ? { preload: p.name, desc: p.name, weight: p.weight, price: p.price } : { preload: '' })
-                      }}>
-                        <option value="" />
-                        {PRELOADS.map((p) => <option key={p.name}>{p.name}</option>)}
-                      </select>
+                      }} />
                     </td>
                     <td><input aria-label={`Descripción del artículo ${n + 1}`} value={i.desc} onChange={(e) => setItem(i.id, { desc: e.target.value })} /></td>
                     <td><input className="num" inputMode="numeric" value={i.qty} onChange={(e) => setItem(i.id, { qty: digits(e.target.value) })} /></td>

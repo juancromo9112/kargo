@@ -120,10 +120,8 @@ export default function Series() {
                   return (
                     <tr key={x.id} className={d ? 'sc-editing' : ''}>
                       <td><input value={v.group} readOnly={ro} onChange={(e) => patch(x.id, { group: e.target.value })} placeholder="Nombre del grupo" /></td>
-                      <td><select value={v.docType} disabled={!isNew} onChange={(e) => patch(x.id, { docType: e.target.value })}>
-                        {DOCS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        {!DOCS.some((o) => o.value === v.docType) && <option value={v.docType}>{v.docType}</option>}
-                      </select></td>
+                      <td><Select value={v.docType} disabled={!isNew} onChange={(val) => patch(x.id, { docType: val })} placeholder={null}
+                        options={DOCS.some((o) => o.value === v.docType) ? DOCS : [...DOCS, { value: v.docType, label: v.docType }]} /></td>
                       <td><input type="number" min="1" value={v.start} readOnly={ro} onChange={(e) => patch(x.id, { start: e.target.value })} /></td>
                       <td><input type="number" min="1" value={v.end} readOnly={ro} onChange={(e) => patch(x.id, { end: e.target.value })} /></td>
                       <td><input value={v.serie} readOnly={ro} onChange={(e) => patch(x.id, { serie: e.target.value.toUpperCase() })} placeholder="BB01" /></td>

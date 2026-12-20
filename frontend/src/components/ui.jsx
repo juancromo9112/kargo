@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { statusClass } from '../data/store.js'
 
 // Idioma de los componentes compartidos. La app está en español; Configuración envuelve sus páginas con «en».
@@ -49,16 +50,85 @@ export function Field({ label, required, children, className = '' }) {
   )
 }
 
-export function Select({ value, onChange, options, placeholder, ...rest }) {
+/*
+  Lista desplegable con buscador (como el sistema real): botón con el valor elegido y, al abrir,
+  un panel con «Buscar…» y las opciones; la elegida y la que tiene el cursor se resaltan en coral.
+  Misma API que el <select> anterior: value, onChange(valor), options (texto u {value,label}), placeholder.
+  search={false} quita el buscador (p. ej. «Por página»).
+*/
+export function Select({ value, onChange, options, placeholder, className = '', disabled, search = true, ...rest }) {
   const tx = useUiText()
   if (placeholder === undefined) placeholder = tx.select
+  const opts = useMemo(() => [
+    ...(placeholder !== null ? [{ value: '', label: placeholder, empty: true }] : []),
+    ...options.map((o) => typeof o === 'string' ? { value: o, label: o } : { value: String(o.value), label: o.label })
+  ], [options, placeholder])
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [hi, setHi] = useState(0)
+  const [pos, setPos] = useState(null)
+  const btn = useRef(null)
+  const panel = useRef(null)
+  const cur = opts.find((o) => o.value === String(value ?? ''))
+  const list = q ? opts.filter((o) => !o.empty && String(o.label).toLowerCase().includes(q.toLowerCase())) : opts
+
+  const place = () => {
+    const r = btn.current?.getBoundingClientRect()
+    if (!r) return
+    const below = window.innerHeight - r.bottom
+    const up = below < 260 && r.top > below
+    setPos({ left: r.left, width: Math.max(r.width, 160), ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) })
+  }
+  const show = () => {
+    if (disabled) return
+    place(); setQ('')
+    setHi(Math.max(0, opts.findIndex((o) => o === cur)))
+    setOpen(true)
+  }
+  const pick = (o) => { setOpen(false); btn.current?.focus(); if (o.value !== String(value ?? '')) onChange(o.value) }
+
+  useEffect(() => {
+    if (!open) return
+    const out = (e) => { if (!btn.current?.contains(e.target) && !panel.current?.contains(e.target)) setOpen(false) }
+    const move = (e) => { if (!panel.current?.contains(e.target)) place() }
+    document.addEventListener('mousedown', out)
+    window.addEventListener('scroll', move, true)
+    window.addEventListener('resize', place)
+    return () => { document.removeEventListener('mousedown', out); window.removeEventListener('scroll', move, true); window.removeEventListener('resize', place) }
+  }, [open])
+  useEffect(() => { panel.current?.querySelector('.dd-opt.hi')?.scrollIntoView({ block: 'nearest' }) }, [hi, open])
+
+  const keys = (e) => {
+    if (!open) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); show() }
+      return
+    }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(list.length - 1, h + 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(0, h - 1)) }
+    else if (e.key === 'Enter') { e.preventDefault(); if (list[hi]) pick(list[hi]) }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); btn.current?.focus() }
+    else if (e.key === 'Tab') setOpen(false)
+  }
+
   return (
-    <select value={value ?? ''} onChange={(e) => onChange(e.target.value)} {...rest}>
-      {placeholder !== null && <option value="">{placeholder}</option>}
-      {options.map((o) => typeof o === 'string'
-        ? <option key={o} value={o}>{o}</option>
-        : <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
+    <>
+      <button type="button" ref={btn} className={`dd-trigger ${open ? 'open' : ''} ${className}`} disabled={disabled}
+        role="combobox" aria-haspopup="listbox" aria-expanded={open} onClick={() => open ? setOpen(false) : show()} onKeyDown={keys} {...rest}>
+        <span className={cur && !cur.empty ? '' : 'dd-ph'}>{cur ? cur.label : (value || placeholder || '')}</span>
+      </button>
+      {open && pos && createPortal(
+        <div ref={panel} className="dd-panel" style={pos} onKeyDown={keys}>
+          {search && <input className="dd-search" autoFocus placeholder="Buscar..." value={q} onChange={(e) => { setQ(e.target.value); setHi(0) }} />}
+          <ul role="listbox" className="dd-list">
+            {list.length === 0 && <li className="dd-none">Sin resultados</li>}
+            {list.map((o, i) => (
+              <li key={o.value + i} role="option" aria-selected={o === cur} title={String(o.label)}
+                className={`dd-opt ${o === cur ? 'sel' : ''} ${i === hi ? 'hi' : ''} ${o.empty ? 'dd-ph' : ''}`}
+                onMouseEnter={() => setHi(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o)}>{o.label}</li>
+            ))}
+          </ul>
+        </div>, document.body)}
+    </>
   )
 }
 
@@ -114,9 +184,7 @@ export function DataTable({ columns, rows, empty, pageSizes = [5, 10, 20, 50], i
         <div className="pager">
           <div className="row gap">
             <span className="muted">{tx.perPage}</span>
-            <select value={size} onChange={(e) => { setSize(+e.target.value); setPage(1) }}>
-              {pageSizes.map((n) => <option key={n}>{n}</option>)}
-            </select>
+            <Select value={String(size)} onChange={(v) => { setSize(+v); setPage(1) }} options={pageSizes.map(String)} placeholder={null} search={false} className="dd-sm" />
             <span className="muted">{tx.of(rows.length)}</span>
           </div>
           <div className="row">

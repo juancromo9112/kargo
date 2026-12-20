@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { useStore, setState, getState, branchName, fmtDateTime, checkCredentials, remote, login as storeLogin, logout as storeLogout } from '../data/store.js'
 import { Qr } from '../components/ManifestPrint.jsx'
+import pkg from '../../package.json'
 
 /*
   kargo app: módulo de los conductores (celular o web). Aquí se muestra dentro de un celular simulado.
@@ -13,6 +14,10 @@ import { Qr } from '../components/ManifestPrint.jsx'
 const SESSION = 'kargo-driver-user'
 const APP_PRIV = 'Show kargo app Tab'
 const NATIVE = Capacitor.isNativePlatform() // APK de Android (Capacitor)
+const APP_VERSION = pkg.version
+const LOGO = 'https://ts-reports-development.s3.amazonaws.com/uploads/aac1a13b-7bb2-4d26-89f2-ec4271ebc1aa/kupos-logo2.png'
+const PREFS = 'kargo-driver-prefs'
+const readPrefs = () => { try { return { vibrate: true, ...JSON.parse(localStorage.getItem(PREFS) || '{}') } } catch { return { vibrate: true } } }
 
 // El conductor del manifiesto se reconoce por su nombre (sin mayúsculas, tildes ni «(demo)»)
 const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(demo\)/gi, '').replace(/\s+/g, ' ').trim().toLowerCase()
@@ -65,21 +70,26 @@ function Login({ s, onLogin, standalone }) {
 // Inicio del conductor (diseño en Figma: «kargo app · Home conductor»)
 const ICON_SCAN = 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16'
 
-function ManifestCard({ s, m, onOpen }) {
+function ManifestCard({ s, m, onOpen, hot }) {
   const ck = m.driverCheck
   const n = Array.isArray(ck?.scanned) ? ck.scanned.length : Number(ck?.scanned) || 0
+  const prog = !ck ? (m.driverScan || []).length : 0 // escaneadas aún sin finalizar
+  const total = m.shipmentCodes.length
   return (
-    <button className="ka-mcard" onClick={() => onOpen(m.code)}>
+    <button className={`ka-mcard${hot ? ' hot' : ''}`} onClick={() => onOpen(m.code)}>
       <span className="ka-mcard-top"><span>{m.code}</span><em className={ck ? (ck.ok ? 'ok' : 'bad') : ''}>{ck ? (ck.ok ? 'Verificado' : 'Con diferencias') : 'En ruta'}</em></span>
       <span className="ka-mroute"><b>{cityName(s, m.originCityId)}</b><svg width="40" height="12" viewBox="0 0 40 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="2.5" fill="currentColor" /><path d="M8 6h26" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3" /><path d="M32 2l5 4-5 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg><b>{cityName(s, m.destCityId)}</b></span>
       {ck
         ? <span className={`ka-mdone${ck.ok ? '' : ' bad'}`}><span className="ka-mdone-ico">{ck.ok ? '✓' : '!'}</span>{n} de {ck.total} escaneadas · {new Date(ck.at).toTimeString().slice(0, 5)}</span>
-        : <span className="ka-mbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={ICON_SCAN} /></svg>Escanear encomiendas</span>}
+        : <>
+          {prog > 0 && <span className="ka-mprog"><span><b>{prog}</b> de {total} escaneadas</span><i><em style={{ width: `${Math.min(100, (prog / total) * 100)}%` }} /></i></span>}
+          <span className="ka-mbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={ICON_SCAN} /></svg>{prog > 0 ? 'Continuar escaneo' : 'Escanear encomiendas'}</span>
+        </>}
     </button>
   )
 }
 
-function Home({ s, account, onOpen }) {
+function Home({ s, account, onOpen, hot }) {
   const list = assigned(s, account.name)
   const pending = list.filter((m) => !m.driverCheck)
   const done = list.filter((m) => m.driverCheck)
@@ -101,7 +111,7 @@ function Home({ s, account, onOpen }) {
           </div>
         ) : <>
           {pending.length > 0 && <h4 className="ka-sec">Por escanear<span>{pending.length}</span></h4>}
-          {[...pending, ...done].map((m) => <ManifestCard key={m.code} s={s} m={m} onOpen={onOpen} />)}
+          {[...pending, ...done].map((m) => <ManifestCard key={m.code} s={s} m={m} onOpen={onOpen} hot={hot === m.code} />)}
         </>}
       </div>
     </div>
@@ -186,6 +196,102 @@ function Scanner({ s, driver, code, scanned, onScan, onBack, onFinish }) {
   )
 }
 
+// Lector del botón central (web). En el APK se usa directamente el lector nativo.
+function QuickScan({ onScan, onClose, flash }) {
+  const video = useRef(null)
+  const last = useRef({ v: '', at: 0 })
+  const [manual, setManual] = useState('')
+  const [err, setErr] = useState(null)
+  const canCam = 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia
+  useEffect(() => {
+    if (!canCam) return
+    let stream, stop = false
+    const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then((st) => {
+      stream = st
+      if (!video.current) return
+      video.current.srcObject = st
+      video.current.play()
+      const loop = async () => {
+        if (stop) return
+        try {
+          const r = await detector.detect(video.current)
+          const v = r[0]?.rawValue
+          // El mismo QR frente a la cámara se lee una sola vez cada 2,5 s
+          if (v && (v !== last.current.v || Date.now() - last.current.at > 2500)) { last.current = { v, at: Date.now() }; onScan(v) }
+        } catch { /* cuadro sin QR */ }
+        setTimeout(loop, 350)
+      }
+      loop()
+    }).catch(() => setErr('No se pudo abrir la cámara'))
+    return () => { stop = true; stream?.getTracks().forEach((tr) => tr.stop()) }
+  }, [])
+  return (
+    <div className="ka-qs" role="dialog" aria-label="Escanear QR">
+      <div className="ka-qs-h"><b>Escanear QR</b><button onClick={onClose} aria-label="Cerrar">×</button></div>
+      <div className="ka-view">
+        {canCam && !err ? <video ref={video} playsInline muted /> : (
+          <div className="ka-view-ph"><span className="ka-line" /><p>{err || 'Escanea con el panel de la derecha o ingresa el código'}</p></div>
+        )}
+        <span className="ka-corner tl" /><span className="ka-corner tr" /><span className="ka-corner bl" /><span className="ka-corner br" />
+      </div>
+      <p className="ka-qs-hint">Apunta al QR de una encomienda para sumarla a su manifiesto, o al QR del manifiesto para abrirlo.</p>
+      {flash && <div className={`ka-qs-last ${flash.kind}`}>{flash.text}</div>}
+      <form className="ka-manual" onSubmit={(e) => { e.preventDefault(); if (manual.trim()) { onScan(manual); setManual('') } }}>
+        <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="Código de encomienda o manifiesto" />
+        <button>OK</button>
+      </form>
+      <button className="ka-btn" onClick={onClose}>Listo</button>
+    </div>
+  )
+}
+
+// Ajustes de la app (se guardan en este dispositivo)
+function Settings({ prefs, setPrefs, account, roleName }) {
+  const toggle = (k) => { const next = { ...prefs, [k]: !prefs[k] }; localStorage.setItem(PREFS, JSON.stringify(next)); setPrefs(next) }
+  return (
+    <div className="ka-set">
+      <h4 className="ka-sec">Ajustes</h4>
+      <div className="ka-set-card">
+        <label className="ka-set-row">
+          <span><b>Vibrar al escanear</b><small>Aviso en el celular al leer cada QR</small></span>
+          <input type="checkbox" checked={prefs.vibrate} onChange={() => toggle('vibrate')} />
+        </label>
+      </div>
+      <h4 className="ka-sec">Cuenta</h4>
+      <div className="ka-set-card">
+        <div className="ka-set-row"><span><b>{account.name}</b><small>{[account.username, roleName].filter(Boolean).join(' · ')}</small></span></div>
+      </div>
+      <p className="ka-set-ver">kargo app · versión {APP_VERSION}</p>
+    </div>
+  )
+}
+
+// Menú (hamburguesa): logo, usuario, Ajustes, Cerrar Sesión y versión
+function Menu({ account, roleName, onSettings, onLogout, onClose }) {
+  return (
+    <div className="ka-menu-bg" onClick={onClose}>
+      <div className="ka-menu" role="dialog" aria-label="Menú" onClick={(e) => e.stopPropagation()}>
+        <span className="ka-menu-grip" />
+        <img className="ka-menu-logo" src={LOGO} alt="kupos" decoding="async" />
+        <div className="ka-menu-user">
+          <span className="ka-avatar">{(account.name || '?').trim().charAt(0).toUpperCase()}</span>
+          <div><b>{account.name}</b><small>{roleName || 'Conductor'}</small></div>
+        </div>
+        <button className="ka-menu-item" onClick={onSettings}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></svg>
+          Ajustes
+        </button>
+        <button className="ka-menu-item danger" onClick={onLogout}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
+          Cerrar Sesión
+        </button>
+        <p className="ka-menu-ver">Versión {APP_VERSION}</p>
+      </div>
+    </div>
+  )
+}
+
 /* ---------- Página: celular simulado + paquetes para escanear ---------- */
 
 // Detalle de las encomiendas del manifiesto: escaneadas y pendientes
@@ -231,6 +337,12 @@ export default function KargoApp({ standalone = false }) {
   const [flash, setFlash] = useState(null)     // { kind, text }
   const [alert, setAlert] = useState(null)     // resultado de Finalizar
   const [clock, setClock] = useState(() => new Date())
+  const [menu, setMenu] = useState(false)       // menú hamburguesa abierto
+  const [view, setView] = useState('home')      // 'home' (Tablero) | 'settings' (Ajustes)
+  const [prefs, setPrefs] = useState(readPrefs)
+  const [quick, setQuick] = useState(false)     // lector del botón central abierto (web)
+  const [hot, setHot] = useState(null)          // manifiesto recién actualizado en el Tablero
+  const hotTimer = useRef(null)
   const flashTimer = useRef(null)
   const scannedRef = useRef([])
   useEffect(() => { scannedRef.current = scanned }, [scanned])
@@ -240,9 +352,18 @@ export default function KargoApp({ standalone = false }) {
   const logout = () => {
     if (standalone) storeLogout()
     else { sessionStorage.removeItem(SESSION); setAccount(null) }
-    setOpen(null); setScanned([]); setAlert(null)
+    setOpen(null); setScanned([]); setAlert(null); setMenu(false); setView('home')
   }
-  const openManifest = (c) => { setOpen(c); setScanned([]); setAlert(null) }
+  // Tablero: vuelve al inicio (si hay un conteo en curso, se confirma antes de dejarlo)
+  // El avance de escaneo queda guardado en el manifiesto, así que se puede salir y volver
+  const goBoard = () => { setOpen(null); setScanned([]); setAlert(null); setMenu(false); setQuick(false); setView('home') }
+  const openSettings = () => { setOpen(null); setScanned([]); setMenu(false); setQuick(false); setView('settings') }
+  const roleOf = (id) => s.roles.find((r) => r.id === s.users.find((u) => u.id === id)?.roleId)?.name || ''
+  const openManifest = (c) => {
+    const prev = getState().manifests.find((x) => x.code === c)?.driverScan || []
+    scannedRef.current = prev
+    setOpen(c); setScanned(prev); setAlert(null); setView('home'); setMenu(false); setQuick(false)
+  }
   const closeManifest = () => { setOpen(null); setScanned([]) }
   const m = open ? s.manifests.find((x) => x.code === open) : null
 
@@ -250,7 +371,7 @@ export default function KargoApp({ standalone = false }) {
     setFlash({ kind, text })
     clearTimeout(flashTimer.current)
     flashTimer.current = setTimeout(() => setFlash(null), 1800)
-    if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(kind === 'ok' ? 60 : [80, 60, 80])
+    if (prefs.vibrate && navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(kind === 'ok' ? 60 : [80, 60, 80])
   }
   // Acepta el código de la encomienda o el de un bulto (CÓDIGO-01)
   const scan = (raw) => {
@@ -262,6 +383,8 @@ export default function KargoApp({ standalone = false }) {
     if (scannedRef.current.includes(hit)) return notify('warn', `${hit} ya fue escaneada`)
     scannedRef.current = [...scannedRef.current, hit]
     setScanned(scannedRef.current)
+    const keep = scannedRef.current
+    setState((st) => ({ manifests: st.manifests.map((x) => x.code === cur.code ? { ...x, driverScan: keep } : x) }))
     notify('ok', `${hit} escaneada`)
   }
 
@@ -273,19 +396,60 @@ export default function KargoApp({ standalone = false }) {
   const save = () => {
     const at = new Date().toISOString()
     const check = { at, driver, scanned, total: alert.total, ok: alert.ok, missing: alert.missing }
-    setState((st) => ({ manifests: st.manifests.map((x) => x.code === open ? { ...x, driverCheck: check } : x) }),
+    setState((st) => ({ manifests: st.manifests.map((x) => x.code === open ? { ...x, driverCheck: check, driverScan: undefined } : x) }),
       { module: 'kargo app', action: alert.ok ? 'Conteo del conductor correcto' : 'Conteo del conductor con diferencias', record: `Manifest(${open})`, after: `${driver}: ${alert.n}/${alert.total}${alert.missing.length ? `, faltan ${alert.missing.join(', ')}` : ''}` })
     setAlert(null); setOpen(null); setScanned([])
   }
 
+  // QR leído con el botón central: un manifiesto lo abre; una encomienda se suma a su manifiesto en el Tablero
+  const quickScan = (raw) => {
+    const v = String(raw || '').trim().toUpperCase()
+    if (!v) return
+    const mine = assigned(getState(), driver)
+    const man = mine.find((x) => x.code === v)
+    if (man) return openManifest(man.code)
+    const mm = mine.find((x) => x.shipmentCodes.some((c) => v === c || v.startsWith(`${c}-`)))
+    if (!mm) return notify('bad', `${v} no está en tus manifiestos`)
+    if (mm.driverCheck) return notify('warn', `${mm.code} ya fue verificado`)
+    const hit = mm.shipmentCodes.find((c) => v === c || v.startsWith(`${c}-`))
+    const prev = mm.driverScan || []
+    if (prev.includes(hit)) return notify('warn', `${hit} ya fue escaneada`)
+    const next = [...prev, hit]
+    setState((st) => ({ manifests: st.manifests.map((x) => x.code === mm.code ? { ...x, driverScan: next } : x) }))
+    setView('home')
+    setHot(mm.code)
+    clearTimeout(hotTimer.current)
+    hotTimer.current = setTimeout(() => setHot(null), 2200)
+    notify('ok', `${hit} · ${mm.code}: ${next.length} de ${mm.shipmentCodes.length}`)
+  }
+  const centerScan = (raw) => open ? scan(raw) : quickScan(raw)
+  // APK: lector nativo (Google ML Kit)
+  const nativeQuick = async () => {
+    try {
+      const { BarcodeScanner, BarcodeFormat } = await import('@capacitor-mlkit/barcode-scanning')
+      const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable()
+      if (!available) {
+        notify('warn', 'Preparando el lector de QR… vuelve a tocar en unos segundos')
+        await BarcodeScanner.installGoogleBarcodeScannerModule()
+        return
+      }
+      const { barcodes } = await BarcodeScanner.scan({ formats: [BarcodeFormat.QrCode] })
+      if (barcodes[0]?.rawValue) centerScan(barcodes[0].rawValue)
+    } catch (e) {
+      if (!/cancel/i.test(e?.message || '')) notify('bad', 'No se pudo abrir la cámara')
+    }
+  }
+  const startQuick = () => { setMenu(false); if (NATIVE) nativeQuick(); else setQuick(true) }
+
   const hm = clock.toTimeString().slice(0, 5)
   const ships = m ? s.shipments.filter((x) => m.shipmentCodes.includes(x.code)) : []
+  const pendingMine = driver ? assigned(s, driver).filter((x) => !x.driverCheck) : []
 
   return (
     <div className={`ka-page${standalone ? ' ka-standalone' : ''}`}>
       <h1 className="h-page">kargo app</h1>
       <div className="ka-stage">
-        <div className={`ka-phone${driver && !open ? ' is-home' : ''}`}>
+        <div className={`ka-phone${driver && !open && view === 'home' ? ' is-home' : ''}${driver ? ' has-nav' : ''}`}>
           <div className="ka-notch" />
           <div className="ka-status"><span>{hm}</span><span>▮▮▮ 5G ▭</span></div>
           <div className="ka-appbar">
@@ -295,13 +459,30 @@ export default function KargoApp({ standalone = false }) {
                 {m && <div><b>{m.code}</b><small>{cityName(s, m.originCityId)} → {cityName(s, m.destCityId)}</small></div>}
               </div>
             ) : <span className="ka-logo">kupos<small>.cl</small></span>}
-            {driver && <button className="ka-out" onClick={logout}>Salir</button>}
           </div>
           <div className="ka-screen">
             {!driver ? <Login s={s} onLogin={login} standalone={standalone} />
               : open ? <Scanner s={s} driver={driver} code={open} scanned={scanned} onScan={scan} onBack={closeManifest} onFinish={finish} />
-                : <Home s={s} account={account} onOpen={openManifest} />}
+                : view === 'settings' ? <Settings prefs={prefs} setPrefs={setPrefs} account={account} roleName={roleOf(account.id)} />
+                  : <Home s={s} account={account} onOpen={openManifest} hot={hot} />}
           </div>
+          {driver && (
+            <nav className="ka-nav" aria-label="Navegación de la app">
+              <button className={!open && view === 'home' && !menu ? 'on' : ''} onClick={goBoard}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>
+                Tablero
+              </button>
+              <button className="ka-nav-scan" onClick={startQuick} aria-label="Escanear QR" title="Escanear QR">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" /><rect x="7.5" y="8" width="9" height="8" rx="2" /><path d="M5 12h14" /></svg>
+              </button>
+              <button className={menu || view === 'settings' ? 'on' : ''} onClick={() => setMenu(true)} aria-haspopup="dialog">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+                Menú
+              </button>
+            </nav>
+          )}
+          {quick && driver && <QuickScan onScan={centerScan} onClose={() => setQuick(false)} flash={flash} />}
+          {menu && driver && <Menu account={account} roleName={roleOf(account.id)} onSettings={openSettings} onLogout={logout} onClose={() => setMenu(false)} />}
           {flash && <div className={`ka-flash ${flash.kind}`}>{flash.text}</div>}
           {alert && (
             <div className="ka-alert-bg">
@@ -322,7 +503,30 @@ export default function KargoApp({ standalone = false }) {
 
         <aside className="ka-side">
           <h3>Paquetes para escanear</h3>
-          {!m ? <p className="muted">Abre un manifiesto en el celular para ver aquí los QR de sus encomiendas. Haz clic en un QR para escanearlo.</p> : (
+          {!m ? (pendingMine.length > 0 ? (
+            <>
+              <p className="muted">Clic en un QR = leerlo con el botón central de la app. El QR del manifiesto lo abre; el de una encomienda la suma a su manifiesto en el Tablero.</p>
+              {pendingMine.map((pm) => (
+                <div key={pm.code}>
+                  <h4 className="ka-qgroup">{pm.code} · {(pm.driverScan || []).length}/{pm.shipmentCodes.length}</h4>
+                  <div className="ka-qrs">
+                    <button className="ka-qr" onClick={() => quickScan(pm.code)} title={`Escanear ${pm.code}`}>
+                      <Qr text={pm.code} size={92} />
+                      <b>{pm.code}</b>
+                      <small>QR del manifiesto</small>
+                    </button>
+                    {pm.shipmentCodes.map((c) => (
+                      <button key={c} className={`ka-qr ${(pm.driverScan || []).includes(c) ? 'done' : ''}`} onClick={() => quickScan(c)} title={`Escanear ${c}`}>
+                        <Qr text={c} size={92} />
+                        <b>{c}</b>
+                        <small>{branchName(s, s.shipments.find((x) => x.code === c)?.destBranchId)}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </>
+          ) : <p className="muted">Abre un manifiesto en el celular para ver aquí los QR de sus encomiendas. Haz clic en un QR para escanearlo.</p>) : (
             <>
               <p className="muted">Clic en un QR = escanearlo con el celular. Manifiesto {m.code} · {ships.length} encomiendas.</p>
               <div className="ka-qrs">

@@ -907,3 +907,68 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-standalone .ka-appbar { padding-top: calc(10px + env(safe-area-inset-top)); }
 .ka-standalone .ka-screen { padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
 .ka-standalone .ka-flash { bottom: calc(20px + env(safe-area-inset-bottom)); }
+
+/* kargo app: barra inferior (Tablero / Menú), menú hamburguesa y Ajustes */
+.ka-nav { flex: none; display: flex; background: #fff; border-top: 1px solid #ececf0; padding: 6px 12px 20px; box-shadow: 0 -4px 14px rgba(0,0,0,.04); }
+.ka-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; font: inherit; font-size: 11.5px; font-weight: 600; color: #8a8a93; padding: 6px 0 4px; border-radius: 12px; cursor: pointer; }
+.ka-nav button.on { color: var(--orange); }
+.ka-nav button.on svg { background: rgba(253,138,36,.12); border-radius: 10px; }
+.ka-nav svg { width: 40px; height: 28px; padding: 3px 9px; box-sizing: border-box; }
+.ka-phone.has-nav .ka-screen { padding-bottom: 16px; }
+.ka-phone.is-home.has-nav .ka-screen { padding-bottom: 0; }
+.ka-phone.has-nav .ka-flash { bottom: 92px; }
+.ka-menu-bg { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; animation: ka-fade .18s ease-out; }
+.ka-menu { width: 100%; background: #fff; border-radius: 24px 24px 0 0; padding: 10px 18px 26px; display: flex; flex-direction: column; animation: ka-up .22s ease-out; }
+.ka-menu-grip { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #dcdce2; margin-bottom: 14px; }
+.ka-menu-logo { align-self: center; height: 30px; width: auto; margin: 2px 0 16px; }
+.ka-menu-user { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: #f6f6f8; margin-bottom: 10px; }
+.ka-menu-user b { display: block; font-size: 15px; color: #1d1d1f; }
+.ka-menu-user small { display: block; font-size: 12px; color: #777; }
+.ka-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--orange); color: #fff; font-weight: 700; font-size: 17px; display: grid; place-items: center; }
+.ka-menu-item { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; color: #1d1d1f; padding: 13px 12px; border-radius: 12px; cursor: pointer; text-align: left; }
+.ka-menu-item:hover { background: #f6f6f8; }
+.ka-menu-item svg { color: #6b6b73; }
+.ka-menu-item.danger, .ka-menu-item.danger svg { color: #d93025; }
+.ka-menu-ver { margin: 14px 0 0; text-align: center; font-size: 12px; color: #9a9aa2; }
+@keyframes ka-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes ka-fade { from { opacity: 0; } to { opacity: 1; } }
+.ka-set-card { background: #fff; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); margin-bottom: 18px; }
+.ka-set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; cursor: pointer; }
+.ka-set-row b { display: block; font-size: 14px; color: #1d1d1f; }
+.ka-set-row small { display: block; font-size: 12px; color: #777; margin-top: 2px; }
+.ka-set-row input[type="checkbox"] { flex: none; width: 42px; height: 24px; appearance: none; -webkit-appearance: none; border-radius: 12px; background: #d5d5db; position: relative; cursor: pointer; transition: background .15s; margin: 0; }
+.ka-set-row input[type="checkbox"]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .15s; }
+.ka-set-row input[type="checkbox"]:checked { background: var(--orange); }
+.ka-set-row input[type="checkbox"]:checked::after { left: 21px; }
+.ka-set-ver { text-align: center; font-size: 12px; color: #9a9aa2; margin: 6px 0 0; }
+.ka-standalone .ka-nav { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+.ka-standalone .ka-phone.has-nav .ka-screen { padding-bottom: 16px; }
+.ka-standalone .ka-phone.has-nav .ka-flash { bottom: calc(80px + env(safe-area-inset-bottom)); }
+.ka-standalone .ka-menu { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+
+/* kargo app: botón central «Escanear QR», lector rápido y avance en el Tablero */
+.ka-nav { align-items: center; }
+.ka-nav-scan { flex: none !important; width: 56px; height: 56px; padding: 0 !important; margin: -4px 6px 0; border-radius: 50% !important; background: var(--orange) !important; color: #fff !important; display: grid !important; place-items: center; box-shadow: 0 6px 16px rgba(253,138,36,.42); transition: transform .12s; }
+.ka-nav-scan:active { transform: scale(.94); }
+.ka-nav .ka-nav-scan svg { width: 26px; height: 26px; padding: 0; background: none !important; }
+.ka-qs { position: absolute; inset: 0; z-index: 7; background: #111114; color: #fff; display: flex; flex-direction: column; padding: 46px 16px 26px; animation: ka-fade .18s ease-out; }
+.ka-qs-h { display: flex; justify-content: space-between; align-items: center; }
+.ka-qs-h b { font-size: 16px; }
+.ka-qs-h button { border: 0; background: rgba(255,255,255,.14); color: #fff; width: 30px; height: 30px; border-radius: 50%; font-size: 18px; line-height: 1; cursor: pointer; }
+.ka-qs .ka-view { height: 250px; }
+.ka-qs-hint { font-size: 12px; color: #b9b9c2; text-align: center; margin: 12px 6px 0; }
+.ka-qs-last { margin-top: 10px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 700; text-align: center; }
+.ka-qs-last.ok { background: #1e8e3e; }
+.ka-qs-last.warn { background: #e3a008; }
+.ka-qs-last.bad { background: #d93025; }
+.ka-qs .ka-manual input { background: #1f1f24; border-color: #33333a; color: #fff; }
+.ka-qs .ka-manual button { background: #3a3a42; }
+.ka-qs .ka-btn { margin-top: auto; }
+.ka-mprog { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #555; }
+.ka-mprog b { color: var(--orange); }
+.ka-mprog i { display: block; height: 6px; border-radius: 3px; background: #f0f0f3; overflow: hidden; }
+.ka-mprog em { display: block; height: 100%; background: var(--orange); border-radius: 3px; transition: width .3s; }
+.ka-mcard.hot { animation: ka-hot 2.2s ease-out; }
+@keyframes ka-hot { 0%, 30% { box-shadow: 0 0 0 3px rgba(253,138,36,.55), 0 8px 20px rgba(253,138,36,.25); } 100% { box-shadow: 0 4px 14px rgba(0,0,0,.06); } }
+.ka-qgroup { margin: 16px 0 0; font-size: 13px; }
+.ka-standalone .ka-qs { padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: calc(18px + env(safe-area-inset-bottom)); }

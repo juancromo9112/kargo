@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore, setState, getState, fmtDateTime, money, branchName, uid, localYmd, can } from '../data/store.js'
 import { PRIVILEGE_GROUPS } from '../data/seed.js'
-import { syncKonnect, syncKonnectUsers, KONNECT_DEFAULT_URL } from '../data/konnect.js'
+import { syncKonnect, syncKonnectUsers, syncKonnectDrivers, norm, KONNECT_DEFAULT_URL } from '../data/konnect.js'
 import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, Switch, Tabs, toast, EditButton, DeleteButton, DateInput } from '../components/ui.jsx'
 
 // Restablecer contraseña: el administrador escribe la nueva y la confirma
@@ -173,8 +173,27 @@ export function Users() {
   const s = useStore()
   const [role, setRole] = useState('')
   const [branch, setBranch] = useState('')
+  const [kind, setKind] = useState('regular') // 'regular' | 'officer'
   const { edit, setEdit, save } = useCrud('users', 'Usuarios', 'Usuario')
-  const rows = s.users.filter((u) => (!role || u.roleId === role) && (!branch || u.branchId === branch))
+  const officerRole = s.roles.find((r) => r.name === 'Kargo Officer')
+  const isOfficer = (u) => !!officerRole && u.roleId === officerRole.id
+  const rows = s.users.filter((u) => !isOfficer(u) && (!role || u.roleId === role) && (!branch || u.branchId === branch))
+  // Kargo Officer: conductores de konnect (Empleado regular) y su acceso a kargo app
+  const officers = s.users.filter(isOfficer)
+  const accessOf = (d) => officers.find((u) => u.konnectDriverId === d.konnectId) || officers.find((u) => u.konnectDriverId == null && norm(u.name.replace(/\(demo\)/i, '')) === norm(d.name))
+  const drivers = s.konnectDrivers || []
+  const linked = new Set(drivers.map(accessOf).filter(Boolean).map((u) => u.id))
+  const officerRows = [
+    ...drivers.map((d) => ({ key: `k-${d.konnectId}`, driver: d, user: accessOf(d), branchId: accessOf(d)?.branchId || d.branchId })),
+    ...officers.filter((u) => !linked.has(u.id)).map((u) => ({ key: u.id, driver: null, user: u, branchId: u.branchId }))
+  ].filter((r) => !branch || r.branchId === branch)
+  const [syncingDrivers, setSyncingDrivers] = useState(false)
+  const syncDrivers = async () => {
+    setSyncingDrivers(true)
+    try { const d = await syncKonnectDrivers(); toast(d.length ? `${d.length} conductores de konnect` : 'konnect no tiene conductores en Empleado regular') }
+    catch (e) { toast(`No se pudo sincronizar: ${e.message}`, 'err') } finally { setSyncingDrivers(false) }
+  }
+  const createAccess = (d) => setEdit({ name: d.name, username: '', password: '', email: '', phone: '', roleId: officerRole?.id || '', branchId: d.branchId || '', konnectDriverId: d.konnectId })
   const roleOpts = s.roles.map((r) => ({ value: r.id, label: r.name }))
   const branchOpts = s.branches.map((b) => ({ value: b.id, label: b.name }))
   const me = s.session
@@ -207,14 +226,31 @@ export function Users() {
       <h1 className="h-page">Gestión de Usuarios</h1>
       <Card>
         <div className="filters">
-          <Field label="Rol:"><Select value={role} onChange={setRole} options={roleOpts} /></Field>
+          <Field label="Tipo de Usuario:"><Select value={kind} onChange={(v) => { setKind(v); setRole('') }} options={[{ value: 'regular', label: 'Regulares' }, { value: 'officer', label: 'Kargo Officer' }]} placeholder={null} search={false} /></Field>
+          {kind === 'regular' && <Field label="Rol:"><Select value={role} onChange={setRole} options={roleOpts.filter((o) => o.value !== officerRole?.id)} /></Field>}
           <Field label="Agencia:"><Select value={branch} onChange={setBranch} options={branchOpts} /></Field>
           <div className="filters-actions">
-            <button className="btn ghost" onClick={syncUsers} disabled={syncing}>{syncing ? 'Sincronizando…' : 'Sincronizar Usuarios'}</button>
-            <button className="btn red" onClick={newUser}>Crear nuevo usuario</button>
+            {kind === 'regular' ? <>
+              <button className="btn ghost" onClick={syncUsers} disabled={syncing}>{syncing ? 'Sincronizando…' : 'Sincronizar Usuarios'}</button>
+              <button className="btn red" onClick={newUser}>Crear nuevo usuario</button>
+            </> : <button className="btn ghost" onClick={syncDrivers} disabled={syncingDrivers}>{syncingDrivers ? 'Sincronizando…' : 'Sincronizar Conductores'}</button>}
           </div>
         </div>
       </Card>
+      {kind === 'officer' ? (
+      <Card>
+        {s.konnectDriversAt && <p className="muted small ko-sync">Conductores de konnect (Empleado regular) · sincronizado {fmtDateTime(s.konnectDriversAt)}</p>}
+        <DataTable rows={officerRows} rowKey={(r) => r.key} empty={drivers.length ? 'No hay conductores para esta agencia' : 'Pulsa «Sincronizar Conductores» para traer los conductores de Empleado regular de konnect'} columns={[
+          { label: 'Conductor', render: (r) => <div>{r.driver?.name || r.user.name}{r.driver && <span className="tag-konnect" title={r.driver.sucursal ? `Sucursal en konnect: ${r.driver.sucursal}` : 'Empleado regular de konnect'}>konnect</span>}</div> },
+          { label: 'Licencia', render: (r) => r.driver?.license || '-' },
+          { label: 'Agencia', render: (r) => branchName(s, r.branchId) || r.driver?.sucursal || '-' },
+          { label: 'Usuario kargo app', render: (r) => r.user ? <div>{r.user.username}<button className="link block small" onClick={() => setPwdUser(r.user)}>Restablecer contraseña</button></div> : <span className="muted">Sin acceso</span> },
+          { label: 'Acciones', render: (r) => r.user
+            ? <span className="row-actions filled"><EditButton onClick={() => setEdit(r.user)} /><DeleteButton onClick={() => remove(r.user)} disabled={r.user.id === me.id} /></span>
+            : <button className="btn orange xs" onClick={() => createAccess(r.driver)} disabled={!officerRole} title={officerRole ? 'Crear su usuario de kargo app (rol Kargo Officer)' : 'Falta el rol Kargo Officer'}>Crear acceso</button> }
+        ]} />
+      </Card>
+      ) : (
       <Card>
         <DataTable rows={rows} columns={[
           { label: 'Nombre', render: (u) => <div>{u.name}<button className="link block small" onClick={() => setPwdUser(u)}>Restablecer contraseña</button></div> },
@@ -226,6 +262,7 @@ export function Users() {
           { label: 'Acciones', render: (u) => <span className="row-actions filled"><EditButton onClick={() => setEdit(u)} /><DeleteButton onClick={() => remove(u)} disabled={u.id === me.id || isLastAdmin(u)} title={u.id === me.id ? 'No puedes eliminar tu propio usuario' : isLastAdmin(u) ? 'Debe quedar al menos un Admin' : 'Eliminar'} /></span> }
         ]} />
       </Card>
+      )}
       {pwdUser && <ResetPasswordModal user={pwdUser} onClose={() => setPwdUser(null)} />}
       {edit && <EditModal title={edit.id ? 'Editar usuario' : 'Crear nuevo usuario'} value={edit} onClose={() => setEdit(null)} onSave={(v) => {
         const username = v.username.trim().toLowerCase()

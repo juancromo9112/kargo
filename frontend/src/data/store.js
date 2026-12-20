@@ -72,6 +72,14 @@ function migrate(s) {
     }
     s.flags = { ...(s.flags || {}), kargoOfficer: true }
   }
+  // Práctica local: un usuario Kargo Officer que es conductor de los manifiestos de ejemplo
+  if (!remote && !(s.flags || {}).kargoDriverUser) {
+    const role = s.roles.find((r) => r.name === 'Kargo Officer')
+    if (role && !s.users.some((u) => u.username === 'conductor')) {
+      s.users = [...s.users, { id: 'u-conductor', name: 'Jorge Huamán (demo)', username: 'conductor', password: 'conductor123', email: '', phone: '-', roleId: role.id, branchId: 'b1' }]
+    }
+    s.flags = { ...(s.flags || {}), kargoDriverUser: true }
+  }
   // Antes de la sección Clientes: se arma la lista con los envíos guardados y se da el privilegio al Admin
   if (!s.customers) {
     s.customers = [...(s.shipments || [])].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
@@ -210,6 +218,17 @@ export async function login(username, password) {
   const u = state.users.find((x) => x.username === username.trim() && x.password === password)
   if (!u) throw new Error('Usuario o contraseña incorrectos.')
   return { id: u.id, name: u.name, roleId: u.roleId, branchId: u.branchId }
+}
+
+/** Valida usuario y contraseña sin cambiar la sesión abierta (lo usa kargo app). */
+export async function checkCredentials(username, password) {
+  if (remote) {
+    const { user } = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username: username.trim(), password }) })
+    return { id: user.id, name: user.name, username: user.username, roleId: user.roleId, branchId: user.branchId }
+  }
+  const u = state.users.find((x) => x.username === username.trim() && x.password === password)
+  if (!u) throw new Error('Usuario o contraseña incorrectos.')
+  return { id: u.id, name: u.name, username: u.username, roleId: u.roleId, branchId: u.branchId }
 }
 
 export async function logout() {

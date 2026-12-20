@@ -89,6 +89,26 @@ export async function syncKonnectUsers() {
 }
 
 // Ciudades de la ruta de un servicio, en orden de viaje
+/*
+  Conductores de konnect (Administrar → Empleado regular, tipo «conductor») → kargo.
+  GET /api/regular-empleados?tipo=conductor (sin usuario, contraseña ni documento). La lista se reemplaza
+  en cada sync; los accesos a kargo app se crean aparte (Usuarios → Kargo Officer → Crear acceso).
+*/
+export async function syncKonnectDrivers() {
+  let data
+  try { data = await get('/api/regular-empleados?tipo=conductor') } catch (e) {
+    throw new Error(/404/.test(e.message) ? 'konnect aún no publica la lista de empleados regulares (/api/regular-empleados)' : e.message)
+  }
+  const s = getState()
+  const drivers = (data.empleados || []).filter((e) => e?.id != null && String(e.nombre || '').trim()).map((e) => ({
+    konnectId: e.id, name: String(e.nombre).trim(), sucursal: e.sucursal || '', branchId: branchForSucursal(s, e.sucursal),
+    license: e.licConducir || '', categoria: e.categoria || ''
+  }))
+  setState({ konnectDrivers: drivers, konnectDriversAt: new Date().toISOString() },
+    { module: 'Usuarios', action: 'Conductores sincronizados desde konnect', record: 'konnect /api/regular-empleados', after: `${drivers.length} conductores` })
+  return drivers
+}
+
 export const routeCities = (svc) => {
   const fromStages = (svc.ciudadesEtapas || []).map((c) => c.ciudad).filter(Boolean)
   const list = fromStages.length ? fromStages : [svc.origen, ...(svc.intermedios || []), svc.destino]

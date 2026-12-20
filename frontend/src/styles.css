@@ -743,7 +743,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 /* Ticket: comprobante (serie-correlativo) centrado arriba */
 .tk-doc { text-align: center; border-top: 1px dashed #999; border-bottom: 1px dashed #999; margin: 6px 0; padding: 5px 0; }
 .tk-doc p { margin: 0; font-weight: 700; }
-.tk-doc .tk-doc-n { font-size: 1.15em; letter-spacing: .5px; }
+.tk-doc .tk-doc-n { font-size: calc(1.15em + 4px); letter-spacing: .5px; }
 .ag-tbl tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
 .dash .shortcuts { margin-bottom: 4px; }
 
@@ -863,3 +863,5 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .ka-log small { width: 100%; color: #888; }
 @media (max-width: 1250px) { .ka-stage { grid-template-columns: auto minmax(0, 1fr); } .ka-phone { grid-column: 1; } .ka-side { grid-column: 2; } }
 @media (max-width: 760px) { .ka-stage { grid-template-columns: 1fr; justify-items: center; } .ka-phone, .ka-side { grid-column: 1; } .ka-side { width: 100%; } }
+.ko-sync { margin: 0 0 8px; }
+.md-items .tbl tbody td { padding-top: 6.5px; padding-bottom: 6.5px; }

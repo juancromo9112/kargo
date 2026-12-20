@@ -1,51 +1,56 @@
 import { useEffect, useRef, useState } from 'react'
-import { useStore, setState, getState, branchName, fmtDateTime } from '../data/store.js'
+import { useStore, setState, getState, branchName, fmtDateTime, checkCredentials, remote } from '../data/store.js'
 import { Qr } from '../components/ManifestPrint.jsx'
 
 /*
   kargo app: módulo de los conductores (celular o web). Aquí se muestra dentro de un celular simulado.
-  1) El conductor inicia sesión.  2) En su inicio ve los manifiestos «En ruta» asignados a él (si no hay, nada).
+  1) El conductor inicia sesión con su usuario y contraseña de kargo (rol con acceso a kargo app, p. ej. Kargo Officer).  2) En su inicio ve los manifiestos «En ruta» asignados a él (si no hay, nada).
   3) Abre uno y escanea el QR de cada encomienda (el QR del ticket = código de la encomienda); se va contando.
   4) Al Finalizar, una alerta dice si lo escaneado corresponde al total de encomiendas del manifiesto.
   El resultado queda guardado en el manifiesto (driverCheck) y en la auditoría.
 */
-const PIN = '1234' // práctica: todos los conductores usan este PIN
-const SESSION = 'kargo-driver'
+const SESSION = 'kargo-driver-user'
+const APP_PRIV = 'Show kargo app Tab'
 
-const driversOf = (s) => [...new Set(s.manifests.filter((m) => m.status !== 'Anulado')
-  .flatMap((m) => [m.driver1, m.driver2]).filter((d) => d && d !== '-'))].sort()
-const assigned = (s, driver) => s.manifests.filter((m) => m.status === 'En ruta' && (m.driver1 === driver || m.driver2 === driver))
+// El conductor del manifiesto se reconoce por su nombre (sin mayúsculas, tildes ni «(demo)»)
+const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(demo\)/gi, '').replace(/\s+/g, ' ').trim().toLowerCase()
+const assigned = (s, driver) => s.manifests.filter((m) => m.status === 'En ruta' && [m.driver1, m.driver2].some((d) => d && d !== '-' && norm(d) === norm(driver)))
 const cityName = (s, id) => s.cities.find((c) => c.id === id)?.name || '-'
 
 /* ---------- Pantallas del celular ---------- */
 
 function Login({ s, onLogin }) {
-  const [name, setName] = useState('')
-  const [pin, setPin] = useState('')
+  const [user, setUser] = useState('')
+  const [pass, setPass] = useState('')
   const [err, setErr] = useState('')
-  const drivers = driversOf(s)
-  const submit = (e) => {
+  const [busy, setBusy] = useState(false)
+  const demo = !remote && s.users.some((u) => u.username === 'conductor')
+  const submit = async (e) => {
     e.preventDefault()
-    const d = drivers.find((x) => x.toLowerCase() === name.trim().toLowerCase())
-    if (!d) return setErr('Conductor no encontrado')
-    if (pin !== PIN) return setErr('PIN incorrecto')
-    onLogin(d)
+    if (!user.trim() || !pass) return setErr('Ingresa tu usuario y contraseña')
+    setBusy(true)
+    try {
+      const u = await checkCredentials(user, pass)
+      const role = getState().roles.find((r) => r.id === u.roleId)
+      if (!role?.privileges.includes(APP_PRIV)) throw new Error('Tu usuario no tiene acceso a kargo app')
+      onLogin({ id: u.id, name: u.name, username: u.username })
+    } catch (ex) { setErr(ex.message || 'No se pudo iniciar sesión') } finally { setBusy(false) }
   }
   return (
     <div className="ka-login">
       <div className="ka-brand"><span>kupos</span>.cl<small>kargo app · Conductores</small></div>
       <form onSubmit={submit} className="ka-form">
-        <label>Conductor<input value={name} onChange={(e) => { setName(e.target.value); setErr('') }} placeholder="Nombre del conductor" list="ka-drivers" autoComplete="off" /></label>
-        <datalist id="ka-drivers">{drivers.map((d) => <option key={d} value={d} />)}</datalist>
-        <label>PIN<input type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setErr('') }} placeholder="••••" /></label>
+        <label>Usuario<input value={user} onChange={(e) => { setUser(e.target.value); setErr('') }} placeholder="Usuario" autoComplete="username" autoCapitalize="none" /></label>
+        <label>Contraseña<input type="password" value={pass} onChange={(e) => { setPass(e.target.value); setErr('') }} placeholder="Contraseña" autoComplete="current-password" /></label>
         {err && <p className="ka-err">{err}</p>}
-        <button className="ka-btn">Ingresar</button>
+        <button className="ka-btn" disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar'}</button>
       </form>
-      <div className="ka-practice">
-        <p>Conductores de práctica (PIN {PIN}):</p>
-        {drivers.map((d) => <button type="button" key={d} onClick={() => { setName(d); setPin(PIN); setErr('') }}>{d}</button>)}
-        {!drivers.length && <p className="ka-muted">Aún no hay manifiestos con conductor.</p>}
-      </div>
+      {demo && (
+        <div className="ka-practice">
+          <p>Usuario de práctica (rol Kargo Officer):</p>
+          <button type="button" onClick={() => { setUser('conductor'); setPass('conductor123'); setErr('') }}>conductor · Jorge Huamán (demo)</button>
+        </div>
+      )}
     </div>
   )
 }
@@ -139,7 +144,8 @@ function Scanner({ s, driver, code, scanned, onScan, onBack, onFinish }) {
 
 export default function KargoApp() {
   const s = useStore()
-  const [driver, setDriver] = useState(() => sessionStorage.getItem(SESSION) || '')
+  const [account, setAccount] = useState(() => { try { return JSON.parse(sessionStorage.getItem(SESSION)) } catch { return null } })
+  const driver = account?.name || ''
   const [open, setOpen] = useState(null)       // código del manifiesto abierto
   const [scanned, setScanned] = useState([])
   const [flash, setFlash] = useState(null)     // { kind, text }
@@ -150,8 +156,8 @@ export default function KargoApp() {
   useEffect(() => { scannedRef.current = scanned }, [scanned])
   useEffect(() => { const t = setInterval(() => setClock(new Date()), 30000); return () => clearInterval(t) }, [])
 
-  const login = (d) => { sessionStorage.setItem(SESSION, d); setDriver(d) }
-  const logout = () => { sessionStorage.removeItem(SESSION); setDriver(''); setOpen(null); setScanned([]); setAlert(null) }
+  const login = (u) => { sessionStorage.setItem(SESSION, JSON.stringify(u)); setAccount(u) }
+  const logout = () => { sessionStorage.removeItem(SESSION); setAccount(null); setOpen(null); setScanned([]); setAlert(null) }
   const openManifest = (c) => { setOpen(c); setScanned([]); setAlert(null) }
   const m = open ? s.manifests.find((x) => x.code === open) : null
 
@@ -193,7 +199,6 @@ export default function KargoApp() {
   return (
     <div className="ka-page">
       <h1 className="h-page">kargo app</h1>
-      <p className="muted ka-intro">Módulo de los conductores, desde el celular o la web. Aquí se simula el celular: inicia sesión como conductor, abre un manifiesto en ruta y escanea los QR de sus encomiendas.</p>
       <div className="ka-stage">
         <div className="ka-phone">
           <div className="ka-notch" />

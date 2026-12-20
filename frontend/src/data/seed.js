@@ -88,7 +88,8 @@ export function seed() {
     { id: 'u1', name: 'Administrador Demo', username: 'admin', password: 'admin123', email: 'admin@demo.pe', phone: '-', roleId: 'r1', branchId: 'b1' },
     { id: 'u2', name: 'Valeria Ríos (demo)', username: 'vendedor', password: 'vendedor123', email: '', phone: '-', roleId: 'r2', branchId: 'b2' },
     { id: 'u3', name: 'Martín Salas (demo)', username: 'jefe', password: 'jefe123', email: '', phone: '-', roleId: 'r3', branchId: 'b1' },
-    { id: 'u4', name: 'Lucía Paredes (demo)', username: 'contador', password: 'contador123', email: '', phone: '-', roleId: 'r4', branchId: 'b1' }
+    { id: 'u4', name: 'Lucía Paredes (demo)', username: 'contador', password: 'contador123', email: '', phone: '-', roleId: 'r4', branchId: 'b1' },
+    { id: 'u-conductor', name: 'Jorge Huamán (demo)', username: 'conductor', password: 'conductor123', email: '', phone: '-', roleId: 'r6', branchId: 'b1' }
   ]
 
   const serviceTypes = [

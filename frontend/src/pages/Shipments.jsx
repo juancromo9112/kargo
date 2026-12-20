@@ -13,7 +13,7 @@ import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, ser
   3. Destinatario (+ ciudad y sucursal de destino; hasta 3 destinatarios opcionales)
   4. Artículos (precarga opcional) y, si está activo, Entrega a Domicilio como un artículo más
   5. Con «Allow new Manifest creation flow» activo: tipo de servicio + botón del bus para asignar el servicio
-  6. Guardar → comprobante → (con servicio) Generar GRT → Encomienda creada
+  6. Guardar → comprobante → (con servicio) Generar GRT → vuelve al formulario de Nuevo envío
 */
 
 const PRELOADS = [
@@ -143,16 +143,16 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
       <div className="ticket mp print-area">
         <section className="mp-page tk-page">
           <TicketHead co={co} shipment={shipment}>
-            <p>N° OT: {shipment.code}</p>
-            {!shipment.docNumber && <p>Documento: {shipment.paid ? shipment.docType : 'se emite al cobrar en destino'}</p>}
-            <p>Tipo de pago: {shipment.paymentType}</p>
-            {!shipment.paid && <p>Cobro: en destino, al entregar la encomienda</p>}
-            {shipment.collectedAt && <p>Cobrado en destino: {fmtDateTime(shipment.collectedAt)} · {dest?.name}</p>}
+            <p><b>N° OT:</b> {shipment.code}</p>
+            {!shipment.docNumber && <p><b>Documento:</b> {shipment.paid ? shipment.docType : 'se emite al cobrar en destino'}</p>}
+            <p><b>Tipo de pago:</b> {shipment.paymentType}</p>
+            {!shipment.paid && <p><b>Cobro:</b> en destino, al entregar la encomienda</p>}
+            {shipment.collectedAt && <p><b>Cobrado en destino:</b> {fmtDateTime(shipment.collectedAt)} · {dest?.name}</p>}
             {shipment.legacy && <p>Encomienda migrada de {shipment.legacy.operator || 'sistema anterior'}{shipment.legacy.issuedDoc && shipment.collectedAt ? ` · comprobante de origen ${shipment.legacy.issuedDoc}` : ''}</p>}
-            {shipment.billing && <p>{shipment.docType === 'Factura' ? 'Razón social' : 'Cliente'}: {shipment.billing.name} ({shipment.billing.idType} {shipment.billing.doc}){shipment.billing.address ? ` · ${shipment.billing.address}` : ''}</p>}
-            <p>Fecha de emisión: {fmtDateTime(shipment.createdAt)}</p>
-            <p>Cajero: {shipment.createdBy || '-'}</p>
-            {sv && <p>Servicio: {serviceLabel(s, sv)}{sv.date ? ` · ${sv.date.split('-').reverse().join('/')}` : ''} · {sv.time} · Bus {sv.bus || '-'} ({sv.plate || '-'})</p>}
+            {shipment.billing && <p><b>{shipment.docType === 'Factura' ? 'Razón social' : 'Cliente'}:</b> {shipment.billing.name} ({shipment.billing.idType} {shipment.billing.doc}){shipment.billing.address ? ` · ${shipment.billing.address}` : ''}</p>}
+            <p><b>Fecha de emisión:</b> {fmtDateTime(shipment.createdAt)}</p>
+            <p><b>Cajero:</b> {shipment.createdBy || '-'}</p>
+            {sv && <p><b>Servicio:</b> {serviceLabel(s, sv)}{sv.date ? ` · ${sv.date.split('-').reverse().join('/')}` : ''} · {sv.time} · Bus {sv.bus || '-'} ({sv.plate || '-'})</p>}
             <hr />
           </TicketHead>
           <hr />
@@ -517,7 +517,8 @@ export default function Shipments() {
     setStage('receipt')
   }
 
-  const afterReceipt = () => setStage(result?.serviceId ? 'grt-prompt' : 'done')
+  // Sin servicio no hay GRT: se vuelve directo al formulario de Nuevo envío
+  const afterReceipt = () => result?.serviceId ? setStage('grt-prompt') : reset()
 
   // Genera la GRT y pone la encomienda en el manifiesto de su servicio (lo crea si aún no existe)
   const generateGrt = () => {
@@ -554,23 +555,6 @@ export default function Shipments() {
   const reset = () => { setF(initial()); setErrors({}); setStage('form'); setResult(null) }
   const bad = (prefix) => Object.fromEntries(Object.keys(errors).filter((k) => k.startsWith(`${prefix}.`)).map((k) => [k.slice(prefix.length + 1), true]))
   const err = (k) => errors[k] ? 'invalid' : ''
-
-  if (stage === 'done' && result) {
-    return (
-      <div className="ship-done">
-        <span className="ship-done-ico"><SecIcon name="check" size={30} /></span>
-        <h2>Encomienda creada</h2>
-        <p>
-          Envío <strong>{result.code}</strong> de {myBranch.name} a {branchName(s, result.destBranchId)}
-          {result.grtNumber ? <> con su GRT <strong>{result.grtNumber}</strong>, en el manifiesto <strong>{result.manifestCode}</strong> del servicio {serviceLabel(s, result.service, result.serviceId)}{result.service?.date ? ` del ${result.service.date.split('-').reverse().join('/')}` : ''}.</> : '.'}
-        </p>
-        <div className="row gap center">
-          <button className="btn ghost" onClick={() => setStage('receipt-again')}>Ver comprobante</button>
-          <button className="btn red" onClick={reset}>Registrar otra encomienda</button>
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div className="ship-grid">
@@ -712,14 +696,13 @@ export default function Shipments() {
           onClose={() => setSvcModal(false)} onConfirm={(sv) => { set({ service: sv, serviceTypeId: f.serviceTypeId || sv.serviceTypeId || '' }); setSvcModal(false) }} />
       )}
       {stage === 'receipt' && result && <Ticket title="Imprimir comprobante" shipment={result} onClose={afterReceipt} onPrimary={afterReceipt} />}
-      {stage === 'receipt-again' && result && <Ticket title="Comprobante" shipment={result} onClose={() => setStage('done')} />}
       {stage === 'grt-prompt' && result && (
-        <Modal title="Generar GRT" onClose={generateGrt} footer={<button className="btn red" onClick={generateGrt}>Generar GRT</button>}>
+        <Modal footerCenter width={710} title="Generar GRT" onClose={generateGrt} footer={<button className="btn red" onClick={generateGrt}>Generar GRT</button>}>
           <p className="big-code">{result.code}</p>
           <p>El envío fue creado y su comprobante impreso. Genera la GRT para agregarlo al manifiesto de su servicio y finalizar.</p>
         </Modal>
       )}
-      {stage === 'grt' && result && <GrtDoc shipment={result} onClose={() => setStage('done')} />}
+      {stage === 'grt' && result && <GrtDoc shipment={result} onClose={reset} />}
     </div>
   )
 }

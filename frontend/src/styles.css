@@ -1031,3 +1031,63 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
   .grt-card, .grt-tbl, .grt-box { break-inside: avoid; }
   .grt-tbl th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* kargo app · DESCARGA por agencia (separada de la carga) */
+.ka-ucard { cursor: default; }
+.ka-ucard:hover { transform: none; box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+.ka-ucard-sub { font-size: 12px; color: #6b6b73; }
+.ka-stops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ka-stops button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid #ececf0; background: #fafafb; border-radius: 6px; padding: 8px 10px; font: inherit; color: #1d1d1f; cursor: pointer; }
+.ka-stops button:disabled { cursor: default; }
+.ka-stops button.done { background: rgba(30,142,62,.06); border-color: rgba(30,142,62,.2); }
+.ka-stops button.done.bad { background: rgba(217,48,37,.06); border-color: rgba(217,48,37,.2); }
+.ka-stop-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px dashed #bbb; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; }
+.ka-stops .done .ka-stop-dot { background: #1e8e3e; border: 0; }
+.ka-stops .done.bad .ka-stop-dot { background: #d93025; }
+.ka-stop-t { flex: 1; min-width: 0; }
+.ka-stop-t b { display: block; font-size: 13.5px; }
+.ka-stop-t small { display: block; font-size: 11.5px; color: #6b6b73; }
+.ka-stop-go { flex: none; display: inline-flex; align-items: center; gap: 4px; background: var(--orange); color: #fff; border-radius: 4px; padding: 6px 10px; font-size: 12px; font-weight: 700; }
+.ka-uhead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.ka-uhead span { font-size: 11px; font-weight: 700; color: #fff; background: #1a73e8; border-radius: 4px; padding: 2px 8px; text-transform: uppercase; letter-spacing: .3px; }
+.ka-uhead b { font-size: 15px; }
+.ka-incs { margin-top: 12px; }
+.ka-incs h5 { margin: 0 0 6px; font-size: 12px; color: #6b6b73; text-transform: uppercase; letter-spacing: .3px; }
+.ka-inc { display: flex; gap: 10px; align-items: center; background: #fff; border-radius: 6px; padding: 8px; margin-bottom: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.05); border-left: 3px solid #d93025; }
+.ka-inc.t-d { border-left-color: #e3a008; }
+.ka-inc.t-s { border-left-color: #1a73e8; }
+.ka-inc img, .ka-inc-nophoto { flex: none; width: 44px; height: 44px; border-radius: 4px; object-fit: cover; }
+.ka-inc-nophoto { display: grid; place-items: center; background: #f0f0f3; color: #999; font-size: 9px; text-align: center; }
+.ka-inc > div { flex: 1; min-width: 0; }
+.ka-inc em { font-style: normal; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #d93025; }
+.ka-inc.t-d em { color: #b7791f; }
+.ka-inc.t-s em { color: #1a73e8; }
+.ka-inc b { display: block; font-size: 13px; }
+.ka-inc small { display: block; font-size: 11.5px; color: #6b6b73; overflow-wrap: anywhere; }
+.ka-inc > button { flex: none; border: 0; background: #f0f0f3; width: 26px; height: 26px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+.ka-incf .ka-det-body { display: flex; flex-direction: column; gap: 10px; }
+.ka-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: #f0f0f3; border-radius: 6px; padding: 3px; }
+.ka-seg button { border: 0; background: none; border-radius: 4px; padding: 8px 4px; font: inherit; font-size: 13px; font-weight: 600; color: #555; cursor: pointer; }
+.ka-seg button.on { background: #fff; color: var(--orange); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.ka-seg button:disabled { opacity: .4; cursor: not-allowed; }
+.ka-incf-help { margin: 0; font-size: 12px; color: #6b6b73; }
+.ka-incf-l { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #555; }
+.ka-incf-l input, .ka-incf-l select, .ka-incf-l textarea { padding: 9px 10px; border: 1px solid #ddd; border-radius: 6px; font: inherit; font-size: 13px; font-weight: 400; resize: none; background: #fff; }
+.ka-incf-photo { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ka-incf-photo img { width: 100%; max-height: 160px; object-fit: cover; border-radius: 6px; }
+.ka-incf-photo .ka-btn { margin-top: 0; text-align: center; }
+.ka-link { border: 0; background: none; color: #d93025; font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+/* Recepción de Manifiesto: descarga del conductor en esta agencia */
+.rm-unload .rm-unload-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; }
+.rm-incs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.rm-inc { display: flex; gap: 10px; border: 1px solid var(--line); border-left: 3px solid #d93025; border-radius: 6px; padding: 8px; background: #fff; }
+.rm-inc.t-d { border-left-color: #e3a008; }
+.rm-inc.t-s { border-left-color: #1a73e8; }
+.rm-inc img, .rm-inc .rm-nophoto { flex: none; width: 64px; height: 64px; border-radius: 4px; object-fit: cover; }
+.rm-inc img { cursor: zoom-in; }
+.rm-inc .rm-nophoto { display: grid; place-items: center; background: #f3f3f5; color: #999; font-size: 11px; }
+.rm-inc p { margin: 0; font-size: 12.5px; }
+.rm-inc em { font-style: normal; font-weight: 700; font-size: 11px; text-transform: uppercase; color: #d93025; }
+.rm-inc.t-d em { color: #b7791f; }
+.rm-inc.t-s em { color: #1a73e8; }
+.rm-photo-big { width: 100%; border-radius: 6px; }

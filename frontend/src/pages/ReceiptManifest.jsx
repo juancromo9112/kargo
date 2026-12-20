@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStore, setState, getState, fmtDate, branchName } from '../data/store.js'
+import { useStore, setState, getState, fmtDate, fmtDateTime, branchName } from '../data/store.js'
 import { Card, DataTable, Field, Badge, Modal, PageHeader, toast } from '../components/ui.jsx'
 import { ManifestDetail } from './NewManifest.jsx'
 import ManifestPrint from '../components/ManifestPrint.jsx'
@@ -17,6 +17,7 @@ export default function ReceiptManifest() {
   const [checked, setChecked] = useState([])
   const [detail, setDetail] = useState(null)
   const [printing, setPrinting] = useState(null)
+  const [photo, setPhoto] = useState(null)   // novedad cuya foto se amplía
   const city = (id) => s.cities.find((c) => c.id === id)?.name
 
   // Un manifiesto se ve y se recibe si trae encomiendas hacia mi agencia; cada agencia recibe solo las suyas
@@ -110,6 +111,39 @@ export default function ReceiptManifest() {
               </div>
             </section>
 
+            {(() => {
+              // Descarga del conductor en esta agencia (kargo app) y sus novedades
+              const u = open.driverUnload?.[me.branchId]
+              if (!u?.done && !(u?.scan || []).length) return null
+              const d = u.done
+              const incs = d ? d.incidents || [] : u.incidents || []
+              return (
+                <section className="rm-box rm-unload">
+                  <h4>Descarga del conductor</h4>
+                  <div className="rm-unload-h">
+                    {d ? <>
+                      <Badge>{d.ok ? 'Completa' : 'Con diferencias'}</Badge>
+                      <span><b>{d.scanned.length}</b> de <b>{d.total}</b> encomiendas descargadas · {d.driver} · {fmtDateTime(d.at)}</span>
+                    </> : <span className="muted">El conductor está descargando: {(u.scan || []).length} escaneadas, aún sin finalizar.</span>}
+                  </div>
+                  {incs.length === 0 ? (d && <p className="muted small">Sin novedades.</p>) : (
+                    <div className="rm-incs">
+                      {incs.map((x) => (
+                        <div key={x.id} className={`rm-inc t-${x.type === 'Faltante' ? 'f' : x.type === 'Dañada' ? 'd' : 's'}`}>
+                          {x.photo ? <img src={x.photo} alt={`Foto de ${x.code}`} onClick={() => setPhoto(x)} /> : <span className="rm-nophoto">Sin foto</span>}
+                          <div>
+                            <em>{x.type}</em>
+                            <p><b>{x.code}</b></p>
+                            {x.note && <p className="muted">{x.note}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )
+            })()}
+
             <section className="rm-box">
               <div className="row between rm-items-h">
                 <h4>Items en el envío</h4>
@@ -144,6 +178,12 @@ export default function ReceiptManifest() {
           </Modal>
         )
       })()}
+      {photo && (
+        <Modal title={`${photo.type} · ${photo.code}`} onClose={() => setPhoto(null)}>
+          <img className="rm-photo-big" src={photo.photo} alt={`Foto de ${photo.code}`} />
+          {photo.note && <p>{photo.note}</p>}
+        </Modal>
+      )}
       {detail && <ManifestDetail manifest={detail} onClose={() => setDetail(null)} />}
       {printing && <ManifestPrint manifest={printing} onClose={() => setPrinting(null)} />}
     </>

@@ -4,6 +4,7 @@ import { useStore, money, localYmd, branchName, can } from '../data/store.js'
 import { PAYMENT_TYPES } from '../data/seed.js'
 import { Icon } from '../components/Layout.jsx'
 import { Ticket } from './Shipments.jsx'
+import { DateInput } from '../components/ui.jsx'
 
 /*
   Tablero (clic en el logo kupos): resumen del día.
@@ -81,7 +82,7 @@ export default function Dashboard() {
     <div className="dash">
       <div className="row between dash-head">
         <h1 className="h-page">Resumen del día</h1>
-        <label className="dash-day">Fecha <input type="date" value={day} max={localYmd()} onChange={(e) => setDay(e.target.value || localYmd())} /></label>
+        <label className="dash-day">Fecha <DateInput clearable={false} value={day} max={localYmd()} onChange={(e) => setDay(e.target.value || localYmd())} /></label>
       </div>
       <div className="kpis">
         {kpis.map((k) => (

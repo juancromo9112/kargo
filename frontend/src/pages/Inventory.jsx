@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore, setState, fmtDateTime, branchName, localYmd } from '../data/store.js'
 import { SHIPMENT_STATES } from '../data/seed.js'
-import { DataTable, Field, Select, Modal, toast } from '../components/ui.jsx'
+import { DataTable, Field, Select, Modal, toast, DateInput } from '../components/ui.jsx'
 import ShipmentDetail from '../components/ShipmentDetail.jsx'
 
 export const inRange = (iso, from, to) => {
@@ -60,8 +60,8 @@ export default function Inventory() {
           </div>
           <div className="inv-right">
             <Field label="Estado"><Select value={status} onChange={(v) => { setStatus(v); apply({ status: v }) }} options={SHIPMENT_STATES} placeholder=" " /></Field>
-            <Field label="Desde la fecha"><input type="date" value={from} onChange={(e) => { setFrom(e.target.value); apply({ from: e.target.value }) }} /></Field>
-            <Field label="Hasta la fecha"><input type="date" value={to} onChange={(e) => { setTo(e.target.value); apply({ to: e.target.value }) }} /></Field>
+            <Field label="Desde la fecha"><DateInput value={from} onChange={(e) => { setFrom(e.target.value); apply({ from: e.target.value }) }} /></Field>
+            <Field label="Hasta la fecha"><DateInput value={to} onChange={(e) => { setTo(e.target.value); apply({ to: e.target.value }) }} /></Field>
           </div>
         </form>
         <div className="inv-title">Paquetes confirmados</div>

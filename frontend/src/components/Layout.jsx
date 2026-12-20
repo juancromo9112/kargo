@@ -40,7 +40,8 @@ export const CONFIG_LINKS = [
   { label: 'Roles', to: '/roles', priv: 'Show Role Tab' },
   { label: 'Audit Log', to: '/manage/audit-log', priv: 'Can Access Audit History' },
   { label: 'Accounting Report Sync', to: '/manage/accounting-report-sync', priv: 'Can access Accounting Report Sync' },
-  { label: 'Series and Correlatives', to: '/series-and-correlatives', priv: 'Show Series Tab' }
+  { label: 'Series and Correlatives', to: '/series-and-correlatives', priv: 'Show Series Tab' },
+  { label: 'Clientes', to: '/manage/customers', priv: 'Show Customers Tab' }
 ]
 
 const PATHS = {

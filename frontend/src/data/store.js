@@ -18,6 +18,32 @@ const listeners = new Set()
 let state = load()
 
 /** Ajustes a datos guardados con versiones anteriores de kargo. */
+/*
+  Clientes: una ficha por documento (tipo + número) con nombre, teléfono y dirección.
+  Se alimenta sola con cada encomienda (remitente, destinatario, cliente de factura) y se edita en Configuración › Clientes.
+*/
+export function customerKey(p) { return `${p.idType || 'DNI'}|${String(p.doc || '').trim()}` }
+export function upsertCustomers(list = [], people = [], at = new Date().toISOString()) {
+  const map = new Map(list.map((c) => [customerKey(c), c]))
+  for (const p of people) {
+    if (!p || !String(p.doc || '').trim() || !String(p.name || '').trim()) continue
+    const k = customerKey(p)
+    const old = map.get(k)
+    map.set(k, {
+      id: old?.id || `cu-${Math.random().toString(36).slice(2, 10)}`,
+      idType: p.idType || 'DNI', doc: String(p.doc).trim(), name: p.name.trim(),
+      phone: p.phone || old?.phone || '', address: p.address || old?.address || '',
+      shipments: (old?.shipments || 0) + 1, lastAt: !old?.lastAt || at > old.lastAt ? at : old.lastAt, createdAt: old?.createdAt || at
+    })
+  }
+  return [...map.values()]
+}
+export function findCustomer(s, doc, idType) {
+  const d = String(doc || '').trim()
+  if (!d) return null
+  return (s.customers || []).find((c) => c.doc === d && (!idType || c.idType === idType)) || (s.customers || []).find((c) => c.doc === d) || null
+}
+
 function migrate(s) {
   if (!s.konnect) s.konnect = seed().konnect
   // «Sincronizando» es de la sesión, no un dato: si quedó guardado (recarga o conflicto a mitad), se limpia
@@ -32,6 +58,12 @@ function migrate(s) {
     s.migrationBatches = []
     const add = { r1: MIGRATION_PRIVILEGES, r2: ['Show Migration Tab'], r3: ['Show Migration Tab'] }
     s.roles = s.roles.map((r) => add[r.id] ? { ...r, privileges: [...new Set([...r.privileges, ...add[r.id]])] } : r)
+  }
+  // Antes de la sección Clientes: se arma la lista con los envíos guardados y se da el privilegio al Admin
+  if (!s.customers) {
+    s.customers = [...(s.shipments || [])].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+      .reduce((list, x) => upsertCustomers(list, [x.sender, x.receiver, x.client, ...(x.altReceivers || [])], x.createdAt), [])
+    s.roles = (s.roles || []).map((r) => r.id === 'r1' ? { ...r, privileges: [...new Set([...r.privileges, 'Show Customers Tab'])] } : r)
   }
   return s
 }

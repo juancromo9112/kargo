@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore, setState, getState, fmtDateTime, money, branchName, uid, localYmd, can } from '../data/store.js'
 import { PRIVILEGE_GROUPS } from '../data/seed.js'
 import { syncKonnect, syncKonnectUsers, KONNECT_DEFAULT_URL } from '../data/konnect.js'
-import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, Switch, Tabs, toast, EditButton, DeleteButton } from '../components/ui.jsx'
+import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, Switch, Tabs, toast, EditButton, DeleteButton, DateInput } from '../components/ui.jsx'
 
 // Restablecer contraseña: el administrador escribe la nueva y la confirma
 function ResetPasswordModal({ user, onClose }) {
@@ -451,7 +451,7 @@ export function AuditLog() {
         <form className="filters" onSubmit={(e) => { e.preventDefault(); setApplied(f) }}>
           <Field label="Module"><Select value={f.module} onChange={(v) => setF({ ...f, module: v })} options={modules} placeholder="All" /></Field>
           <Field label="User"><Select value={f.user} onChange={(v) => setF({ ...f, user: v })} options={users} placeholder="All" /></Field>
-          <Field label="Date"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+          <Field label="Date"><DateInput value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
           <button className="btn red" type="submit">Search</button>
         </form>
         <DataTable rows={rows} columns={[

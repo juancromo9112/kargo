@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore, setState, getState, money, fmtDate, uid, localYmd } from '../data/store.js'
 import { PAYMENT_TYPES } from '../data/seed.js'
-import { Card, DataTable, Field, Select, Badge, toast } from '../components/ui.jsx'
+import { Card, DataTable, Field, Select, Badge, toast, DateInput } from '../components/ui.jsx'
 
 const blank = () => ({ date: localYmd(), kind: 'Gasto', categoryId: '', paymentType: 'Efectivo', voucher: '', amount: '', paidTo: '', notes: '' })
 
@@ -46,11 +46,11 @@ export default function ExpenseIncome() {
       <Card className="ei-card">
         <div className="ei-day">
           <span>Transacción</span>
-          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+          <DateInput clearable={false} value={day} onChange={(e) => setDay(e.target.value)} />
           <button type="button" className="btn orange" onClick={() => setShownDay(day)}>Mostrar</button>
         </div>
         <form onSubmit={create} className="form-h ei-form">
-          <Field label="Fecha"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+          <Field label="Fecha"><DateInput clearable={false} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
           <Field label="Transacción" required><Select value={f.kind} onChange={(v) => setF({ ...f, kind: v, categoryId: '' })} options={['Gasto', 'Ingreso']} placeholder={null} /></Field>
           <Field label="Transacción para" required><Select value={f.categoryId} onChange={(v) => setF({ ...f, categoryId: v })} options={cats.map((c) => ({ value: c.id, label: c.name }))} placeholder="" /></Field>
           <Field label="Tipo de pago" required><Select value={f.paymentType} onChange={(v) => setF({ ...f, paymentType: v })} options={PAYMENT_TYPES.filter((p) => p !== 'Por pagar')} placeholder={null} /></Field>

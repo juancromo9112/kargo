@@ -17,6 +17,7 @@ import Series from './pages/Series.jsx'
 import Invoicing from './pages/Invoicing.jsx'
 import * as Admin from './pages/Admin.jsx'
 import * as Config from './pages/Config.jsx'
+import Customers from './pages/Customers.jsx'
 
 function Private({ children }) {
   const session = useStore((s) => s.session)
@@ -67,6 +68,7 @@ export default function App() {
             <Route path="/manage/expense-income-list" element={<Admin.ExpenseList />} />
             <Route path="/manage/accounting-report-sync" element={<Admin.AccountingSync />} />
             <Route path="/series-and-correlatives" element={<Series />} />
+            <Route path="/manage/customers" element={<Customers />} />
           </Route>
           <Route path="/electronic-invoicing-control" element={<Invoicing />} />
         </Route>

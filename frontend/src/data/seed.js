@@ -29,7 +29,7 @@ export const PRIVILEGE_GROUPS = [
   { name: 'Sys Side', items: ['Show Account Configuration Tab', 'Show Report Tab'] },
   { name: 'Módulos Generales', items: [
     'Show Shipment Tab', 'Show Inventory Tab', 'Show General Configuration Tab', 'Show Preload Item Tab', 'Show Rate Tab',
-    'Show Storage Tab', 'Show Series Tab', 'Show Control Tower Tab', 'Can See Other Branch Shipments', 'Allow to show in journey services',
+    'Show Storage Tab', 'Show Series Tab', 'Show Customers Tab', 'Show Control Tower Tab', 'Can See Other Branch Shipments', 'Allow to show in journey services',
     'Hide Luggage Dimensions / Show Comments', 'Allow to select past dates in the Shipment service selection',
     'Can assign new Consignee for the Shipment', 'Hide Preload field in Shipment creation'
   ] },

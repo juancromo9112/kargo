@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore, money, fmtDate, branchName } from '../data/store.js'
 import { SHIPMENT_STATES } from '../data/seed.js'
-import { Card, DataTable, Field, Select, Badge, Tabs, PageHeader } from '../components/ui.jsx'
+import { Card, DataTable, Field, Select, Badge, Tabs, PageHeader, DateInput } from '../components/ui.jsx'
 import { Ticket } from './Shipments.jsx'
 import { ManifestDetail } from './NewManifest.jsx'
 import { inRange, matches } from './Inventory.jsx'
@@ -33,8 +33,8 @@ export default function ControlTower() {
           <Field label="Buscar"><input value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Código, nombre o documento" /></Field>
           <Field label="Estado"><Select value={f.status} onChange={(v) => setF({ ...f, status: v })} options={states} placeholder="Todos" /></Field>
           {tab === 'Envíos' && <Field label="Sucursal de destino"><Select value={f.branch} onChange={(v) => setF({ ...f, branch: v })} options={s.branches.map((b) => ({ value: b.id, label: b.name }))} placeholder="Todas" /></Field>}
-          <Field label="Desde la fecha"><input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
-          <Field label="Hasta la fecha"><input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
+          <Field label="Desde la fecha"><DateInput value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
+          <Field label="Hasta la fecha"><DateInput value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
           <button className="btn orange" type="submit">Buscar</button>
         </form>
       </Card>

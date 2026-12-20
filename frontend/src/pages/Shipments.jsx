@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useStore, setState, getState, shipmentCode, split, money, branchName, takeCorrelative, uid, fmtDateTime, localYmd, can } from '../data/store.js'
+import { useStore, setState, getState, shipmentCode, split, money, branchName, takeCorrelative, uid, fmtDateTime, localYmd, can, upsertCustomers, findCustomer } from '../data/store.js'
 import { ID_TYPES } from '../data/seed.js'
-import { Card, Field, Select, Modal, toast } from '../components/ui.jsx'
+import { Card, Field, Select, Modal, toast, DateInput } from '../components/ui.jsx'
 import { ACCOUNT_DEFAULTS } from './Admin.jsx'
 import { Qr } from '../components/ManifestPrint.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel } from '../data/konnect.js'
@@ -50,8 +50,10 @@ const personError = (p, label) => {
 }
 
 // Busca en envíos anteriores a una persona por su documento, para autocompletar
-const findPerson = (doc) => {
+const findPerson = (doc, idType) => {
   if (!doc) return null
+  const c = findCustomer(getState(), doc, idType)
+  if (c) return c
   for (const x of getState().shipments) {
     for (const p of [x.sender, x.receiver, x.client, ...(x.altReceivers || [])]) if (p?.doc === doc) return p
   }
@@ -209,9 +211,13 @@ export function GrtDoc({ shipment, onClose }) {
 function PersonRow({ p, onChange, lockIdType, nameLabel = 'Nombre completo', bad = {}, onAdd, onRemove }) {
   const len = DOC_LEN[p.idType]
   const set = (patch) => onChange({ ...p, ...patch })
-  const fill = () => {
-    const found = findPerson(p.doc.trim())
-    if (found && !p.name) { set({ name: found.name, phone: p.phone || found.phone || '', ...(found.address && 'address' in p && !p.address ? { address: found.address } : {}) }); toast('Cliente encontrado: datos completados') }
+  // Si el documento ya está en Clientes, se completan nombre, teléfono (y dirección del remitente)
+  const fill = (doc = p.doc, base = p) => {
+    const found = findPerson(doc.trim(), base.idType)
+    if (!found) return
+    if (found.name === base.name && (found.phone || '') === base.phone) return
+    onChange({ ...base, doc, name: found.name, phone: found.phone || base.phone, ...(found.address && 'address' in base && !base.address ? { address: found.address } : {}) })
+    toast('Cliente encontrado: datos completados')
   }
   return (
     <div className="grid4">
@@ -220,7 +226,7 @@ function PersonRow({ p, onChange, lockIdType, nameLabel = 'Nombre completo', bad
       </Field>
       <Field label="N° Documento" required>
         <input className={bad.doc ? 'invalid' : ''} inputMode={len ? 'numeric' : 'text'} maxLength={len || 12} value={p.doc}
-          onChange={(e) => set({ doc: len ? digits(e.target.value) : e.target.value.toUpperCase() })} onBlur={fill} />
+          onChange={(e) => { const doc = len ? digits(e.target.value) : e.target.value.toUpperCase(); if (len && doc.length === len && doc !== p.doc) fill(doc, { ...p, doc }); else set({ doc }) }} onBlur={() => fill()} />
       </Field>
       <Field label={nameLabel} required>
         <input className={bad.name ? 'invalid' : ''} value={p.name} onChange={(e) => set({ name: e.target.value.toUpperCase() })} />
@@ -280,7 +286,7 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
     </>}>
       <div className="svc-head">
         {canTravel ? <button type="button" className="link coral" onClick={() => setTraveling(!traveling)}>{traveling ? 'Ocultar servicios en viaje' : 'Mostrar servicios en viaje'}</button> : <span />}
-        <label className="inline-field"><span>Fecha Viaje</span><input type="date" value={date} min={canPast ? undefined : localYmd()} onChange={(e) => { setDate(e.target.value); setPicked('') }} /></label>
+        <label className="inline-field"><span>Fecha Viaje</span><DateInput clearable={false} value={date} min={canPast ? undefined : localYmd()} onChange={(e) => { setDate(e.target.value); setPicked('') }} /></label>
       </div>
       {loading && <p className="muted">Consultando salidas en konnect…</p>}
       {error && <p className="konnect-error">{error}</p>}
@@ -415,7 +421,7 @@ export default function Shipments() {
     const accounting = docNumber && st.config.accountingPush
       ? [{ id: uid(), shipment: shipment.code, doc: `${f.docType} ${docNumber}`, kind: 'Venta', client: payer.name, clientDoc: payer.doc, amount: total, at: shipment.createdAt, status: 'Pendiente', retries: 0, error: '-' }, ...st.accounting]
       : st.accounting
-    setState({ shipments: [shipment, ...st.shipments], series, accounting },
+    setState({ shipments: [shipment, ...st.shipments], series, accounting, customers: upsertCustomers(st.customers, [shipment.sender, shipment.receiver, shipment.client, ...(shipment.altReceivers || [])], shipment.createdAt) },
       { module: 'Envíos', action: 'Envío creado', record: `Shipment(${shipment.code})`, after: `total: ${total.toFixed(2)}, pago: ${f.paymentType}${shipment.serviceId ? `, servicio: ${shipment.serviceId}` : ''}` })
     setResult(shipment)
     setStage('receipt')

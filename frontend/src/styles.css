@@ -693,3 +693,49 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .sv-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
 .sv-day { display: flex; align-items: center; gap: 8px; margin-left: auto; font-weight: 600; font-size: 13px; }
 .sv-day input { width: auto; }
+
+/* Campo de fecha con calendario propio (DateInput) */
+.dp-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 34px; padding: 7px 10px;
+  font: inherit; color: var(--text); text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+}
+.dp-trigger svg { flex: none; color: #464647; }
+.dp-trigger:focus-visible, .dp-trigger.open { outline: 2px solid #fd7e1433; border-color: var(--orange); }
+.dp-trigger:disabled { color: #999; background: #fafafa; cursor: default; }
+.dash-day .dp-trigger, .sv-day .dp-trigger, .inline-field .dp-trigger { width: auto; min-width: 150px; }
+.dp-panel {
+  position: fixed; z-index: 3000; background: #fff; border: 1px solid #e6e6ea; border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .12); padding: 10px 10px 8px; font-size: 14px; color: #222;
+}
+.dp-arrow { position: absolute; top: -7px; width: 12px; height: 12px; margin-left: -6px; background: #fff; border-left: 1px solid #e6e6ea; border-top: 1px solid #e6e6ea; transform: rotate(45deg); }
+.dp-panel.up .dp-arrow { top: auto; bottom: -7px; transform: rotate(225deg); }
+.dp-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 10px; border-bottom: 1px solid #eee; }
+.dp-head strong { font-size: 15px; font-weight: 700; }
+.dp-head button { background: none; border: 0; font-size: 20px; line-height: 1; color: #8a8a8f; padding: 2px 8px; border-radius: 4px; cursor: pointer; }
+.dp-head button:hover { color: var(--orange); background: #fff4ea; }
+.dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+.dp-week { padding: 8px 0 6px; border-bottom: 1px solid #eee; margin-bottom: 4px; font-weight: 500; }
+.dp-day { background: none; border: 0; height: 32px; margin: 2px; border-radius: 6px; font: inherit; color: #222; cursor: pointer; }
+.dp-day:hover { background: #fff1e6; color: var(--orange); }
+.dp-day.out { color: #b0b0b6; }
+.dp-day.today { box-shadow: inset 0 0 0 1px var(--orange); }
+.dp-day.sel, .dp-day.sel:hover { background: var(--orange); color: #fff; font-weight: 700; box-shadow: none; }
+.dp-day:disabled { color: #d4d4d8; background: none; cursor: not-allowed; }
+.dp-foot { display: flex; justify-content: space-between; padding: 6px 4px 0; border-top: 1px solid #eee; margin-top: 4px; font-size: 13px; }
+.dp-foot .link:disabled { color: #ccc; cursor: not-allowed; }
+
+/* Nuevo Manifiesto: elegir un servicio (fila) y luego las encomiendas */
+.sv-hint { margin: 0 0 8px; font-size: 12.5px; }
+.tbl tr.sv-row { cursor: pointer; }
+.tbl tr.sv-row:hover td { background: #fff4ea; }
+.tbl tr.sv-row.off { cursor: not-allowed; }
+.tbl tr.sv-row.off td { color: #a5a5aa; background: none; }
+.sv-radio { display: inline-block; width: 16px; height: 16px; border: 2px solid #c9c9cf; border-radius: 50%; vertical-align: middle; }
+.tbl tr.sv-row:hover:not(.off) .sv-radio { border-color: var(--orange); }
+.tbl tr.sv-row.on .sv-radio { border-color: var(--orange); box-shadow: inset 0 0 0 3px #fff; background: var(--orange); }
+.tbl tr.sv-ship { cursor: pointer; }
+.tbl tr.sv-ship:hover td { background: #fff4ea; }
+
+/* Configuración › Clientes */
+.cu-bar { gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.cu-search { max-width: 340px; }

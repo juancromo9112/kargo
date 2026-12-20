@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore, setState, getState, takeCorrelative, fmtDateTime, branchName, uid, localYmd, can } from '../data/store.js'
-import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, toast } from '../components/ui.jsx'
+import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, toast, DateInput } from '../components/ui.jsx'
 import ManifestPrint from '../components/ManifestPrint.jsx'
 import ShipmentDetail from '../components/ShipmentDetail.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel } from '../data/konnect.js'
@@ -215,12 +215,11 @@ export default function NewManifest() {
   const nowHm = new Date().toTimeString().slice(0, 5)
   const shown = (results || []).filter((sv) => traveling || date !== localYmd() || sv.time >= nowHm)
 
+  // Al elegir un servicio se abre (encima) el modal de encomiendas que van a ese destino; se marcan las necesarias
   const openPick = (sv) => {
-    setResults(null)
     if (linked && !sv.plate) { toast('konnect aún no despacha esta salida (sin bus ni conductor)', 'err'); return }
     setPick(sv)
-    setSelected(getState().shipments.filter((x) => x.status === 'Origen' && !x.manifestCode && x.originBranchId === me.branchId &&
-      getState().branches.find((b) => b.id === x.destBranchId)?.cityId === sv.destCityId).map((x) => x.code))
+    setSelected([])
   }
 
   // Vehículo particular: valida los datos del vehículo y del conductor y abre la selección de encomiendas
@@ -262,6 +261,7 @@ export default function NewManifest() {
     toast(`Manifiesto ${number} creado`)
     if (sv.kind === CAR) { setCar(EMPTY_CAR); setCarDest('') }
     setPick(null)
+    setResults(null)
   }
 
   const dispatch = (m) => {
@@ -300,7 +300,7 @@ export default function NewManifest() {
             <div className="grid3">
               <Field label="Ciudad de Origen"><Select value={myCity} onChange={() => {}} options={cities} placeholder={null} disabled /></Field>
               <Field label="Ciudad de Destino"><Select value={carDest} onChange={setCarDest} options={cities.filter((c) => c.value !== myCity)} /></Field>
-              <Field label="Fecha"><input type="date" value={carDate} onChange={(e) => setCarDate(e.target.value)} /></Field>
+              <Field label="Fecha"><DateInput clearable={false} value={carDate} onChange={(e) => setCarDate(e.target.value)} /></Field>
               <Field label="Matrícula"><input value={car.plate} onChange={(e) => setCar({ ...car, plate: e.target.value })} /></Field>
               <Field label="Permiso de Circulación"><input value={car.permit} onChange={(e) => setCar({ ...car, permit: e.target.value })} /></Field>
               <Field label="Licencia del conductor"><input value={car.driverLicense} onChange={(e) => setCar({ ...car, driverLicense: e.target.value })} /></Field>
@@ -316,7 +316,7 @@ export default function NewManifest() {
         <form className="filters" onSubmit={search}>
           <Field label="Ciudad de Origen"><Select value={origin} onChange={(v) => { setOrigin(v); setDest('') }} options={cities} placeholder={null} /></Field>
           <Field label="Ciudad de Destino"><Select value={dest} onChange={setDest} options={destCities} /></Field>
-          <Field label="Fecha"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label="Fecha"><DateInput clearable={false} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           <button className="btn orange" type="submit" disabled={loading}>{loading ? 'Consultando konnect…' : 'Buscar'}</button>
         </form>
       </Card>
@@ -341,14 +341,15 @@ export default function NewManifest() {
       </Card>
 
       {results && (
-        <Modal wide width={1250} title={`Servicios · ${cityName(origin)} → ${cityName(dest)} · ${date.split('-').reverse().join('/')}`} onClose={() => setResults(null)} footer={<button className="btn ghost" onClick={() => setResults(null)}>Cerrar</button>}>
+        <Modal wide width={1250} title={`Servicios · ${cityName(origin)} → ${cityName(dest)} · ${date.split('-').reverse().join('/')}`} onClose={() => { if (!pick) setResults(null) }} footer={<button className="btn ghost" onClick={() => setResults(null)}>Cerrar</button>}>
             <div className="sv-bar">
               {can(s, 'Allow to show in journey services') && <button type="button" className="link coral" onClick={() => setTraveling(!traveling)}>{traveling ? 'Ocultar servicios en viaje' : 'Mostrar servicios en viaje'}</button>}
               <label className="sv-day">{loading ? 'Consultando konnect…' : 'Fecha'}
-                <input type="date" value={date} disabled={loading} onChange={(e) => { const d = e.target.value; if (!d) return; setDate(d); runSearch(d) }} />
+                <DateInput clearable={false} value={date} disabled={loading} onChange={(e) => { const d = e.target.value; if (!d) return; setDate(d); runSearch(d) }} />
               </label>
             </div>
-            <DataTable rows={shown} empty={traveling || date !== localYmd() ? 'No hay salidas para esta ruta y fecha' : 'No hay servicios por salir. Pulsa «Mostrar servicios en viaje» para ver los que ya partieron.'} columns={[
+            <p className="muted sv-hint">Elige un servicio para seleccionar las encomiendas del manifiesto.</p>
+            <DataTable rowClass={(x) => `sv-row ${linked && !x.plate ? 'off' : ''} ${pick?.id === x.id ? 'on' : ''}`} onRowClick={(x) => openPick(x)} rows={shown} empty={traveling || date !== localYmd() ? 'No hay salidas para esta ruta y fecha' : 'No hay servicios por salir. Pulsa «Mostrar servicios en viaje» para ver los que ya partieron.'} columns={[
               { label: 'ID Del Servicio', render: (x) => <>{serviceLabel(s, x)}{x.source === 'konnect' && <span className="konnect-tag">konnect</span>}</> },
               { label: 'Ruta', render: (x) => <span title={`Recorrido del bus: ${(x.stopCityIds || []).map(cityName).join(' → ')}`}>{cityName(x.originCityId)} → {cityName(x.destCityId)}</span> },
               { label: 'Tipo De Servico', render: (x) => s.serviceTypes.find((t) => t.id === x.serviceTypeId)?.name },
@@ -356,27 +357,27 @@ export default function NewManifest() {
               { label: 'Tripulantes', render: (x) => (x.crew || []).filter((c) => c !== '-').join(', ') || (x.source === 'konnect' ? 'Sin despacho en konnect' : '-') },
               { label: 'N° De Bus', render: (x) => x.bus || '-' },
               { label: 'Placa', render: (x) => x.plate || '-' },
-              { label: '', render: (x) => <button className="btn red xs" disabled={linked && !x.plate} title={linked && !x.plate ? 'konnect aún no despacha esta salida' : undefined} onClick={() => openPick(x)}>Crear manifiesto</button> }
+              { label: '', render: (x) => <span className="sv-radio" title={linked && !x.plate ? 'konnect aún no despacha esta salida (sin bus ni conductor)' : 'Elegir este servicio'} /> }
             ]} />
     
         </Modal>
       )}
       {pick && (
-        <Modal wide title={pick.kind === CAR
+        <Modal wide footerCenter title={pick.kind === CAR
           ? `Nuevo manifiesto · ${CAR} ${pick.plate} (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.date.split('-').reverse().join('/')})`
           : `Nuevo manifiesto · Servicio ${serviceLabel(s, pick)} (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.time})`} onClose={() => setPick(null)} footer={<>
           <button className="btn ghost" onClick={() => setPick(null)}>Cancelar</button>
-          <button className="btn red" onClick={create}>Crear manifiesto ({selected.length})</button>
+          <button className="btn orange" disabled={!selected.length} onClick={create}>Aceptar ({selected.length})</button>
         </>}>
           <p className="muted">Encomiendas en origen de tu agencia que van a {cityName(pick.destCityId)} y aún no están en un manifiesto.</p>
           {eligible.length === 0 ? <p className="empty">No hay encomiendas pendientes para este destino.</p> : (
             <table className="tbl">
               <thead><tr>
-                <th><input type="checkbox" aria-label="Seleccionar todo" checked={selected.length === eligible.length} onChange={(e) => setSelected(e.target.checked ? eligible.map((x) => x.code) : [])} /></th>
+                <th><input type="checkbox" aria-label="Seleccionar todo" checked={eligible.length > 0 && selected.length === eligible.length} onChange={(e) => setSelected(e.target.checked ? eligible.map((x) => x.code) : [])} /></th>
                 <th>Código</th><th>Destinatario</th><th>Sucursal destino</th><th>Artículos</th><th>Pago</th>
               </tr></thead>
               <tbody>{eligible.map((x) => (
-                <tr key={x.code}>
+                <tr key={x.code} className="sv-ship" onClick={(e) => { if (e.target.tagName !== 'INPUT') setSelected(selected.includes(x.code) ? selected.filter((c) => c !== x.code) : [...selected, x.code]) }}>
                   <td><input type="checkbox" checked={selected.includes(x.code)} onChange={(e) => setSelected(e.target.checked ? [...selected, x.code] : selected.filter((c) => c !== x.code))} /></td>
                   <td>{x.code}</td><td>{x.receiver.name}</td><td>{branchName(s, x.destBranchId)}</td>
                   <td>{x.items.reduce((a, i) => a + i.qty, 0)}</td><td>{x.paid ? 'Pagado' : 'Por pagar'}</td>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore, money, fmtDateTime, branchName, localYmd } from '../data/store.js'
 import { PAYMENT_TYPES, SHIPMENT_STATES } from '../data/seed.js'
-import { Card, DataTable, Field, Select, Badge, PageHeader, downloadCsv, toast } from '../components/ui.jsx'
+import { Card, DataTable, Field, Select, Badge, PageHeader, downloadCsv, toast, DateInput } from '../components/ui.jsx'
 
 const TYPES = ['Reporte de Envíos', 'Reporte de Entregas', 'Reporte de Manifiestos', 'Reporte de Gastos e ingresos', 'Reporte de Caja']
 const RANGES = ['Hoy', 'Ayer', 'Últimos 7 días', 'Este mes', 'Personalizado']
@@ -109,8 +109,8 @@ export default function Reports() {
             <Field label="Tipo de pago"><Select value={f.payment} onChange={(v) => set({ payment: v })} options={PAYMENT_TYPES} placeholder="Todos" /></Field>
             <Field label="Rango de fechas"><Select value={f.range} onChange={(v) => set({ range: v })} options={RANGES} placeholder={null} /></Field>
             {f.range === 'Personalizado' && <>
-              <Field label="Desde"><input type="date" value={f.from} onChange={(e) => set({ from: e.target.value })} /></Field>
-              <Field label="Hasta"><input type="date" value={f.to} onChange={(e) => set({ to: e.target.value })} /></Field>
+              <Field label="Desde"><DateInput value={f.from} onChange={(e) => set({ from: e.target.value })} /></Field>
+              <Field label="Hasta"><DateInput value={f.to} onChange={(e) => set({ to: e.target.value })} /></Field>
             </>}
             <button className="btn orange report-run" type="submit">Ejecutar Reporte</button>
           </form>

@@ -132,6 +132,95 @@ export function Select({ value, onChange, options, placeholder, className = '', 
   )
 }
 
+/*
+  Campo de fecha con calendario propio (como el sistema real): muestra dd/mm/aaaa y abre un
+  calendario con «noviembre de 2026», flechas « » y días Su…Sa; el día elegido va en anaranjado.
+  Misma API que <input type="date">: value «AAAA-MM-DD», onChange(e) con e.target.value, min, max, disabled.
+*/
+const WEEK = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+const ymdOf = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+const todayYmd = () => { const t = new Date(); return ymdOf(t.getFullYear(), t.getMonth(), t.getDate()) }
+const CAL_ICON = <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V2Zm12 8H5v9h14v-9ZM7 12h2v2H7v-2Zm4 0h2v2h-2v-2Zm4 0h2v2h-2v-2Zm-8 3h2v2H7v-2Zm4 0h2v2h-2v-2Zm4 0h2v2h-2v-2Z" /></svg>
+
+export function DateInput({ value, onChange, min, max, disabled, className = '', placeholder = 'dd/mm/aaaa', clearable = true, ...rest }) {
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState(null)
+  const base = value || todayYmd()
+  const [view, setView] = useState({ y: +base.slice(0, 4), m: +base.slice(5, 7) - 1 })
+  const btn = useRef(null)
+  const panel = useRef(null)
+
+  const place = () => {
+    const r = btn.current?.getBoundingClientRect()
+    if (!r) return
+    const w = 250
+    const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8)
+    const up = window.innerHeight - r.bottom < 330 && r.top > 330
+    setPos({ left, width: w, arrow: r.left + r.width / 2 - left, up, ...(up ? { bottom: window.innerHeight - r.top + 10 } : { top: r.bottom + 10 }) })
+  }
+  const show = () => {
+    if (disabled) return
+    const b = value || todayYmd()
+    setView({ y: +b.slice(0, 4), m: +b.slice(5, 7) - 1 })
+    place(); setOpen(true)
+  }
+  const emit = (v) => { onChange?.({ target: { value: v } }); setOpen(false); btn.current?.focus() }
+
+  useEffect(() => {
+    if (!open) return
+    const out = (e) => { if (!btn.current?.contains(e.target) && !panel.current?.contains(e.target)) setOpen(false) }
+    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); btn.current?.focus() } }
+    const move = (e) => { if (!panel.current?.contains(e.target)) place() }
+    document.addEventListener('mousedown', out)
+    window.addEventListener('keydown', esc, true)
+    window.addEventListener('scroll', move, true)
+    window.addEventListener('resize', place)
+    return () => { document.removeEventListener('mousedown', out); window.removeEventListener('keydown', esc, true); window.removeEventListener('scroll', move, true); window.removeEventListener('resize', place) }
+  }, [open])
+
+  // 6 semanas desde el domingo anterior al día 1 (con días del mes anterior y siguiente)
+  const first = new Date(view.y, view.m, 1)
+  const start = new Date(view.y, view.m, 1 - first.getDay())
+  const days = Array.from({ length: 42 }, (_, i) => {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
+    return { ymd: ymdOf(d.getFullYear(), d.getMonth(), d.getDate()), day: d.getDate(), out: d.getMonth() !== view.m }
+  })
+  const weeks = days.slice(35).every((d) => d.out) ? days.slice(0, 35) : days
+  const off = (ymd) => (min && ymd < min) || (max && ymd > max)
+  const month = first.toLocaleDateString('es-PE', { month: 'long', year: 'numeric' })
+  const shift = (n) => setView(({ y, m }) => { const d = new Date(y, m + n, 1); return { y: d.getFullYear(), m: d.getMonth() } })
+  const today = todayYmd()
+
+  return (
+    <>
+      <button type="button" ref={btn} className={`dp-trigger ${open ? 'open' : ''} ${className}`} disabled={disabled} onClick={() => open ? setOpen(false) : show()} aria-haspopup="dialog" {...rest}>
+        <span className={value ? '' : 'dd-ph'}>{value ? value.split('-').reverse().join('/') : placeholder}</span>
+        {CAL_ICON}
+      </button>
+      {open && pos && createPortal(
+        <div ref={panel} className={`dp-panel ${pos.up ? 'up' : ''}`} style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }} role="dialog" aria-label="Calendario">
+          <span className="dp-arrow" style={{ left: pos.arrow }} />
+          <div className="dp-head">
+            <button type="button" onClick={() => shift(-1)} aria-label="Mes anterior">«</button>
+            <strong>{month}</strong>
+            <button type="button" onClick={() => shift(1)} aria-label="Mes siguiente">»</button>
+          </div>
+          <div className="dp-grid dp-week">{WEEK.map((w) => <span key={w}>{w}</span>)}</div>
+          <div className="dp-grid">
+            {weeks.map((d) => (
+              <button type="button" key={d.ymd} disabled={off(d.ymd)} onClick={() => emit(d.ymd)}
+                className={`dp-day ${d.out ? 'out' : ''} ${d.ymd === value ? 'sel' : ''} ${d.ymd === today ? 'today' : ''}`}>{d.day}</button>
+            ))}
+          </div>
+          <div className="dp-foot">
+            <button type="button" className="link" disabled={off(today)} onClick={() => emit(today)}>Hoy</button>
+            {clearable && value && <button type="button" className="link" onClick={() => emit('')}>Borrar</button>}
+          </div>
+        </div>, document.body)}
+    </>
+  )
+}
+
 export function Modal({ title, onClose, children, footer, wide, width, footerCenter, headerExtra }) {
   const tx = useUiText()
   useEffect(() => {
@@ -154,7 +243,7 @@ export function Modal({ title, onClose, children, footer, wide, width, footerCen
 }
 
 // Tabla con paginación «Por página / De N Artículos / Previo 1 2 3 Siguiente», como en kargo.
-export function DataTable({ columns, rows, empty, pageSizes = [5, 10, 20, 50], initialSize = 10, rowKey = (r, i) => r.id || r.code || i }) {
+export function DataTable({ columns, rows, empty, pageSizes = [5, 10, 20, 50], initialSize = 10, rowKey = (r, i) => r.id || r.code || i, rowClass, onRowClick }) {
   const tx = useUiText()
   const [size, setSize] = useState(initialSize)
   const [page, setPage] = useState(1)
@@ -174,7 +263,7 @@ export function DataTable({ columns, rows, empty, pageSizes = [5, 10, 20, 50], i
             <tr><td colSpan={columns.length} className="empty">{empty ?? tx.empty}</td></tr>
           )}
           {view.map((r, i) => (
-            <tr key={rowKey(r, i)}>
+            <tr key={rowKey(r, i)} className={rowClass ? rowClass(r) : undefined} onClick={onRowClick ? () => onRowClick(r) : undefined}>
               {columns.map((c) => <td key={c.label}>{c.render ? c.render(r) : r[c.key] ?? '-'}</td>)}
             </tr>
           ))}

@@ -880,8 +880,6 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .ka-mcard-top em.bad { color: #d93025; background: rgba(217,48,37,.1); }
 .ka-mroute { display: flex; align-items: center; gap: 10px; color: var(--orange); }
 .ka-mroute b { font-size: 19px; color: #1d1d1f; }
-.ka-mmeta { display: flex; flex-wrap: wrap; gap: 6px; }
-.ka-mmeta i { font-style: normal; background: #f5f5f7; border-radius: 8px; padding: 4px 8px; font-size: 11.5px; font-weight: 500; color: #6b6b73; }
 .ka-mbtn { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--orange); color: #fff; border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 700; }
 .ka-mdone { display: flex; align-items: center; gap: 8px; background: rgba(30,142,62,.08); color: #1e8e3e; border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 600; }
 .ka-mdone.bad { background: rgba(217,48,37,.08); color: #d93025; }

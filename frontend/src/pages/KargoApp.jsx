@@ -61,17 +61,10 @@ const ICON_SCAN = 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0
 function ManifestCard({ s, m, onOpen }) {
   const ck = m.driverCheck
   const n = Array.isArray(ck?.scanned) ? ck.scanned.length : Number(ck?.scanned) || 0
-  const date = m.service?.date || m.travelDate
-  const when = [date ? date.slice(5).split('-').reverse().join('/') : null, m.service?.time ? String(m.service.time).slice(0, 5) : null].filter(Boolean).join(' · ')
   return (
     <button className="ka-mcard" onClick={() => onOpen(m.code)}>
       <span className="ka-mcard-top"><span>{m.code}</span><em className={ck ? (ck.ok ? 'ok' : 'bad') : ''}>{ck ? (ck.ok ? 'Verificado' : 'Con diferencias') : 'En ruta'}</em></span>
       <span className="ka-mroute"><b>{cityName(s, m.originCityId)}</b><svg width="40" height="12" viewBox="0 0 40 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="2.5" fill="currentColor" /><path d="M8 6h26" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3" /><path d="M32 2l5 4-5 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg><b>{cityName(s, m.destCityId)}</b></span>
-      <span className="ka-mmeta">
-        <i>{m.shipmentCodes.length === 1 ? '1 encomienda' : `${m.shipmentCodes.length} encomiendas`}</i>
-        {m.vehicle && m.vehicle !== '-' && <i>{m.vehicle}</i>}
-        {when && <i>{when}</i>}
-      </span>
       {ck
         ? <span className={`ka-mdone${ck.ok ? '' : ' bad'}`}><span className="ka-mdone-ico">{ck.ok ? '✓' : '!'}</span>{n} de {ck.total} escaneadas · {new Date(ck.at).toTimeString().slice(0, 5)}</span>
         : <span className="ka-mbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={ICON_SCAN} /></svg>Escanear encomiendas</span>}
@@ -98,12 +91,12 @@ function Home({ s, account, onOpen }) {
         </div>
       </header>
       <div className="ka-body">
-        {list.length === 0 ? (
+        {pending.length === 0 ? (
           <div className="ka-empty">
             <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 7l9-4 9 4-9 4-9-4Zm0 0v10l9 4 9-4V7M12 11v10" /></svg>
-            <p>No tienes encomiendas asignadas en ruta.</p>
+            <p>{list.length ? 'Ya verificaste todos tus manifiestos en ruta.' : 'No tienes encomiendas asignadas en ruta.'}</p>
           </div>
-        ) : <>{sec('Por escanear', pending)}{sec('Verificados', done)}</>}
+        ) : sec('Por escanear', pending)}
       </div>
     </div>
   )

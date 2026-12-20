@@ -412,10 +412,21 @@ export default function Shipments() {
     const st = getState()
     let docNumber = null
     let series = st.series
-    if (!porPagar) ({ series, number: docNumber } = takeCorrelative(st, me.branchId, f.docType))
+    // «Allow to use printer group for CE/CP»: el código CP (pagado) o CE (por pagar) sale de la serie del
+    // grupo de impresoras del usuario (Series y Correlativos), con el siguiente correlativo
+    let code = shipmentCode(porPagar)
+    if (st.config.printerGroup) {
+      const kind = porPagar ? 'CE' : 'CP'
+      const c = takeCorrelative(st, me.branchId, kind)
+      if (!c.number) { toast(`La agencia no tiene una serie ${kind} activa para tu grupo de impresoras (Configuración › Series and Correlatives).`, 'err'); return }
+      if (st.shipments.some((x) => x.code === c.number)) { toast(`El correlativo ${c.number} ya fue usado. Revisa el «Siguiente número» de la serie ${kind}.`, 'err'); return }
+      code = c.number
+      series = c.series
+    }
+    if (!porPagar) ({ series, number: docNumber } = takeCorrelative({ ...st, series }, me.branchId, f.docType))
     const extras = f.alt ? f.extras.map((p) => ({ ...p })) : []
     const shipment = {
-      code: shipmentCode(porPagar), docType: f.docType, docNumber, paymentType: f.paymentType, paid: !porPagar,
+      code, docType: f.docType, docNumber, paymentType: f.paymentType, paid: !porPagar,
       sender: { ...f.sender }, client: invoice && f.clientOn ? { ...f.client } : null,
       receiver: { ...f.receiver }, securityCode: f.code,
       altReceivers: extras, altReceiver: extras[0] || null,

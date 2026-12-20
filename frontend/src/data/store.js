@@ -297,9 +297,9 @@ export function takeCorrelative(s, branchId, docType) {
   const ok = series.filter((x) => x.branchId === branchId && x.docType === docType && x.active && !(x.end && x.next > x.end))
   const row = ok.find((x) => me && (x.userIds || []).includes(me)) || ok.find((x) => !(x.userIds || []).length) || ok[0]
   if (!row) return { series, number: null }
-  const number = docType === 'Manifiesto'
-    ? `${row.serie}-${String(row.next).padStart(10, '0')}`
-    : `${row.serie}-${row.next}`
+  // Manifiesto: 10 dígitos; CP/CE (código de la encomienda con grupo de impresoras): 8 dígitos
+  const pad = { Manifiesto: 10, CP: 8, CE: 8 }[docType]
+  const number = pad ? `${row.serie}-${String(row.next).padStart(pad, '0')}` : `${row.serie}-${row.next}`
   row.next += 1
   return { series, number }
 }

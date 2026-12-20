@@ -122,6 +122,9 @@ export function seed() {
     series.push({ id: `s${i}b`, branchId: b.id, docType: 'Factura', serie: `FF${n}`, next: 21, active: true })
     series.push({ id: `s${i}c`, branchId: b.id, docType: 'Manifiesto', serie: `ME0${n}`, next: 1, active: true })
     series.push({ id: `s${i}d`, branchId: b.id, docType: 'GRT', serie: `V0${n}`, next: 1, active: true })
+    // Códigos de encomienda con grupo de impresoras (System Configuration › Allow to use printer group for CE/CP)
+    series.push({ id: `s${i}e`, branchId: b.id, docType: 'CP', serie: `CP${n}`, next: 1, active: true })
+    series.push({ id: `s${i}f`, branchId: b.id, docType: 'CE', serie: `CE${n}`, next: 1, active: true })
   })
 
   const mk = (code, daysAgo, originBranchId, destBranchId, porPagar, payment, total, desc, status, sender, receiver) => ({

@@ -542,3 +542,31 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .btn.red:disabled { background: #fca5ae; opacity: 1; }
 .pwd-form { display: grid; gap: 4px; width: min(380px, 100%); margin: 0 auto; }
 .pwd-form .field input { width: 100%; }
+/* Comprobante de encomienda (2 hojas) */
+.tk-page h3 { margin: 0 0 4px; font-size: 14px; }
+.tk-code { font-size: 15px; font-weight: 700; margin: 8px 0 !important; }
+.tk-sec { font-weight: 700; margin-top: 8px !important; }
+.tk-items { width: 100%; border-collapse: collapse; margin: 4px 0 6px; font-size: 12.5px; }
+.tk-items th, .tk-items td { text-align: left; padding: 3px 4px; border-bottom: 1px dashed #ccc; }
+.tk-items th:nth-child(n+2), .tk-items td:nth-child(n+2) { text-align: right; }
+.tk-terms p { font-size: 11px; line-height: 1.35; margin: 2px 0; text-align: justify; }
+
+/* Inventario (estilo del sistema real) */
+.inv { padding: 26px 26px 20px; }
+.inv-filters { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; align-items: flex-end; border: 1px solid var(--line); border-radius: 4px; padding: 18px 16px 4px; }
+.inv-search { display: flex; gap: 16px; align-items: flex-end; flex: 1 1 420px; max-width: 520px; }
+.inv-search .field { flex: 1; }
+.inv-search > .btn { margin-bottom: 12px; padding: 10px 13px; }
+.inv-input { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; background: #fff; }
+.inv-input input { border: 0; padding-left: 0; box-shadow: none; outline: none; }
+.inv-right { display: flex; gap: 30px; align-items: flex-end; flex-wrap: wrap; }
+.inv-right .field { width: 231px; }
+.inv-title { font-size: 12px; font-weight: 700; margin: 16px 0 8px; }
+.inv .tbl { border: 1px solid var(--line); border-radius: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 12px; }
+.inv .tbl th { font-size: 13.5px; padding: 16px 12px; background: #f6f6f8; color: #6b6b72; }
+.inv .tbl td { padding: 22px 12px; border-bottom: 1px solid var(--line); }
+.inv .tbl tbody tr:last-child td { border-bottom: 0; }
+.inv .tbl .up { text-transform: uppercase; }
+.inv-ico { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.inv-ico svg { flex: none; color: #333; }
+.inv .pager { padding: 16px 14px 0; }

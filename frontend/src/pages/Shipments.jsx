@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useStore, setState, getState, shipmentCode, split, money, branchName, takeCorrelative, uid, fmtDateTime, localYmd, can } from '../data/store.js'
 import { ID_TYPES } from '../data/seed.js'
 import { Card, Field, Select, Modal, toast } from '../components/ui.jsx'
+import { ACCOUNT_DEFAULTS } from './Admin.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel } from '../data/konnect.js'
 
 /*
@@ -72,51 +73,91 @@ const SecIcon = ({ name, size = 16 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SEC_PATHS[name]} /></svg>
 )
 
-/* ---------- Comprobante ---------- */
+/* ---------- Comprobante ----------
+   Dos hojas, como en el sistema real: la 1.ª con el detalle completo (remitente, destinatario,
+   términos y quién imprime) y la 2.ª con el resumen de artículos y total. */
+const fmtNow = () => new Date().toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).replace(',', '').replace(/\s?([ap])\.?\s?m\.?/i, (_, x) => ` ${x.toUpperCase()}M`)
+
+function TicketHead({ co, shipment, s }) {
+  const t = split(shipment.total)
+  const rows = [...shipment.items.map((i) => ({ k: i.id, name: i.desc, qty: i.qty, rate: split(i.price).gravada })),
+    ...(shipment.homeCharge > 0 ? [{ k: 'home', name: 'Entrega a domicilio', qty: 1, rate: split(shipment.homeCharge).gravada }] : [])]
+  return <>
+    <h3>{co.operatorName || co.name}</h3>
+    {co.ruc && <p className="c">RUC: {co.ruc}</p>}
+    {co.address && <p className="c">Dirección: {co.address}</p>}
+    <p className="c tk-code">{shipment.code}</p>
+    <p className="tk-sec">Descripción</p>
+    <table className="tk-items">
+      <thead><tr><th>Producto</th><th>Cantidad</th><th>Tarifa</th></tr></thead>
+      <tbody>{rows.map((r) => <tr key={r.k}><td>{r.name}</td><td>{r.qty}</td><td>{money(r.rate)}</td></tr>)}</tbody>
+    </table>
+    <p className="row between"><span>I.G.V (18%)</span><span>{money(t.igv)}</span></p>
+    <p className="row between big"><span>Total</span><span>{money(t.total)}</span></p>
+  </>
+}
+
+const PersonBlock = ({ title, p, city, branch, address }) => (
+  <>
+    <p className="tk-sec">{title}</p>
+    <p>Nombre: {p.name}</p>
+    <p>{p.idType || 'Doc.'}: {p.doc}</p>
+    {p.phone && <p>Teléfono: {p.phone}</p>}
+    <p>Ciudad: {city || '-'}</p>
+    <p>Agencia: {branch?.name || '-'}</p>
+    <p>Dirección: {address || '-'}</p>
+  </>
+)
+
 export function Ticket({ shipment, onClose, title = 'Detalle del envío', primary = 'Imprimir', onPrimary }) {
   const s = useStore()
-  const t = split(shipment.total)
+  const co = { ...ACCOUNT_DEFAULTS, ...s.company }
   const sv = shipment.service || (shipment.serviceId && s.services.find((x) => x.id === shipment.serviceId))
   const extras = shipment.altReceivers || (shipment.altReceiver ? [shipment.altReceiver] : [])
+  const origin = s.branches.find((b) => b.id === shipment.originBranchId)
+  const dest = s.branches.find((b) => b.id === shipment.destBranchId)
+  const cityOf = (b) => s.cities.find((c) => c.id === b?.cityId)?.name
+  const me = s.session
+  const terms = String(s.terms.text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean)
   return (
     <Modal title={title} onClose={onClose} footer={<>
       <button className="btn ghost" onClick={onClose}>Cerrar</button>
       <button className="btn red" onClick={() => { window.print(); onPrimary?.() }}>{primary}</button>
     </>}>
-      <div className="ticket print-area">
-        <h3>{s.company.operatorName || s.company.name}</h3>
-        {s.company.ruc && <p className="c"><b>RUC:</b> {s.company.ruc}</p>}
-        <p className="c">{shipment.originLabel || branchName(s, shipment.originBranchId)}</p>
-        <p className="c"><strong>{shipment.docNumber ? `${shipment.docType === 'Factura' ? 'FACTURA' : 'BOLETA'} ELECTRÓNICA ${shipment.docNumber}` : !shipment.paid ? 'POR PAGAR · comprobante al entregar' : shipment.legacy ? 'PAGADO EN EL SISTEMA ANTERIOR' : `${shipment.docType === 'Factura' ? 'FACTURA' : 'BOLETA'} ELECTRÓNICA`}</strong></p>
-        {shipment.legacy && <p className="c">Encomienda migrada de {shipment.legacy.operator || 'sistema anterior'}{shipment.legacy.issuedDoc && shipment.collectedAt ? ` · comprobante de origen ${shipment.legacy.issuedDoc}` : ''}</p>}
-        <hr />
-        <p><b>N° OT:</b> {shipment.code}</p>
-        <p><b>Tipo de pago:</b> {shipment.paymentType.toUpperCase()}</p>
-        {!shipment.paid && <p><b>Cobro:</b> en destino, al entregar la encomienda</p>}
-        {shipment.collectedAt && <p><b>Cobrado en destino:</b> {fmtDateTime(shipment.collectedAt)} · {branchName(s, shipment.destBranchId)}</p>}
-        {shipment.billing && <>
-          <p><b>{shipment.docType === 'Factura' ? 'Razón social' : 'Cliente'}:</b> {shipment.billing.name} ({shipment.billing.idType} {shipment.billing.doc})</p>
-          {shipment.billing.address && <p><b>Dirección fiscal:</b> {shipment.billing.address}</p>}
-        </>}
-        <p><b>Fecha de emisión:</b> {fmtDateTime(shipment.createdAt)}</p>
-        <hr />
-        <p><b>Remitente:</b> {shipment.sender.name} ({shipment.sender.idType} {shipment.sender.doc})</p>
-        {shipment.client && <p><b>Cliente:</b> {shipment.client.name} ({shipment.client.idType} {shipment.client.doc})</p>}
-        <p><b>Destinatario:</b> {shipment.receiver.name} ({shipment.receiver.idType} {shipment.receiver.doc})</p>
-        {extras.map((p) => <p key={p.doc}><b>También recibe:</b> {p.name} ({p.idType || 'Doc.'} {p.doc})</p>)}
-        <p><b>Destino:</b> {branchName(s, shipment.destBranchId)}</p>
-        {shipment.homeDelivery && <p><b>Entrega a domicilio:</b> {shipment.homeDelivery.address}</p>}
-        {sv && <p><b>Servicio:</b> {serviceLabel(s, sv)}{sv.date ? ` · ${sv.date.split('-').reverse().join('/')}` : ''} · {sv.time} · Bus {sv.bus || '-'} ({sv.plate || '-'})</p>}
-        <hr />
-        {shipment.items.map((i) => <p key={i.id} className="row between"><span>{i.qty} × {i.desc}{i.weight ? ` (${i.weight} kg)` : ''}</span><span>{money(i.price)}</span></p>)}
-        {shipment.homeCharge > 0 && <p className="row between"><span>Domicilio</span><span>{money(shipment.homeCharge)}</span></p>}
-        <hr />
-        <p className="row between"><span>Op. gravada</span><span>{money(t.gravada)}</span></p>
-        <p className="row between"><span>I.G.V (18%)</span><span>{money(t.igv)}</span></p>
-        <p className="row between big"><span>Total</span><span>{money(t.total)}</span></p>
-        {s.terms.qr && <div className="qr" title="QR de términos y condiciones" />}
-        <small>{s.terms.text}</small>
-        <p><b>Usuario:</b> {shipment.createdBy}</p>
+      <div className="ticket mp print-area">
+        <section className="mp-page tk-page">
+          <TicketHead co={co} shipment={shipment} s={s} />
+          <hr />
+          <p>N° OT: {shipment.code}</p>
+          <p>Documento: {shipment.docNumber ? `${shipment.docType} ${shipment.docNumber}` : ''}</p>
+          <p>Tipo de pago: {shipment.paymentType}</p>
+          {!shipment.paid && <p>Cobro: en destino, al entregar la encomienda</p>}
+          {shipment.collectedAt && <p>Cobrado en destino: {fmtDateTime(shipment.collectedAt)} · {dest?.name}</p>}
+          {shipment.legacy && <p>Encomienda migrada de {shipment.legacy.operator || 'sistema anterior'}{shipment.legacy.issuedDoc && shipment.collectedAt ? ` · comprobante de origen ${shipment.legacy.issuedDoc}` : ''}</p>}
+          {shipment.billing && <p>{shipment.docType === 'Factura' ? 'Razón social' : 'Cliente'}: {shipment.billing.name} ({shipment.billing.idType} {shipment.billing.doc}){shipment.billing.address ? ` · ${shipment.billing.address}` : ''}</p>}
+          <p>Fecha de emisión: {fmtDateTime(shipment.createdAt)}</p>
+          <p>Cajero: {shipment.createdBy || '-'}</p>
+          {sv && <p>Servicio: {serviceLabel(s, sv)}{sv.date ? ` · ${sv.date.split('-').reverse().join('/')}` : ''} · {sv.time} · Bus {sv.bus || '-'} ({sv.plate || '-'})</p>}
+          <hr />
+          <PersonBlock title="Datos del remitente:" p={shipment.sender} city={cityOf(origin)} branch={origin} address={shipment.sender.address} />
+          {shipment.client && <p>Cliente: {shipment.client.name} ({shipment.client.idType} {shipment.client.doc})</p>}
+          <PersonBlock title="Datos del destinatario:" p={shipment.receiver} city={cityOf(dest)} branch={dest}
+            address={shipment.homeDelivery ? `${shipment.homeDelivery.address} (entrega a domicilio)` : dest?.address} />
+          {extras.map((p) => <p key={p.doc}>También recibe: {p.name} ({p.idType || 'Doc.'} {p.doc})</p>)}
+          <hr />
+          {terms.length > 0 && <>
+            <p className="tk-sec c">TÉRMINOS Y CONDICIONES</p>
+            <div className="tk-terms">{terms.map((x, n) => <p key={n}>{x}</p>)}</div>
+            {s.terms.qr && <div className="qr" title="QR de términos y condiciones" />}
+            <hr />
+          </>}
+          <p>Usuario: {me?.name || '-'}</p>
+          <p>Fecha de impresión: {fmtNow()}</p>
+          <p>Agencia: {branchName(s, me?.branchId)}</p>
+        </section>
+        <section className="mp-page tk-page">
+          <TicketHead co={co} shipment={shipment} s={s} />
+        </section>
       </div>
     </Modal>
   )

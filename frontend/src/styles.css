@@ -321,24 +321,25 @@ select:disabled { color: #999; background: #fafafa; }
 /* Recepción de Manifiesto */
 .rm-actions { display: inline-flex; gap: 10px; }
 .rm-actions .btn { padding: 8px 11px; line-height: 0; }
-.rm-box { background: #fff; border-radius: 10px; box-shadow: 0 1px 6px #0000000d; padding: 18px 28px 22px; margin-bottom: 22px; }
-.rm-box h4 { font-size: 16px; font-weight: 500; margin: 0 0 18px; }
-.rm-info { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 30px; font-size: 15px; }
-.rm-info b { display: block; font-weight: 600; margin-bottom: 3px; }
-.rm-items-h { align-items: center; margin-bottom: 18px; }
+.rm-box { background: #fff; border-radius: 10px; box-shadow: 0 1px 6px #0000000d; padding: 12px 18px 14px; margin-bottom: 12px; }
+.rm-box h4 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+.rm-info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; font-size: 14px; }
+.rm-info b { display: block; font-weight: 600; margin-bottom: 1px; }
+.rm-items-h { align-items: center; margin-bottom: 10px; }
 .rm-items-h h4 { margin: 0; }
-.rm-item { display: block; border: 1px solid #ececec; border-radius: 6px; padding: 16px 20px 10px; margin-bottom: 18px; cursor: pointer; font-weight: 400; }
+.rm-item { display: block; border: 1px solid #ececec; border-radius: 6px; padding: 10px 14px 6px; margin-bottom: 8px; cursor: pointer; font-weight: 400; }
 .rm-item.on { border-color: var(--red); }
-.rm-item-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.rm-item-h { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .rm-item-h input { width: 18px; height: 18px; margin: 0; accent-color: var(--red); }
-.rm-code { color: var(--red); font-size: 16px; font-weight: 700; }
+.rm-code { color: var(--red); font-size: 15px; font-weight: 700; }
 .rm-ok { margin-left: auto; color: #1d9e52; line-height: 0; }
-.rm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; }
-.rm-grid p { margin: 0 0 8px; font-size: 15px; }
+.rm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.rm-grid p { margin: 0 0 4px; font-size: 13.5px; }
 .rm-grid b { font-weight: 600; }
-.rm-bar { display: flex; justify-content: space-between; align-items: center; background: #ffecee; border-radius: 6px; padding: 12px 20px; }
-.rm-bar span { color: var(--red); display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
+.rm-bar { display: flex; justify-content: space-between; align-items: center; background: #ffecee; border-radius: 6px; padding: 8px 14px; }
+.rm-bar span { color: var(--red); display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
 .rm-bar .btn { min-width: 140px; }
+@media (min-width: 1000px) { .rm-info { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 760px) { .rm-info, .rm-grid { grid-template-columns: 1fr; } }
 
 /* Detalles del pedido (Inventario) */

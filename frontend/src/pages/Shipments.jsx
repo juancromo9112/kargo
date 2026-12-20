@@ -82,6 +82,8 @@ const SecIcon = ({ name, size = 16 }) => (
 const fmtNow = () => new Date().toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).replace(',', '').replace(/\s?([ap])\.?\s?m\.?/i, (_, x) => ` ${x.toUpperCase()}M`)
 
 // children: datos que van entre el código y la Descripción (solo en la hoja 1)
+const DOC_TITLE = { Boleta: 'BOLETA DE VENTA ELECTRÓNICA', Factura: 'FACTURA ELECTRÓNICA' }
+
 function TicketHead({ co, shipment, children }) {
   const t = split(shipment.total)
   const rows = [...shipment.items.map((i) => ({ k: i.id, name: i.desc, qty: i.qty, rate: split(i.price).gravada })),
@@ -90,6 +92,13 @@ function TicketHead({ co, shipment, children }) {
     <h3>{co.operatorName || co.name}</h3>
     {co.ruc && <p className="c">RUC: {co.ruc}</p>}
     {co.address && <p className="c">Dirección: {co.address}</p>}
+    {/* Comprobante emitido con la serie del usuario (Series y Correlativos) y su correlativo, centrado arriba */}
+    {shipment.docNumber && (
+      <div className="tk-doc">
+        <p>{DOC_TITLE[shipment.docType] || String(shipment.docType).toUpperCase()}</p>
+        <p className="tk-doc-n">{shipment.docNumber}</p>
+      </div>
+    )}
     <p className="c tk-code">{shipment.code}</p>
     {children}
     <p className="tk-sec">Descripción</p>
@@ -135,7 +144,7 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
         <section className="mp-page tk-page">
           <TicketHead co={co} shipment={shipment}>
             <p>N° OT: {shipment.code}</p>
-            <p>Documento: {shipment.docNumber ? `${shipment.docType} ${shipment.docNumber}` : ''}</p>
+            {!shipment.docNumber && <p>Documento: {shipment.paid ? shipment.docType : 'se emite al cobrar en destino'}</p>}
             <p>Tipo de pago: {shipment.paymentType}</p>
             {!shipment.paid && <p>Cobro: en destino, al entregar la encomienda</p>}
             {shipment.collectedAt && <p>Cobrado en destino: {fmtDateTime(shipment.collectedAt)} · {dest?.name}</p>}

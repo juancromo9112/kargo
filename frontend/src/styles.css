@@ -562,7 +562,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .inv-title { font-size: 12px; font-weight: 700; margin: 16px 0 8px; }
 .inv .tbl { border: 1px solid var(--line); border-radius: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 12px; }
 .inv .tbl th { font-size: 13.5px; padding: 16px 12px; background: #f6f6f8; color: #6b6b72; }
-.inv .tbl td { padding: 22px 12px; border-bottom: 1px solid var(--line); }
+.inv .tbl td { padding: 19.5px 12px; border-bottom: 1px solid var(--line); }
 .inv .tbl tbody tr:last-child td { border-bottom: 0; }
 .inv .tbl .up { text-transform: uppercase; }
 .inv-ico { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
@@ -739,3 +739,10 @@ textarea { resize: vertical; margin-bottom: 12px; }
 /* Configuración › Clientes */
 .cu-bar { gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
 .cu-search { max-width: 340px; }
+
+/* Ticket: comprobante (serie-correlativo) centrado arriba */
+.tk-doc { text-align: center; border-top: 1px dashed #999; border-bottom: 1px dashed #999; margin: 6px 0; padding: 5px 0; }
+.tk-doc p { margin: 0; font-weight: 700; }
+.tk-doc .tk-doc-n { font-size: 1.15em; letter-spacing: .5px; }
+.ag-tbl tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
+.dash .shortcuts { margin-bottom: 4px; }

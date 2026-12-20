@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { useStore, money, localYmd, branchName, can } from '../data/store.js'
 import { PAYMENT_TYPES } from '../data/seed.js'
 import { Icon } from '../components/Layout.jsx'
-import { Ticket } from './Shipments.jsx'
 import { DateInput } from '../components/ui.jsx'
 
 /*
@@ -29,7 +28,6 @@ export default function Dashboard() {
   const s = useStore()
   const me = s.session
   const [day, setDay] = useState(localYmd())
-  const [view, setView] = useState(null)
   const seeAll = can(s, 'Can See Other Branch Shipments') || me.roleId === 'r1'
 
   // ---- Resumen de caja (usuario conectado) ----
@@ -62,6 +60,7 @@ export default function Dashboard() {
       const ok = list.filter((x) => x.status !== 'Anulado')
       return { id, name: branchName(s, id), list, n: ok.length, paid: ok.filter((x) => originType(x) !== 'Por pagar').reduce((a, x) => a + x.total, 0), porPagar: ok.filter((x) => originType(x) === 'Por pagar').reduce((a, x) => a + x.total, 0) }
     })
+    .filter((b) => b.n > 0)
     .sort((a, b) => b.n - a.n)
   const dayTotal = byBranch.reduce((a, b) => ({ n: a.n + b.n, paid: a.paid + b.paid, porPagar: a.porPagar + b.porPagar }), { n: 0, paid: 0, porPagar: 0 })
 
@@ -87,6 +86,19 @@ export default function Dashboard() {
       <div className="kpis">
         {kpis.map((k) => (
           <Link key={k.label} to={k.to} className="kpi"><span className="muted">{k.label}</span><strong>{k.value}</strong><small>{k.sub}</small></Link>
+        ))}
+      </div>
+      <h2 className="section-t">Accesos rápidos</h2>
+      <div className="shortcuts">
+        {[
+          { to: '/shipments', icon: 'box', label: 'Nuevo envío' },
+          { to: '/new-manifest', icon: 'bus', label: 'Nuevo manifiesto' },
+          { to: '/receipt-manifest', icon: 'inbox', label: 'Recepcionar' },
+          { to: '/warehouse', icon: 'store', label: 'Entregar' },
+          { to: '/control-tower', icon: 'tower', label: 'Torre de control' },
+          { to: '/reports', icon: 'chart', label: 'Informes' }
+        ].map((x) => (
+          <Link key={x.to} to={x.to} className="shortcut"><Icon name={x.icon} size={22} /><span>{x.label}</span></Link>
         ))}
       </div>
       <div className="dash-cols">
@@ -126,50 +138,21 @@ export default function Dashboard() {
         <section className="card ag">
           <div className="ag-h">
             <h3>Encomiendas por agencia</h3>
-            <span className="muted">{dayTotal.n} envíos · {money(dayTotal.paid)} pagado · {money(dayTotal.porPagar)} por pagar</span>
+            <span className="muted">{ddmmyyyy(day)}</span>
           </div>
-          {byBranch.length === 0 && <p className="empty">No se crearon encomiendas este día.</p>}
-          {byBranch.map((b) => (
-            <div key={b.id} className="ag-branch">
-              <div className="ag-bh">
-                <strong>{b.name}</strong>
-                <span><b>{b.n}</b> envíos · {money(b.paid)} pagado{b.porPagar ? ` · ${money(b.porPagar)} por pagar` : ''}</span>
-              </div>
-              <table className="tbl ag-tbl">
-                <thead><tr><th>Código</th><th>Hora</th><th>Destino</th><th>Tipo de pago</th><th>Emitido por</th><th className="r">Total</th></tr></thead>
-                <tbody>
-                  {b.list.map((x) => (
-                    <tr key={x.code} className={x.status === 'Anulado' ? 'row-off' : ''}>
-                      <td><button className="link" onClick={() => setView(x)}>{x.code}</button></td>
-                      <td>{hour(x.createdAt)}</td>
-                      <td>{branchName(s, x.destBranchId)}</td>
-                      <td>{x.status === 'Anulado' ? 'Anulado' : originType(x)}</td>
-                      <td>{x.createdBy || '-'}</td>
-                      <td className="r">{money(x.total)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ))}
+          {byBranch.length === 0 ? <p className="empty">No se crearon encomiendas este día.</p> : (
+            <table className="tbl ag-tbl">
+              <thead><tr><th>Agencia</th><th className="r">Encomiendas</th><th className="r">Monto</th></tr></thead>
+              <tbody>{byBranch.map((b) => (
+                <tr key={b.id}><td><b>{b.name}</b></td><td className="r">{b.n}</td><td className="r">{money(b.paid + b.porPagar)}</td></tr>
+              ))}</tbody>
+              <tfoot><tr><td>Total</td><td className="r">{dayTotal.n}</td><td className="r">{money(dayTotal.paid + dayTotal.porPagar)}</td></tr></tfoot>
+            </table>
+          )}
           {!seeAll && <p className="muted ag-note">Solo ves tu agencia. Para ver todas se necesita el privilegio «Can See Other Branch Shipments».</p>}
         </section>
       </div>
 
-      <h2 className="section-t">Accesos rápidos</h2>
-      <div className="shortcuts">
-        {[
-          { to: '/shipments', icon: 'box', label: 'Nuevo envío' },
-          { to: '/new-manifest', icon: 'bus', label: 'Nuevo manifiesto' },
-          { to: '/receipt-manifest', icon: 'inbox', label: 'Recepcionar' },
-          { to: '/warehouse', icon: 'store', label: 'Entregar' },
-          { to: '/control-tower', icon: 'tower', label: 'Torre de control' },
-          { to: '/reports', icon: 'chart', label: 'Informes' }
-        ].map((x) => (
-          <Link key={x.to} to={x.to} className="shortcut"><Icon name={x.icon} size={22} /><span>{x.label}</span></Link>
-        ))}
-      </div>
-      {view && <Ticket shipment={view} onClose={() => setView(null)} />}
     </div>
   )
 }

@@ -18,7 +18,9 @@ const DOCS = [
   { value: 'Nota de crédito boleta', label: 'Nota Crédito Boleta' },
   { value: 'GRT', label: 'GRT' },
   { value: 'Manifiesto', label: 'Manifiesto' },
-  { value: 'Vale de gastos', label: 'Vale de Gastos' }
+  { value: 'Vale de gastos', label: 'Vale de Gastos' },
+  { value: 'CP', label: 'CP' },
+  { value: 'CE', label: 'CE' }
 ]
 const docLabel = (v) => DOCS.find((d) => d.value === v)?.label || v
 const withDefaults = (x) => ({ group: 'Principal', start: 1, end: 99999999, userIds: [], ...x })

@@ -77,10 +77,6 @@ function Home({ s, account, onOpen }) {
   const pending = list.filter((m) => !m.driverCheck)
   const done = list.filter((m) => m.driverCheck)
   const total = list.reduce((a, m) => a + m.shipmentCodes.length, 0)
-  const sec = (label, items) => items.length > 0 && <>
-    <h4 className="ka-sec">{label}<span>{items.length}</span></h4>
-    {items.map((m) => <ManifestCard key={m.code} s={s} m={m} onOpen={onOpen} />)}
-  </>
   return (
     <div className="ka-home">
       <header className="ka-hero">
@@ -91,12 +87,15 @@ function Home({ s, account, onOpen }) {
         </div>
       </header>
       <div className="ka-body">
-        {pending.length === 0 ? (
+        {list.length === 0 ? (
           <div className="ka-empty">
             <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 7l9-4 9 4-9 4-9-4Zm0 0v10l9 4 9-4V7M12 11v10" /></svg>
-            <p>{list.length ? 'Ya verificaste todos tus manifiestos en ruta.' : 'No tienes encomiendas asignadas en ruta.'}</p>
+            <p>No tienes encomiendas asignadas en ruta.</p>
           </div>
-        ) : sec('Por escanear', pending)}
+        ) : <>
+          {pending.length > 0 && <h4 className="ka-sec">Por escanear<span>{pending.length}</span></h4>}
+          {[...pending, ...done].map((m) => <ManifestCard key={m.code} s={s} m={m} onOpen={onOpen} />)}
+        </>}
       </div>
     </div>
   )

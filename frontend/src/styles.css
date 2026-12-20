@@ -872,7 +872,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .ka-sec { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 12px; font-weight: 700; color: #6b6b73; text-transform: uppercase; letter-spacing: .3px; }
 .ka-sec span { background: #e7e6ea; border-radius: 20px; padding: 1px 9px; font-size: 11px; letter-spacing: 0; }
 .ka-mcard + .ka-sec { margin-top: 20px; }
-.ka-mcard { display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; background: #fff; border: 0; border-radius: 18px; padding: 16px; margin-bottom: 12px; font: inherit; color: #1d1d1f; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.06); transition: transform .15s, box-shadow .15s; }
+.ka-mcard { display: flex; flex-direction: column; gap: 8px; width: 100%; text-align: left; background: #fff; border: 0; border-radius: 18px; padding: 10px 16px; margin-bottom: 12px; font: inherit; color: #1d1d1f; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.06); transition: transform .15s, box-shadow .15s; }
 .ka-mcard:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,.08); }
 .ka-mcard-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; color: #6b6b73; }
 .ka-mcard-top em { font-style: normal; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; color: var(--orange); background: rgba(253,126,20,.12); }

@@ -659,3 +659,37 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .sc-tbl .dd-trigger { min-height: 38px; background: #f5f6fb; border: 1px solid #e6e8f0; border-radius: 4px; min-width: 190px; }
 .sc-tbl .dd-trigger:disabled { color: #b6b8c3; }
 .tbl.items .dd-trigger { min-height: 30px; padding: 4px 26px 4px 6px; }
+
+/* Tablero: resumen del día */
+.dash-head { align-items: center; margin-bottom: 14px; }
+.dash-head .h-page { margin: 0; }
+.dash-day { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.dash-day input { width: auto; }
+.dash-cols { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 18px; align-items: start; margin-top: 18px; }
+.cs { padding: 20px 22px; }
+.cs-title { text-align: center; font-size: 17px; margin: 0; }
+.cs-dash { border-top: 2px dashed #cfcfd4; margin: 12px 0 14px; }
+.cs-info { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 6px; font-size: 13px; }
+.cs-info dt { font-weight: 700; margin: 0; }
+.cs-info dd { margin: 0; text-align: right; }
+.cs-sec { font-size: 13.5px; font-weight: 700; margin: 16px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cs-line { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 3px 0; }
+.cs-line small { color: var(--muted); margin-right: 8px; }
+.cs-line.strong { font-weight: 700; }
+.cs-totals { margin-top: 14px; padding-top: 10px; border-top: 2px dashed #cfcfd4; }
+.cs-totals .cs-line { font-size: 14px; }
+.ag { padding: 18px 20px; min-width: 0; }
+.ag-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ag-h h3 { margin: 0; font-size: 16px; }
+.ag-branch { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; overflow: hidden; }
+.ag-bh { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #fafafb; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid var(--line); }
+.ag-tbl { font-size: 12.5px; }
+.ag-tbl th { background: #fff; }
+.ag-tbl .r { text-align: right; }
+.ag-note { font-size: 12px; margin: 4px 0 0; }
+@media (max-width: 1000px) { .dash-cols { grid-template-columns: 1fr; } }
+
+/* Popup de servicios: «Mostrar servicios en viaje» a la izquierda y el calendario a la derecha */
+.sv-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.sv-day { display: flex; align-items: center; gap: 8px; margin-left: auto; font-weight: 600; font-size: 13px; }
+.sv-day input { width: auto; }

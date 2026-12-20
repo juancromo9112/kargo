@@ -191,15 +191,19 @@ export default function NewManifest() {
   const destCities = cities.filter((c) => c.value !== origin && (!reachable || reachable.has(c.value)))
   const cityName = (id) => s.cities.find((c) => c.id === id)?.name
 
-  const search = async (e) => {
+  const search = (e) => {
     e.preventDefault()
     if (!dest) { toast('Selecciona la ciudad de destino', 'err'); return }
+    runSearch(date)
+  }
+  // Trae las salidas de konnect del día d (también desde el calendario del popup)
+  const runSearch = async (d) => {
     if (linked) {
       setLoading(true)
-      try { await loadDepartures(date) } catch (err) { toast(err.message, 'err') } finally { setLoading(false) }
+      try { await loadDepartures(d) } catch (err) { toast(err.message, 'err') } finally { setLoading(false) }
     }
     // El manifiesto va del origen al destino buscado, aunque el bus siga hasta otra ciudad
-    setResults(servicesOn(getState(), date).filter((sv) => serves(sv, origin, dest))
+    setResults(servicesOn(getState(), d).filter((sv) => serves(sv, origin, dest))
       .sort((a, b) => String(a.time).localeCompare(String(b.time)))
       .map((sv) => ({ ...sv, originCityId: origin, finalDestCityId: sv.destCityId, destCityId: dest })))
   }
@@ -338,7 +342,12 @@ export default function NewManifest() {
 
       {results && (
         <Modal wide width={1250} title={`Servicios · ${cityName(origin)} → ${cityName(dest)} · ${date.split('-').reverse().join('/')}`} onClose={() => setResults(null)} footer={<button className="btn ghost" onClick={() => setResults(null)}>Cerrar</button>}>
-            {can(s, 'Allow to show in journey services') && <button type="button" className="link coral" style={{ marginBottom: 8 }} onClick={() => setTraveling(!traveling)}>{traveling ? 'Ocultar servicios en viaje' : 'Mostrar servicios en viaje'}</button>}
+            <div className="sv-bar">
+              {can(s, 'Allow to show in journey services') && <button type="button" className="link coral" onClick={() => setTraveling(!traveling)}>{traveling ? 'Ocultar servicios en viaje' : 'Mostrar servicios en viaje'}</button>}
+              <label className="sv-day">{loading ? 'Consultando konnect…' : 'Fecha'}
+                <input type="date" value={date} disabled={loading} onChange={(e) => { const d = e.target.value; if (!d) return; setDate(d); runSearch(d) }} />
+              </label>
+            </div>
             <DataTable rows={shown} empty={traveling || date !== localYmd() ? 'No hay salidas para esta ruta y fecha' : 'No hay servicios por salir. Pulsa «Mostrar servicios en viaje» para ver los que ya partieron.'} columns={[
               { label: 'ID Del Servicio', render: (x) => <>{serviceLabel(s, x)}{x.source === 'konnect' && <span className="konnect-tag">konnect</span>}</> },
               { label: 'Ruta', render: (x) => <span title={`Recorrido del bus: ${(x.stopCityIds || []).map(cityName).join(' → ')}`}>{cityName(x.originCityId)} → {cityName(x.destCityId)}</span> },

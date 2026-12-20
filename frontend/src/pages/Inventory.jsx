@@ -40,7 +40,7 @@ export default function Inventory() {
 
   const doCancel = () => {
     if (!reason.trim()) { toast('Indica el motivo de la anulación', 'err'); return }
-    setState((st) => ({ shipments: st.shipments.map((x) => x.code === cancel.code ? { ...x, status: 'Anulado', cancelReason: reason } : x) }),
+    setState((st) => ({ shipments: st.shipments.map((x) => x.code === cancel.code ? { ...x, status: 'Anulado', cancelReason: reason, cancelledAt: new Date().toISOString(), cancelledBy: me.name } : x) }),
       { module: 'Envíos', action: 'Envío anulado', record: `Shipment(${cancel.code})`, before: cancel.status, after: `Anulado: ${reason}` })
     toast(`Envío ${cancel.code} anulado`)
     setCancel(null); setReason('')

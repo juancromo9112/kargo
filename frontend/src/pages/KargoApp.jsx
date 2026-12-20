@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
+import { ACCOUNT_DEFAULTS } from './Admin.jsx'
 import { useStore, setState, getState, branchName, fmtDateTime, checkCredentials, remote, login as storeLogin, logout as storeLogout, reloadData } from '../data/store.js'
 import { Qr } from '../components/ManifestPrint.jsx'
 import { stopsOf, unloadOf, unloadPending, stopOfCode, UnloadCard, UnloadScreen, IncidentForm, UnloadClose } from './KargoUnload.jsx'
@@ -183,13 +184,11 @@ function PullIndicator({ pull, busy }) {
   )
 }
 
-function Home({ s, account, onOpen, onOpenStop, hot }) {
+function Home({ s, account, onOpen, onOpenStop, onLogout, hot }) {
   const list = assigned(s, account.name)
   const pending = list.filter((m) => stageOf(s, m) === 'load')     // por cargar
   const toUnload = list.filter((m) => stageOf(s, m) === 'unload')  // carga verificada, falta descargar
   const unloaded = list.filter((m) => stageOf(s, m) === 'done')    // todas sus paradas descargadas
-  const done = list.filter((m) => m.driverCheck)
-  const total = list.reduce((a, m) => a + m.shipmentCodes.length, 0)
   // Tres pestañas (flechas) para moverse entre procesos sin bajar: carga → descarga → descargados
   const tabs = [
     { id: 'load', label: 'Cargar', items: pending, empty: 'No tienes manifiestos por cargar.' },
@@ -203,10 +202,9 @@ function Home({ s, account, onOpen, onOpenStop, hot }) {
   return (
     <div className="ka-home">
       <header className="ka-hero">
-        <div className="ka-stats">
-          <div><b>{list.length}</b><small>{list.length === 1 ? 'Manifiesto' : 'Manifiestos'}</small></div>
-          <div><b>{total}</b><small>{total === 1 ? 'Encomienda' : 'Encomiendas'}</small></div>
-          <div><b>{done.length}</b><small>{done.length === 1 ? 'Verificado' : 'Verificados'}</small></div>
+        <div className="ka-hero-row">
+          <h2 className="ka-hero-co">{s.company?.operatorName || ACCOUNT_DEFAULTS.operatorName}</h2>
+          <button className="ka-hero-out" onClick={onLogout}>Salir</button>
         </div>
       </header>
       <div className="ka-body">
@@ -645,7 +643,7 @@ export default function KargoApp({ standalone = false }) {
                   ? <UnloadScreen s={s} m={um} stop={ustop} onScan={scanUnload} onReport={() => setIncForm(true)} onRemoveIncident={removeIncident} onDetails={() => setUDetails(true)} onFinish={finishUnload} />
                   : <div className="ka-home"><p>Esta parada ya no está disponible.</p><button className="ka-btn" onClick={closeUnload}>Volver</button></div>)
                 : view === 'settings' ? <Settings prefs={prefs} setPrefs={setPrefs} account={account} roleName={roleOf(account.id)} />
-                  : <Home s={s} account={account} onOpen={openManifest} onOpenStop={openStop} hot={hot} />}
+                  : <Home s={s} account={account} onOpen={openManifest} onOpenStop={openStop} onLogout={logout} hot={hot} />}
           </div>
           {driver && (
             <nav className="ka-nav" aria-label="Navegación de la app">

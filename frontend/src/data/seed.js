@@ -164,7 +164,7 @@ export function seed() {
 
   return {
     session: null,
-    company: { name: 'Empresa Demo de Transportes', language: 'Español', currency: 'PEN - Peruvian Sol', dateFormat: 'DD/MM/YYYY (15/03/2024)', timeFormat: '24 Hour (23:59)', timezone: 'Lima (-05:00)', status: 'Active', createdAt: iso(120), updatedAt: iso(60) },
+    company: { name: 'KUPOS PERU SAC', language: 'Español', currency: 'PEN - Peruvian Sol', dateFormat: 'DD/MM/YYYY (15/03/2024)', timeFormat: '24 Hour (23:59)', timezone: 'Lima (-05:00)', status: 'Active', createdAt: iso(120), updatedAt: iso(60) },
     cities, branches, roles, users, serviceTypes, services, series, shipments, manifests,
     // Vínculo con konnect: destinos, servicios, buses y despacho se leen de su API
     konnect: { enabled: true, baseUrl: (import.meta.env || {}).VITE_KONNECT_URL || 'https://konnect-u7gv.onrender.com', syncedAt: null, schedules: [], buses: [], byDate: {} },

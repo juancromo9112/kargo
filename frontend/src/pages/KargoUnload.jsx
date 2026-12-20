@@ -12,7 +12,6 @@ import { branchName } from '../data/store.js'
 */
 
 export const INCIDENT_TYPES = ['Faltante', 'Dañada', 'Sobrante']
-const ICON_UNLOAD = 'M12 4v11m0 0-4-4m4 4 4-4M5 20h14'
 
 // Paradas del manifiesto: sus encomiendas agrupadas por agencia de destino (en el orden del manifiesto)
 export function stopsOf(s, m) {
@@ -73,7 +72,7 @@ export function UnloadCard({ s, m, onOpenStop, hot, cityName }) {
                   {u.done ? `${n} de ${st.codes.length} descargadas · ${new Date(u.done.at).toTimeString().slice(0, 5)}${inc ? ` · ${inc === 1 ? '1 novedad' : `${inc} novedades`}` : ''}`
                     : n > 0 ? `${n} de ${st.codes.length} descargadas` : `${st.codes.length} ${st.codes.length === 1 ? 'encomienda' : 'encomiendas'}`}
                 </small></span>
-                {!u.done && <span className="ka-stop-go"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON_UNLOAD} /></svg>{n > 0 ? 'Continuar' : 'Descargar'}</span>}
+                {!u.done && <span className="ka-stop-go">{n > 0 ? 'Continuar' : 'Descargar'}</span>}
               </button>
             </li>
           )

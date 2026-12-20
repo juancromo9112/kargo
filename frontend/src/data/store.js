@@ -48,6 +48,11 @@ function migrate(s) {
   if (!s.konnect) s.konnect = seed().konnect
   // «Sincronizando» es de la sesión, no un dato: si quedó guardado (recarga o conflicto a mitad), se limpia
   if (s.konnect.syncing) s.konnect = { ...s.konnect, syncing: false }
+  // La empresa de práctica se llama KUPOS PERU SAC: datos guardados con el nombre demo anterior se actualizan
+  const OLD_CO = /^empresa demo de transportes( sac)?$/i
+  if (s.company && (OLD_CO.test(s.company.operatorName || '') || OLD_CO.test(s.company.name || ''))) {
+    s.company = { ...s.company, name: OLD_CO.test(s.company.name || '') ? 'KUPOS PERU SAC' : s.company.name, ...(OLD_CO.test(s.company.operatorName || '') ? { operatorName: 'KUPOS PERU SAC' } : {}) }
+  }
   s.roles = (s.roles || []).map((r) => r.privileges.some((p) => LEGACY_PRIVILEGES[p])
     ? { ...r, privileges: r.id === 'r1' ? [...ALL_PRIVILEGES] : [...new Set(r.privileges.flatMap((p) => LEGACY_PRIVILEGES[p] || (ALL_PRIVILEGES.includes(p) ? [p] : [])))] }
     : r)

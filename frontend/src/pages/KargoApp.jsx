@@ -190,6 +190,16 @@ function Home({ s, account, onOpen, onOpenStop, hot }) {
   const unloaded = list.filter((m) => stageOf(s, m) === 'done')    // todas sus paradas descargadas
   const done = list.filter((m) => m.driverCheck)
   const total = list.reduce((a, m) => a + m.shipmentCodes.length, 0)
+  // Tres pestañas (flechas) para moverse entre procesos sin bajar: carga → descarga → descargados
+  const tabs = [
+    { id: 'load', label: 'Cargar', items: pending, empty: 'No tienes manifiestos por cargar.' },
+    { id: 'unload', label: 'Descargar', items: toUnload, empty: 'No tienes manifiestos por descargar.' },
+    { id: 'done', label: 'Descargados', items: unloaded, empty: 'Aún no terminas ninguna descarga.' }
+  ]
+  const [tab, setTab] = useState(() => (tabs.find((x) => x.items.length) || tabs[0]).id)
+  // Al escanear una encomienda, ir a la pestaña donde está su manifiesto
+  useEffect(() => { const hm = hot && list.find((m) => m.code === hot); if (hm) setTab(stageOf(s, hm)) }, [hot])
+  const cur = tabs.find((x) => x.id === tab)
   return (
     <div className="ka-home">
       <header className="ka-hero">
@@ -206,12 +216,17 @@ function Home({ s, account, onOpen, onOpenStop, hot }) {
             <p>No tienes encomiendas asignadas en ruta.</p>
           </div>
         ) : <>
-          {pending.length > 0 && <h4 className="ka-sec">Por cargar<span>{pending.length}</span></h4>}
-          {pending.map((m) => <ManifestCard key={m.code} s={s} m={m} onOpen={onOpen} hot={hot === m.code} />)}
-          {toUnload.length > 0 && <h4 className="ka-sec">Por descargar<span>{toUnload.length}</span></h4>}
-          {toUnload.map((m) => <UnloadCard key={m.code} s={s} m={m} onOpenStop={onOpenStop} hot={hot === m.code} cityName={cityName} />)}
-          {unloaded.length > 0 && <h4 className="ka-sec">Descargados<span>{unloaded.length}</span></h4>}
-          {unloaded.map((m) => <UnloadCard key={m.code} s={s} m={m} onOpenStop={onOpenStop} cityName={cityName} />)}
+          <nav className="ka-tabs" role="tablist" aria-label="Procesos">
+            {tabs.map((x) => (
+              <button key={x.id} role="tab" aria-selected={tab === x.id} className={tab === x.id ? 'on' : ''} onClick={() => setTab(x.id)}>
+                <span>{x.label}</span>
+              </button>
+            ))}
+          </nav>
+          {cur.items.length === 0 && <p className="ka-tab-empty">{cur.empty}</p>}
+          {tab === 'load' && pending.map((m) => <ManifestCard key={m.code} s={s} m={m} onOpen={onOpen} hot={hot === m.code} />)}
+          {tab === 'unload' && toUnload.map((m) => <UnloadCard key={m.code} s={s} m={m} onOpenStop={onOpenStop} hot={hot === m.code} cityName={cityName} />)}
+          {tab === 'done' && unloaded.map((m) => <UnloadCard key={m.code} s={s} m={m} onOpenStop={onOpenStop} cityName={cityName} />)}
         </>}
       </div>
     </div>
@@ -281,7 +296,7 @@ function QuickScan({ onScan, onClose, flash, progress }) {
       <div className="ka-qs-h"><b>Escanear QR</b><button onClick={onClose} aria-label="Cerrar">×</button></div>
       <div className="ka-view">
         {canCam && !err ? <video ref={video} playsInline muted /> : (
-          <div className="ka-view-ph"><span className="ka-line" /><p>{err || 'Escanea con el panel de la derecha o ingresa el código'}</p></div>
+          <div className="ka-view-ph"><span className="ka-line" />{err && <p>{err}</p>}</div>
         )}
         <span className="ka-corner tl" /><span className="ka-corner tr" /><span className="ka-corner bl" /><span className="ka-corner br" />
       </div>

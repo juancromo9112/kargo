@@ -608,3 +608,4 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .sc-note { font-size: 12px; margin: 12px 0 0; }
 .sc-users-bar { margin: -4px 0 8px; }
 .sc-users-list { max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; }
+.filters-actions .field { min-width: 260px; }

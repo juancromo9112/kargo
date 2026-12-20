@@ -33,10 +33,16 @@ export default function Series() {
   const [applied, setApplied] = useState(null)
   const [drafts, setDrafts] = useState({}) // id → fila en edición (las nuevas tienen id «new-…»)
   const [usersOf, setUsersOf] = useState(null) // id de la fila cuyos usuarios se eligen
+  const [find, setFind] = useState('')
   const branches = s.branches.filter((b) => !city || b.cityId === city)
   const saved = applied ? s.series.filter((x) => x.branchId === applied).map(withDefaults) : []
   const fresh = Object.values(drafts).filter((d) => d.id.startsWith('new-'))
   const rows = [...saved, ...fresh]
+  // Buscador: serie, grupo de impresoras, tipo de documento o usuario asociado (las filas en edición siempre se ven)
+  const term = find.trim().toLowerCase()
+  const userText = (ids) => (ids || []).map((id) => s.users.find((u) => u.id === id)).filter(Boolean).map((u) => `${u.name} ${u.username}`).join(' ')
+  const shown = !term ? rows : rows.filter((x) => drafts[x.id] ||
+    [x.serie, x.group, docLabel(x.docType), x.docType, userText(x.userIds)].some((v) => String(v || '').toLowerCase().includes(term)))
   const lastGroup = rows.length ? rows[rows.length - 1].group : ''
 
   const edit = (x) => setDrafts((d) => ({ ...d, [x.id]: { ...x } }))
@@ -93,6 +99,7 @@ export default function Series() {
           <Field label="City"><Select value={city} onChange={(v) => { setCity(v); setBranch('') }} options={s.cities.map((c) => ({ value: c.id, label: c.name }))} /></Field>
           <Field label="Branch"><Select value={branch} onChange={setBranch} options={branches.map((b) => ({ value: b.id, label: b.name }))} /></Field>
           <button className="btn orange" type="submit">Search</button>
+          {applied && <div className="filters-actions"><Field label="Buscar"><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Serie, usuario, grupo o documento" /></Field></div>}
         </form>
       </Card>
       {applied && (
@@ -104,8 +111,8 @@ export default function Series() {
                 <th>Tipo De Código</th><th>Siguiente Número</th><th>Usuarios</th><th />
               </tr></thead>
               <tbody>
-                {rows.length === 0 && <tr><td colSpan="8" className="empty">Sin series. Usa «+ Agregar documento» para crear el primer grupo.</td></tr>}
-                {rows.map((x) => {
+                {shown.length === 0 && <tr><td colSpan="8" className="empty">{rows.length ? 'Ninguna serie coincide con la búsqueda.' : 'Sin series. Usa «+ Agregar documento» para crear el primer grupo.'}</td></tr>}
+                {shown.map((x) => {
                   const d = drafts[x.id]
                   const v = d || x
                   const ro = !d
@@ -157,7 +164,7 @@ function UsersModal({ row, users, branches, branchId, onClose, onSave }) {
     .filter((u) => !q || `${u.name} ${u.username}`.toLowerCase().includes(q.toLowerCase()))
   const toggle = (id) => setSel((x) => x.includes(id) ? x.filter((y) => y !== id) : [...x, id])
   return (
-    <Modal width={520} footerCenter title={`Usuarios · ${row.group || 'Grupo'} · ${docLabel(row.docType)}`} onClose={onClose} footer={<>
+    <Modal width={620} footerCenter title={`Usuarios · ${row.group || 'Grupo'} · ${docLabel(row.docType)}`} onClose={onClose} footer={<>
       <button className="btn ghost" onClick={onClose}>Cancelar</button>
       <button className="btn orange" onClick={() => onSave(sel)}>Guardar ({sel.length})</button>
     </>}>

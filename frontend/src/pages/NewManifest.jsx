@@ -3,6 +3,7 @@ import { useStore, setState, getState, takeCorrelative, fmtDateTime, branchName,
 import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, toast, DateInput } from '../components/ui.jsx'
 import ManifestPrint from '../components/ManifestPrint.jsx'
 import ShipmentDetail from '../components/ShipmentDetail.jsx'
+import { GrtDoc } from './Shipments.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel } from '../data/konnect.js'
 
 const CAR = 'Vehículo Particular'
@@ -41,6 +42,7 @@ export function ManifestDetail({ manifest, onClose }) {
   const [addSel, setAddSel] = useState([])
   const [printing, setPrinting] = useState(false)
   const [viewing, setViewing] = useState(null)
+  const [grtOf, setGrtOf] = useState(null)      // encomienda cuya GRT se muestra (ícono PDF)
 
   // Encomiendas que se pueden sumar: en origen, sin manifiesto, de la agencia y con destino en la ciudad del manifiesto
   const addable = s.shipments.filter((x) => x.status === 'Origen' && !x.manifestCode && x.originBranchId === m.originBranchId &&
@@ -108,7 +110,7 @@ export function ManifestDetail({ manifest, onClose }) {
 
   return (
     <>
-      <Modal width={1140} title={`Detalles del manifiesto ${m.code}`} onClose={onClose} footer={
+      <Modal width={1240} title={`Detalles del manifiesto ${m.code}`} onClose={onClose} footer={
         <div className="md-actions">
           <div className="row gap-s">
             {canEdit && <button className="btn red" onClick={() => { setAddSel([]); setAdding(true) }}>Agregar Artículos</button>}
@@ -140,7 +142,7 @@ export function ManifestDetail({ manifest, onClose }) {
                     <td>{x.docNumber || '-'}</td>
                     <td>{x.grtNumber || '-'}</td>
                     <td><Badge>{x.status}</Badge></td>
-                    <td><button type="button" className="md-pdf" title="Ver encomienda" aria-label={`Ver ${x.code}`} onClick={() => setViewing(x)}>
+                    <td><button type="button" className="md-pdf" disabled={!x.grtNumber} title={x.grtNumber ? `Ver GRT ${x.grtNumber}` : 'La encomienda aún no tiene GRT'} aria-label={x.grtNumber ? `Ver GRT ${x.grtNumber}` : `${x.code} sin GRT`} onClick={() => setGrtOf(x)}>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PDF_ICON} /></svg>
                     </button></td>
                   </tr>
@@ -173,6 +175,7 @@ export function ManifestDetail({ manifest, onClose }) {
       )}
       {printing && <ManifestPrint manifest={m} onClose={() => setPrinting(false)} />}
       {viewing && <ShipmentDetail shipment={viewing} onClose={() => setViewing(null)} />}
+      {grtOf && <GrtDoc shipment={s.shipments.find((v) => v.code === grtOf.code) || grtOf} onClose={() => setGrtOf(null)} />}
     </>
   )
 }

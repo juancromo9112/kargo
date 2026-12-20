@@ -86,7 +86,7 @@ function useCrud(collection, module, label, savedMsg) {
 export const ACCOUNT_DEFAULTS = {
   timezone: 'Lima (-05:00)', currency: 'PEN - Peruvian Sol', dateFormat: 'DD/MM/YYYY (15/03/2024)', timeFormat: '24 Hour (23:59)',
   language: 'Español', status: 'Active', invoiceProvider: 'Facto', boletaNcDays: 5, facturaNcDays: 3,
-  operatorName: 'EMPRESA DEMO DE TRANSPORTES SAC', ruc: '20000000001', address: 'Av. Ejemplo 123, Chimbote',
+  operatorName: 'EMPRESA DEMO DE TRANSPORTES SAC', ruc: '20000000001', address: 'Av. Ejemplo 123, Chimbote', phone: '', mtc: '',
   officeCopies: 1, porPagarCopies: 0, manifestHH: '', manifestMM: '',
   securityCodeByEmail: false, securityCodeOnEntry: true, skipBusPlate: false, skipCrew: false
 }
@@ -142,6 +142,8 @@ export function Accounts() {
             <Field label="Operator name"><input value={f.operatorName} onChange={(e) => set({ operatorName: e.target.value })} /></Field>
             <Field label="RUC"><input inputMode="numeric" maxLength={11} value={f.ruc} onChange={(e) => set({ ruc: e.target.value.replace(/\D/g, '') })} /></Field>
             <Field label="Company address"><input value={f.address} onChange={(e) => set({ address: e.target.value })} /></Field>
+            <Field label="Company phone"><input inputMode="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+51 900 000 000" /></Field>
+            <Field label="MTC registration (GRT)"><input value={f.mtc} onChange={(e) => set({ mtc: e.target.value.toUpperCase() })} placeholder="1577984CNG" /></Field>
             <Field label="Number of prints for the office copy"><input type="number" min="0" value={f.officeCopies} onChange={(e) => set({ officeCopies: e.target.value })} /></Field>
             <Field label="Number of To be paid prints for the office copy"><input type="number" min="0" value={f.porPagarCopies} onChange={(e) => set({ porPagarCopies: e.target.value })} /></Field>
             <Field label="Time allowed to generate the manifest">

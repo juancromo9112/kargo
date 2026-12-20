@@ -181,36 +181,106 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
 }
 
 /* ---------- Guía de remisión del transportista ---------- */
+// Fecha «06-12-2026», como en la GRT electrónica
+const dmy = (iso) => { if (!iso) return '-'; const d = new Date(iso); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}` }
+const REF_DOC = { Boleta: '03 - Boleta de venta', Factura: '01 - Factura' }
+
+// Estructura de la GRT electrónica del sistema real (FACTO): recuadro con RUC y número, empresa,
+// remitente, destinatario, detalle de la guía, artículos, documentos referenciados, conductor, vehículo y transportista
 export function GrtDoc({ shipment, onClose }) {
   const s = useStore()
-  const sv = shipment.service || s.services.find((x) => x.id === shipment.serviceId)
+  const company = { ...ACCOUNT_DEFAULTS, ...s.company }
+  const m = s.manifests.find((x) => x.code === shipment.manifestCode)
+  const sv = shipment.service || m?.service || s.services.find((x) => x.id === shipment.serviceId) || {}
   const weight = shipment.items.reduce((a, i) => a + (+i.weight || 0) * (+i.qty || 1), 0)
   const origin = s.branches.find((b) => b.id === shipment.originBranchId)
   const dest = s.branches.find((b) => b.id === shipment.destBranchId)
+  const cityOf = (b) => s.cities.find((c) => c.id === b?.cityId)?.name || ''
+  const place = (b) => [b?.address, cityOf(b)].filter(Boolean).join(', ') || '-'
+  const ubigeo = (b) => `${cityOf(b) || '-'} / ${cityOf(b) || '-'} /`
+  const issued = shipment.grtAt || shipment.createdAt
+  const driver = m?.driver1 && m.driver1 !== '-' ? m.driver1 : sv.crew?.[0] || '-'
+  const plate = (m?.vehicle && m.vehicle !== '-' ? m.vehicle : sv.plate) || '-'
+  const refs = [
+    ...(shipment.docNumber ? [[REF_DOC[shipment.docType] || shipment.docType, shipment.docNumber]] : []),
+    ['802 - Nota de pedido', shipment.grtNumber]
+  ]
+  const [serie, numero] = String(shipment.grtNumber || '').split('-')
+  const qr = [company.ruc, '31', serie, numero, dmy(issued), plate, shipment.code].join('|')
+  const carrier = String(company.operatorName || company.name || '').replace(/^EMPRESA DE TRANS(PORTES)?\s+/i, '')
   return (
-    <Modal title="Imprimir GRT" onClose={onClose} footer={<>
+    <Modal footerCenter title={`GRT ${shipment.grtNumber}`} onClose={onClose} footer={<>
       <button className="btn ghost" onClick={onClose}>Cerrar</button>
-      <button className="btn red" onClick={() => { window.print(); onClose() }}>Imprimir</button>
+      <button className="btn red" onClick={() => window.print()}>Imprimir</button>
     </>}>
-      <div className="ticket print-area">
+      <div className="grt print-area">
         <div className="grt-box">
-          <b>RUC: {s.company.ruc || '-'}</b>
-          <b>GUÍA DE REMISIÓN PARA TRANSPORTISTA</b>
-          <b>N° {shipment.grtNumber}</b>
+          <b>GUIA DE REMISIÓN PARA TRANSPORTISTA</b>
+          <b>N º {shipment.grtNumber}</b>
         </div>
-        <p className="c"><b>{s.company.operatorName || s.company.name}</b></p>
-        <p className="c"><b>Fecha de emisión:</b> {fmtDateTime(shipment.createdAt)}</p>
-        <hr />
-        <p><b>Cliente:</b> {shipment.sender.name} ({shipment.sender.idType} {shipment.sender.doc})</p>
-        <p><b>Punto de partida:</b> {shipment.sender.address} · {origin?.name}</p>
-        <p><b>Punto de llegada:</b> {dest?.name}</p>
-        <p><b>Motivo:</b> VENTA · <b>U. de medida:</b> KGM · <b>Peso bruto:</b> {weight.toFixed(2)}</p>
-        <hr />
-        {shipment.items.map((i) => <p key={i.id} className="row between"><span>{i.qty} NIU · {i.desc}</span><span>{shipment.code}</span></p>)}
-        <hr />
-        <p><b>Conductor:</b> {sv?.crew?.[0] || '-'}</p>
-        <p><b>Vehículo (placa):</b> {sv?.plate} · <b>Bus:</b> {sv?.bus}</p>
-        <p><b>Manifiesto:</b> {shipment.manifestCode}</p>
+        <div className="grt-co">
+          <b>{company.operatorName || company.name}</b>
+          <b>RUC: {company.ruc || '-'}</b>
+          <span>Dirección: {company.address || '-'}</span>
+          {company.phone && <span>Fono: {company.phone}</span>}
+          <p><b>Fecha de emisión:</b> {dmy(issued)}</p>
+        </div>
+        <section className="grt-card">
+          <h4>REMITENTE</h4>
+          <p><b>Nombre:</b> {shipment.sender.name}</p>
+          <p><b>{shipment.sender.idType || 'DOC'}:</b> {shipment.sender.doc}</p>
+          <p><b>Punto de partida:</b> {place(origin)}</p>
+          <p><b>Distrito</b> / <b>Provincia</b> / <b>Departamento:</b> {ubigeo(origin)}</p>
+        </section>
+        <section className="grt-card">
+          <h4>DESTINATARIO</h4>
+          <p><b>Nombre:</b> {shipment.receiver.name}</p>
+          <p><b>{shipment.receiver.idType || 'DOC'}:</b> {shipment.receiver.doc}</p>
+          <p><b>Punto de llegada:</b> {shipment.homeDelivery ? `${shipment.homeDelivery.address} (entrega a domicilio)` : place(dest)}</p>
+          <p><b>Distrito</b> / <b>Provincia</b> / <b>Departamento:</b> {ubigeo(dest)}</p>
+        </section>
+        <section className="grt-card">
+          <h4>DETALLE DE LA GUÍA</h4>
+          <p><b>Tipo de Transportista:</b> PRIVADO</p>
+          <p><b>F. entrega de bienes al transportista:</b> {dmy(shipment.createdAt)}</p>
+          <p><b>MTC:</b> {company.mtc || '-'}</p>
+          <p><b>U. de Medida:</b> KGM</p>
+          <p><b>Peso Bruto:</b> {Math.max(weight, 1).toFixed(2)}</p>
+          <p><b>Motivo:</b> OTROS</p>
+          <p><b>Descripción:</b> TRANSPORTE DE ENCOMIENDA</p>
+        </section>
+        <table className="grt-tbl">
+          <thead><tr><th>CANTIDAD</th><th>UNI.</th><th>CÓD.</th><th>DESCRIPCIÓN</th></tr></thead>
+          <tbody>
+            {shipment.items.map((i, n) => (
+              <tr key={i.id || n}><td>{i.qty}</td><td>NIU</td><td>{shipment.docNumber || shipment.code}</td><td>{i.desc}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <table className="grt-tbl grt-refs">
+          <thead>
+            <tr><th colSpan={2}>Documentos referenciados</th></tr>
+            <tr><th>Tipo</th><th>Numero</th></tr>
+          </thead>
+          <tbody>{refs.map(([t, n]) => <tr key={t}><td><b>{t}</b></td><td>{n}</td></tr>)}</tbody>
+        </table>
+        <section className="grt-card">
+          <h4>DATOS DEL CONDUCTOR</h4>
+          <p><b>N° de documento:</b> {m?.driverDoc || '-'}</p>
+          <p><b>N° de licencia:</b> {m?.driverLicense || sv.driverLicense || '-'}</p>
+          <p><b>Nombres y apellidos:</b> {driver}</p>
+        </section>
+        <section className="grt-card">
+          <h4>DATOS DEL VEHÍCULO</h4>
+          <p><b>Placa:</b> {plate}</p>
+        </section>
+        <section className="grt-card">
+          <h4>DATOS DEL TRANSPORTISTA</h4>
+          <p><b>RUC:</b> {company.ruc || '-'}</p>
+          <p><b>Razón social:</b> {carrier || '-'}</p>
+        </section>
+        <div className="grt-qr"><Qr text={qr} size={96} /></div>
+        <p className="grt-foot">Sistema de facturación {String(company.invoiceProvider || 'Facto').toUpperCase()}</p>
       </div>
     </Modal>
   )
@@ -471,7 +541,7 @@ export default function Shipments() {
       manifests = [m, ...manifests]
     }
     const grtNumber = g.number || `GRT-${result.code}`
-    const updated = { ...result, grtNumber, manifestCode: m.code }
+    const updated = { ...result, grtNumber, grtAt: new Date().toISOString(), manifestCode: m.code }
     setState({
       series, manifests,
       shipments: st.shipments.map((x) => x.code === result.code ? updated : x),

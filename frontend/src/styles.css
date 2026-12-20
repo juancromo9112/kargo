@@ -972,3 +972,39 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 @keyframes ka-hot { 0%, 30% { box-shadow: 0 0 0 3px rgba(253,138,36,.55), 0 8px 20px rgba(253,138,36,.25); } 100% { box-shadow: 0 4px 14px rgba(0,0,0,.06); } }
 .ka-qgroup { margin: 16px 0 0; font-size: 13px; }
 .ka-standalone .ka-qs { padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+
+/* GRT con la estructura de la GRT electrónica (FACTO): columna angosta con recuadros */
+.grt { width: 360px; max-width: 100%; margin: 0 auto; font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #111; line-height: 1.45; }
+.grt .grt-box { border: 3px solid #111; border-radius: 0; padding: 6px 8px; gap: 0; margin-bottom: 14px; }
+.grt .grt-box b { font-size: 13.5px; }
+.grt-co { display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 8px; }
+.grt-co > b { font-size: 14px; margin-bottom: 3px; }
+.grt-co p { margin: 6px 0 0; }
+.grt-card { border: 1px solid #111; border-radius: 6px; padding: 4px 6px; margin-bottom: 8px; }
+.grt-card h4 { margin: 0 0 2px; font-size: 12.5px; }
+.grt-card p { margin: 1px 0; }
+.grt-tbl { width: 100%; border-collapse: collapse; margin-bottom: 8px; border: 1px solid #111; }
+.grt-tbl th { background: #111; color: #fff; text-align: left; padding: 3px 5px; font-size: 12px; }
+.grt-tbl td { padding: 4px 5px; vertical-align: top; font-size: 11.5px; }
+.grt-tbl:not(.grt-refs) tbody tr:last-child td { padding-bottom: 26px; }
+.grt-refs thead tr:first-child th { font-size: 12.5px; }
+.grt-qr { display: flex; justify-content: center; margin: 14px 0 10px; }
+.grt-foot { text-align: center; font-size: 10px; color: #777; margin: 6px 0 0; }
+.md-pdf:disabled { color: #c3c3c8; cursor: not-allowed; }
+/* Detalles del manifiesto: más aire a los lados y un poco más alto */
+.modal:has(.md-info) { max-height: 94vh; }
+.modal:has(.md-info) .modal-h { padding: 18px 32px; }
+.modal:has(.md-info) .modal-b { padding: 24px 32px 28px; }
+.modal:has(.md-info) .modal-f { padding: 16px 32px; }
+.modal:has(.md-info) .md-items .tbl td:first-child, .modal:has(.md-info) .md-items .tbl th:first-child { padding-left: 18px; }
+.modal:has(.md-info) .md-items .tbl td:last-child, .modal:has(.md-info) .md-items .tbl th:last-child { padding-right: 18px; }
+.modal:has(.md-info) .md-items h3 { padding: 10px 18px 6px; font-size: 16px; }
+.modal:has(.md-info) .md-items .tbl th { padding-top: 7px; padding-bottom: 7px; }
+.modal:has(.md-info) .md-items .tbl tbody td { padding-top: 3px; padding-bottom: 3px; }
+.modal:has(.md-info) .md-items .tbl .badge { padding-top: 1px; padding-bottom: 1px; line-height: 1.4; }
+.modal:has(.md-info) .md-items .md-pdf { padding: 0; display: inline-flex; vertical-align: middle; }
+@media print {
+  .grt { width: 80mm; margin: 0; font-size: 11px; }
+  .grt-card, .grt-tbl, .grt-box { break-inside: avoid; }
+  .grt-tbl th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

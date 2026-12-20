@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { useStore, setState, getState, branchName, fmtDateTime, checkCredentials, remote, login as storeLogin, logout as storeLogout } from '../data/store.js'
+import { useStore, setState, getState, branchName, fmtDateTime, checkCredentials, remote, login as storeLogin, logout as storeLogout, reloadData } from '../data/store.js'
 import { Qr } from '../components/ManifestPrint.jsx'
 import pkg from '../../package.json'
 
@@ -110,6 +110,71 @@ function ManifestCard({ s, m, onOpen, hot }) {
   )
 }
 
+// Deslizar hacia abajo para actualizar: con la lista arriba del todo, arrastrar hacia abajo
+// (dedo en el celular, mouse en el simulador) y soltar pasado el umbral vuelve a traer los datos
+const PULL_MAX = 96
+const PULL_GO = 64
+function usePullRefresh(ref, enabled, onRefresh) {
+  const [pull, setPull] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const g = useRef({ y: null, pull: 0, busy: false })
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !enabled) return
+    const set = (v) => { g.current.pull = v; setPull(v) }
+    const start = (y) => { if (!g.current.busy && el.scrollTop <= 0) g.current.y = y }
+    const move = (y, e) => {
+      if (g.current.y == null) return
+      const dy = y - g.current.y
+      if (dy <= 0) { if (g.current.pull) set(0); return }
+      if (e.cancelable) e.preventDefault()   // evita el rebote/scroll del navegador mientras se tira
+      set(Math.min(PULL_MAX, dy * 0.5))
+    }
+    const end = async () => {
+      if (g.current.y == null) return
+      g.current.y = null
+      if (g.current.pull < PULL_GO) { set(0); return }
+      g.current.busy = true; setBusy(true); set(PULL_GO * 0.75)
+      const t0 = Date.now()
+      try { await onRefresh() } finally {
+        await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - t0))))
+        g.current.busy = false; setBusy(false); set(0)
+      }
+    }
+    const ts = (e) => start(e.touches[0].clientY)
+    const tm = (e) => move(e.touches[0].clientY, e)
+    const md = (e) => { if (e.button === 0 && !e.target.closest('button, a, input, label')) start(e.clientY) }
+    const mm = (e) => move(e.clientY, e)
+    el.addEventListener('touchstart', ts, { passive: true })
+    el.addEventListener('touchmove', tm, { passive: false })
+    el.addEventListener('touchend', end)
+    el.addEventListener('touchcancel', end)
+    el.addEventListener('mousedown', md)
+    window.addEventListener('mousemove', mm)
+    window.addEventListener('mouseup', end)
+    return () => {
+      el.removeEventListener('touchstart', ts); el.removeEventListener('touchmove', tm)
+      el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end)
+      el.removeEventListener('mousedown', md); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', end)
+      g.current.y = null
+    }
+  }, [ref, enabled, onRefresh])
+  return { pull, busy }
+}
+
+function PullIndicator({ pull, busy }) {
+  if (!pull && !busy) return null
+  const ready = pull >= PULL_GO
+  return (
+    <div className="ka-ptr" style={{ height: pull }} aria-live="polite">
+      <span className={`ka-ptr-ico${busy ? ' spin' : ''}`} style={busy ? undefined : { transform: `rotate(${pull * 3}deg)`, opacity: Math.min(1, pull / PULL_GO) }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5" /></svg>
+      </span>
+      <small>{busy ? 'Actualizando…' : ready ? 'Suelta para actualizar' : 'Desliza para actualizar'}</small>
+    </div>
+  )
+}
+
 function Home({ s, account, onOpen, hot }) {
   const list = assigned(s, account.name)
   const pending = list.filter((m) => !m.driverCheck)
@@ -142,52 +207,12 @@ function Home({ s, account, onOpen, hot }) {
 function Scanner({ s, driver, code, scanned, onScan, onBack, onFinish }) {
   const m = s.manifests.find((x) => x.code === code)
   const [manual, setManual] = useState('')
-  const [cam, setCam] = useState(null) // null | 'on' | mensaje de error
   const [details, setDetails] = useState(false)
-  const video = useRef(null)
   const total = m?.shipmentCodes.length || 0
   const n = scanned.length
 
-  // Cámara real (celulares con BarcodeDetector); en la computadora se escanea con el panel de la derecha
-  useEffect(() => {
-    if (cam !== 'on') return
-    let stream, stop = false
-    const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then((st) => {
-      stream = st
-      if (!video.current) return
-      video.current.srcObject = st
-      video.current.play()
-      const loop = async () => {
-        if (stop) return
-        try { const r = await detector.detect(video.current); if (r[0]) onScan(r[0].rawValue) } catch { /* cuadro sin QR */ }
-        setTimeout(loop, 350)
-      }
-      loop()
-    }).catch(() => setCam('No se pudo abrir la cámara'))
-    return () => { stop = true; stream?.getTracks().forEach((t) => t.stop()) }
-  }, [cam])
-
-  // En el APK: lector de QR nativo (Google ML Kit), un paquete por toque
-  const nativeScan = async () => {
-    try {
-      const { BarcodeScanner, BarcodeFormat } = await import('@capacitor-mlkit/barcode-scanning')
-      const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable()
-      if (!available) {
-        setCam('Preparando el lector de QR… vuelve a tocar en unos segundos')
-        await BarcodeScanner.installGoogleBarcodeScannerModule()
-        return
-      }
-      setCam(null)
-      const { barcodes } = await BarcodeScanner.scan({ formats: [BarcodeFormat.QrCode] })
-      if (barcodes[0]?.rawValue) onScan(barcodes[0].rawValue)
-    } catch (e) {
-      if (!/cancel/i.test(e?.message || '')) setCam('No se pudo abrir la cámara')
-    }
-  }
-
   if (!m) return <div className="ka-home"><p>El manifiesto ya no está disponible.</p><button className="ka-btn" onClick={onBack}>Volver</button></div>
-  const canCam = !NATIVE && 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia
+  // La cámara se abre con el botón central de la barra de abajo; aquí se ve el avance
   return (
     <div className="ka-scan">
       <div className="ka-count">
@@ -195,17 +220,6 @@ function Scanner({ s, driver, code, scanned, onScan, onBack, onFinish }) {
         <small>encomiendas escaneadas</small>
         <div className="ka-bar"><i style={{ width: `${total ? Math.min(100, (n / total) * 100) : 0}%` }} /></div>
       </div>
-      <div className="ka-view">
-        {cam === 'on' ? <video ref={video} playsInline muted /> : (
-          <div className="ka-view-ph">
-            <span className="ka-line" />
-            <p>{typeof cam === 'string' && cam !== 'on' ? cam : NATIVE ? 'Toca «Escanear QR» y apunta al QR del paquete' : canCam ? 'Apunta al QR del paquete' : 'Escanea con el panel de la derecha o ingresa el código'}</p>
-          </div>
-        )}
-        <span className="ka-corner tl" /><span className="ka-corner tr" /><span className="ka-corner bl" /><span className="ka-corner br" />
-      </div>
-      {NATIVE && <button className="ka-btn ghost" onClick={nativeScan}>Escanear QR</button>}
-      {canCam && cam !== 'on' && <button className="ka-btn ghost" onClick={() => setCam('on')}>Activar cámara</button>}
       <form className="ka-manual" onSubmit={(e) => { e.preventDefault(); if (manual.trim()) { onScan(manual); setManual('') } }}>
         <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="Código de la encomienda" />
         <button>OK</button>
@@ -218,7 +232,8 @@ function Scanner({ s, driver, code, scanned, onScan, onBack, onFinish }) {
 }
 
 // Lector del botón central (web). En el APK se usa directamente el lector nativo.
-function QuickScan({ onScan, onClose, flash }) {
+// progress: dentro de un manifiesto, { code, n, total } para ver el avance mientras se escanea
+function QuickScan({ onScan, onClose, flash, progress }) {
   const video = useRef(null)
   const last = useRef({ v: '', at: 0 })
   const [manual, setManual] = useState('')
@@ -256,10 +271,15 @@ function QuickScan({ onScan, onClose, flash }) {
         )}
         <span className="ka-corner tl" /><span className="ka-corner tr" /><span className="ka-corner bl" /><span className="ka-corner br" />
       </div>
-      <p className="ka-qs-hint">Apunta al QR de una encomienda para sumarla a su manifiesto, o al QR del manifiesto para abrirlo.</p>
+      {progress ? (
+        <div className="ka-qs-prog">
+          <span><b>{progress.n}</b> / {progress.total} encomiendas escaneadas</span>
+          <i><em style={{ width: `${progress.total ? Math.min(100, (progress.n / progress.total) * 100) : 0}%` }} /></i>
+        </div>
+      ) : <p className="ka-qs-hint">Apunta al QR de una encomienda para sumarla a su manifiesto, o al QR del manifiesto para abrirlo.</p>}
       {flash && <div className={`ka-qs-last ${flash.kind}`}>{flash.text}</div>}
       <form className="ka-manual" onSubmit={(e) => { e.preventDefault(); if (manual.trim()) { onScan(manual); setManual('') } }}>
-        <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="Código de encomienda o manifiesto" />
+        <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder={progress ? 'Código de la encomienda' : 'Código de encomienda o manifiesto'} />
         <button>OK</button>
       </form>
       <button className="ka-btn" onClick={onClose}>Listo</button>
@@ -462,6 +482,15 @@ export default function KargoApp({ standalone = false }) {
   }
   const startQuick = () => { setMenu(false); if (NATIVE) nativeQuick(); else setQuick(true) }
 
+  // Tablero: deslizar hacia abajo para actualizar los manifiestos
+  const screenRef = useRef(null)
+  const refreshFn = useRef(null)
+  refreshFn.current = async () => {
+    try { await reloadData(); notify('ok', 'Tablero actualizado') } catch (e) { notify('bad', e.message || 'No se pudo actualizar') }
+  }
+  const [refresh] = useState(() => () => refreshFn.current())
+  const { pull, busy: refreshing } = usePullRefresh(screenRef, !!driver && !open && view === 'home' && !menu && !quick, refresh)
+
   const hm = clock.toTimeString().slice(0, 5)
   const ships = m ? s.shipments.filter((x) => m.shipmentCodes.includes(x.code)) : []
   const pendingMine = driver ? assigned(s, driver).filter((x) => !x.driverCheck) : []
@@ -473,15 +502,17 @@ export default function KargoApp({ standalone = false }) {
         <div className={`ka-phone${driver && !open && view === 'home' ? ' is-home' : ''}${driver ? ' has-nav' : ''}`}>
           <div className="ka-notch" />
           <div className="ka-status"><span>{hm}</span><span>▮▮▮ 5G ▭</span></div>
-          <div className="ka-appbar">
-            {open ? (
+          {/* Sin manifiesto abierto la barra queda vacía (el logo solo se ve en el Menú) */}
+          <div className={`ka-appbar${open ? '' : ' empty'}`}>
+            {open && (
               <div className="ka-appbar-t">
                 <button className="ka-back" onClick={closeManifest} aria-label="Volver al inicio">‹</button>
                 {m && <div><b>{m.code}</b><small>{cityName(s, m.originCityId)} → {cityName(s, m.destCityId)}</small></div>}
               </div>
-            ) : <span className="ka-logo">kupos<small>.cl</small></span>}
+            )}
           </div>
-          <div className="ka-screen">
+          <div className="ka-screen" ref={screenRef}>
+            <PullIndicator pull={pull} busy={refreshing} />
             {!driver ? <Login s={s} onLogin={login} standalone={standalone} />
               : open ? <Scanner s={s} driver={driver} code={open} scanned={scanned} onScan={scan} onBack={closeManifest} onFinish={finish} />
                 : view === 'settings' ? <Settings prefs={prefs} setPrefs={setPrefs} account={account} roleName={roleOf(account.id)} />
@@ -502,7 +533,8 @@ export default function KargoApp({ standalone = false }) {
               </button>
             </nav>
           )}
-          {quick && driver && <QuickScan onScan={centerScan} onClose={() => setQuick(false)} flash={flash} />}
+          {quick && driver && <QuickScan onScan={centerScan} onClose={() => setQuick(false)} flash={flash}
+            progress={m ? { code: m.code, n: scanned.length, total: m.shipmentCodes.length } : null} />}
           {menu && driver && <Menu account={account} roleName={roleOf(account.id)} onSettings={openSettings} onLogout={logout} onClose={() => setMenu(false)} />}
           {flash && <div className={`ka-flash ${flash.kind}`}>{flash.text}</div>}
           {alert && (

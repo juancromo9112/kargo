@@ -148,6 +148,21 @@ export async function loadRemote() {
   }
 }
 
+/** Vuelve a traer los datos (kargo app: deslizar hacia abajo para actualizar).
+    Con servidor los descarga de nuevo; en práctica local los relee del almacenamiento. */
+export async function reloadData() {
+  if (remote) {
+    if (saving) await saving.catch(() => {})
+    await loadRemote()
+    if (state.remote?.status === 'error') throw new Error(state.remote.error || 'No se pudo actualizar')
+    return
+  }
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) { state = migrate(JSON.parse(raw)); emit() }
+  } catch (e) { /* sin almacenamiento */ }
+}
+
 async function pushRemote() {
   if (saving) { dirty = true; return }
   dirty = false

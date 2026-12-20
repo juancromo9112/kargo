@@ -86,7 +86,7 @@ function useCrud(collection, module, label, savedMsg) {
 export const ACCOUNT_DEFAULTS = {
   timezone: 'Lima (-05:00)', currency: 'PEN - Peruvian Sol', dateFormat: 'DD/MM/YYYY (15/03/2024)', timeFormat: '24 Hour (23:59)',
   language: 'Español', status: 'Active', invoiceProvider: 'Facto', boletaNcDays: 5, facturaNcDays: 3,
-  operatorName: 'EMPRESA DEMO DE TRANSPORTES SAC', ruc: '20000000001', address: 'Av. Ejemplo 123, Chimbote', phone: '', mtc: '',
+  operatorName: 'KUPOS PERU SAC', ruc: '20000000001', address: 'Av. Ejemplo 123, Chimbote', phone: '', mtc: '',
   officeCopies: 1, porPagarCopies: 0, manifestHH: '', manifestMM: '',
   securityCodeByEmail: false, securityCodeOnEntry: true, skipBusPlate: false, skipCrew: false
 }

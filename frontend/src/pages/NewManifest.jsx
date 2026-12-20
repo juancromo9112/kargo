@@ -303,18 +303,20 @@ export default function NewManifest() {
     <>
       <PageHeader title="Nuevo Manifiesto" />
       <Card>
-        <div className="mtype">
-          <button type="button" className={type === 'Bus' ? 'on' : ''} onClick={() => setType('Bus')} aria-pressed={type === 'Bus'}>
-            <TypeIcon d={BUS_ICON} /><span><b>Bus</b><small>Servicio de Bus</small></span>
-          </button>
-          <button type="button" className={type === CAR ? 'on' : ''} onClick={() => setType(CAR)} aria-pressed={type === CAR}>
-            <TypeIcon d={CAR_ICON} /><span><b>{CAR}</b></span>
-          </button>
+      <div className="mtype-row">
+        <div className="field">
+          <span>Tipo</span>
+          <div className="mtype compact" role="group" aria-label="Tipo de manifiesto">
+            <button type="button" className={type === 'Bus' ? 'on' : ''} onClick={() => setType('Bus')} aria-pressed={type === 'Bus'} title="Servicio de Bus">
+              <TypeIcon d={BUS_ICON} /><b>Bus</b>
+            </button>
+            <button type="button" className={type === CAR ? 'on' : ''} onClick={() => setType(CAR)} aria-pressed={type === CAR}>
+              <TypeIcon d={CAR_ICON} /><b>{CAR}</b>
+            </button>
+          </div>
         </div>
-      </Card>
       {type === CAR ? (
-        <form onSubmit={openCar}>
-          <Card title="Datos manifiestos">
+        <form className="mtype-form" onSubmit={openCar}>
             <div className="grid3">
               <Field label="Ciudad de Origen"><Select value={myCity} onChange={() => {}} options={cities} placeholder={null} disabled /></Field>
               <Field label="Ciudad de Destino"><Select value={carDest} onChange={setCarDest} options={cities.filter((c) => c.value !== myCity)} /></Field>
@@ -327,18 +329,17 @@ export default function NewManifest() {
               <Field label="Apellido del conductor"><input value={car.driverLast} onChange={(e) => setCar({ ...car, driverLast: e.target.value })} /></Field>
             </div>
             <div className="mtype-submit"><button className="btn red" type="submit">Creación de Manifiesto de Buses</button></div>
-          </Card>
         </form>
       ) : (
-      <Card title="Datos manifiestos">
-        <form className="filters" onSubmit={search}>
+        <form className="filters mtype-form" onSubmit={search}>
           <Field label="Ciudad de Origen"><Select value={origin} onChange={(v) => { setOrigin(v); setDest('') }} options={cities} placeholder={null} /></Field>
           <Field label="Ciudad de Destino"><Select value={dest} onChange={setDest} options={destCities} /></Field>
           <Field label="Fecha"><DateInput clearable={false} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           <button className="btn orange" type="submit" disabled={loading}>{loading ? 'Consultando konnect…' : 'Buscar'}</button>
         </form>
-      </Card>
       )}
+      </div>
+      </Card>
       <Card title="Manifiesto creado">
         <DataTable rows={mine} columns={[
           { label: 'Codigo', render: (m) => <button className="link" onClick={() => setDetail(m)}>{m.code}</button> },

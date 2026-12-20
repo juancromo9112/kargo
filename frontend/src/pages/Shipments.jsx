@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore, setState, getState, shipmentCode, split, money, branchName, takeCorrelative, uid, fmtDateTime, localYmd, can, upsertCustomers, findCustomer } from '../data/store.js'
 import { ID_TYPES } from '../data/seed.js'
 import { Card, Field, Select, Modal, toast, DateInput, cleanDoc } from '../components/ui.jsx'
@@ -123,7 +123,7 @@ const PersonBlock = ({ title, p, city, branch, address }) => (
   </>
 )
 
-export function Ticket({ shipment, onClose, title = 'Detalle del envío', primary = 'Imprimir', onPrimary }) {
+export function Ticket({ shipment, onClose, title = 'Detalle del envío', primary = 'Imprimir', onPrimary, width = 420 }) {
   const s = useStore()
   const co = { ...ACCOUNT_DEFAULTS, ...s.company }
   const sv = shipment.service || (shipment.serviceId && s.services.find((x) => x.id === shipment.serviceId))
@@ -134,7 +134,7 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
   const me = s.session
   const terms = String(s.terms.text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean)
   return (
-    <Modal width={420} footerCenter title={title} onClose={onClose} footer={<>
+    <Modal width={width} footerCenter title={title} onClose={onClose} footer={<>
       <button className="btn ghost" onClick={onClose}>Cerrar</button>
       <button className="btn orange" onClick={() => { window.print(); onPrimary?.() }}>{primary}</button>
     </>}>
@@ -208,12 +208,17 @@ export function GrtDoc({ shipment, onClose }) {
   const [serie, numero] = String(shipment.grtNumber || '').split('-')
   const qr = [company.ruc, '31', serie, numero, dmy(issued), plate, shipment.code].join('|')
   const carrier = String(company.operatorName || company.name || '').replace(/^EMPRESA DE TRANS(PORTES)?\s+/i, '')
+  // Ticketera de 80 mm: la hoja mide lo que mide la guía, así sale en una sola página (no en A4)
+  const ref = useRef(null)
+  const [pageMm, setPageMm] = useState(297)
+  useEffect(() => { const h = ref.current?.offsetHeight; if (h) setPageMm(Math.max(120, Math.ceil(h / 3.7795) + 10)) }, [shipment])
   return (
-    <Modal footerCenter title={`GRT ${shipment.grtNumber}`} onClose={onClose} footer={<>
+    <Modal footerCenter width={1300} title={`GRT ${shipment.grtNumber}`} onClose={onClose} footer={<>
       <button className="btn ghost" onClick={onClose}>Cerrar</button>
       <button className="btn red" onClick={() => window.print()}>Imprimir</button>
     </>}>
-      <div className="grt print-area">
+      <style>{`@media print { @page { size: 80mm ${pageMm}mm; margin: 3mm; } }`}</style>
+      <div className="grt print-area" ref={ref}>
         <div className="grt-box">
           <b>GUIA DE REMISIÓN PARA TRANSPORTISTA</b>
           <b>N º {shipment.grtNumber}</b>
@@ -695,7 +700,7 @@ export default function Shipments() {
         <ServiceModal originCityId={myBranch.cityId} destCityId={f.destCityId} serviceTypeId={f.serviceTypeId} current={f.service}
           onClose={() => setSvcModal(false)} onConfirm={(sv) => { set({ service: sv, serviceTypeId: f.serviceTypeId || sv.serviceTypeId || '' }); setSvcModal(false) }} />
       )}
-      {stage === 'receipt' && result && <Ticket title="Imprimir comprobante" shipment={result} onClose={afterReceipt} onPrimary={afterReceipt} />}
+      {stage === 'receipt' && result && <Ticket title="Imprimir comprobante" width={1300} shipment={result} onClose={afterReceipt} onPrimary={afterReceipt} />}
       {stage === 'grt-prompt' && result && (
         <Modal footerCenter width={710} title="Generar GRT" onClose={generateGrt} footer={<button className="btn red" onClick={generateGrt}>Generar GRT</button>}>
           <p className="big-code">{result.code}</p>

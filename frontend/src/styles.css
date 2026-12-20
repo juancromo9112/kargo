@@ -300,7 +300,7 @@ select:disabled { color: #999; background: #fafafa; }
 .mp-qr svg { width: 100%; height: 100%; display: block; }
 .mp-sign { text-align: center; border-top: 1px solid #555; padding-top: 3px; font-size: 12px; line-height: 1.3; display: flex; flex-direction: column; gap: 1px; }
 .mp-sign span { color: #444; }
-.mp-pageno { text-align: right; font-size: 11px; color: #777; margin: 0; }
+.mp-pageno { text-align: right; font-size: 11px; color: #777; margin: auto 0 0; padding-top: 8px; }
 @media print {
   .mp-page { break-after: page; page-break-after: always; }
   .mp-page:last-child { break-after: auto; page-break-after: auto; }
@@ -313,6 +313,8 @@ select:disabled { color: #999; background: #fafafa; }
   /* La cabecera y el pie del modal no ocupan espacio en la hoja */
   .modal:has(.mp) .modal-h, .modal:has(.mp) .modal-f { display: none; }
   .mp-page { padding: 0; }
+  /* Cada hoja ocupa el alto útil del A4 para que «Página n de N» quede en el margen inferior */
+  .print-area.mp:not(.ticket) .mp-page { display: flex; flex-direction: column; min-height: 276mm; box-sizing: border-box; }
   @page { size: A4; margin: 10mm; }
 }
 
@@ -418,7 +420,7 @@ select:disabled { color: #999; background: #fafafa; }
 .tot small { color: var(--muted); font-size: 11px; }
 .tot.hl { background: var(--red-soft); color: var(--red); }
 .ticket { font-size: 13px; }
-.ticket p { margin: 3px 0; }
+.ticket p { margin: 1px 0; }
 .ticket hr { border: 0; border-top: 1px dashed #ccc; margin: 8px 0; }
 .ticket .big { font-size: 16px; font-weight: 700; }
 .ticket h3 { text-align: center; }
@@ -882,6 +884,15 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .ka-mcard-top em.bad { color: #d93025; background: rgba(217,48,37,.1); }
 .ka-mroute { display: flex; align-items: center; gap: 10px; color: var(--orange); }
 .ka-mroute b { font-size: 19px; color: #1d1d1f; }
+.ka-ucard .ka-mroute b { font-size: 18px; }
+.ka-ucard .ka-mroute { margin-top: -11px; }
+.ka-ucard-head { display: flex; align-items: center; gap: 12px; }
+.ka-ucard-head > div:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ka-ucard-head .ka-mcard-top { gap: 6px; white-space: nowrap; }
+.ka-ucard-head .ka-mcard-top em { padding: 3px 7px; }
+.ka-ucard-num { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 58px; padding-left: 10px; border-left: 1px solid #ececf0; line-height: 1.15; }
+.ka-ucard-num b { font-size: 30px; font-weight: 800; color: var(--orange); line-height: 1; }
+.ka-ucard-num small { font-size: 10.5px; color: #6b6b73; }
 .ka-mbtn { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--orange); color: #fff; border-radius: 4px; padding: 12px; font-size: 14px; font-weight: 700; }
 .ka-mdone { display: flex; align-items: center; gap: 8px; background: rgba(30,142,62,.08); color: #1e8e3e; border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; }
 .ka-mdone.bad { background: rgba(217,48,37,.08); color: #d93025; }
@@ -1011,8 +1022,12 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 @media screen {
   .modal:has(.print-area.mp) .modal-b { background: #e6e6ea; padding: 24px; }
   .print-area.mp { display: flex; flex-direction: column; align-items: center; gap: 24px; }
-  .print-area.mp .mp-page { box-sizing: border-box; width: 210mm; max-width: 100%; min-height: 297mm; padding: 10mm; background: #fff; box-shadow: 0 2px 10px #0003; }
+  .print-area.mp .mp-page { box-sizing: border-box; width: 210mm; max-width: 100%; min-height: 297mm; padding: 10mm; background: #fff; box-shadow: 0 2px 10px #0003; display: flex; flex-direction: column; }
   .print-area.mp .mp-page + .mp-page { border-top: 0; margin-top: 0; }
+  /* Comprobante y GRT: tira de ticketera de 80 mm (margen de 3 mm, como al imprimir) sobre el mismo fondo gris */
+  .print-area.ticket .mp-page { width: 80mm; min-height: 0; padding: 3mm; }
+  .modal:has(.grt) .modal-b { background: #e6e6ea; padding: 24px; }
+  .grt { box-sizing: border-box; width: 80mm; padding: 3mm; background: #fff; box-shadow: 0 2px 10px #0003; }
 }
 /* Detalles del manifiesto: más aire a los lados y un poco más alto */
 .modal:has(.md-info) { max-height: 94vh; }
@@ -1027,7 +1042,12 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .modal:has(.md-info) .md-items .tbl .badge { padding-top: 1px; padding-bottom: 1px; line-height: 1.4; }
 .modal:has(.md-info) .md-items .md-pdf { padding: 0; display: inline-flex; vertical-align: middle; }
 @media print {
-  .grt { width: 80mm; margin: 0; font-size: 11px; }
+  .grt { width: 74mm; margin: 0; font-size: 11px; padding: 0; box-shadow: none; }
+  /* El modal no recorta la guía ni agrega hojas */
+  .modal-bg:has(.grt) { position: absolute; display: block; padding: 0; background: none; }
+  .modal:has(.grt) { max-height: none; box-shadow: none; }
+  .modal:has(.grt) .modal-b { overflow: visible; padding: 0; background: none; }
+  .modal:has(.grt) .modal-h, .modal:has(.grt) .modal-f { display: none; }
   .grt-card, .grt-tbl, .grt-box { break-inside: avoid; }
   .grt-tbl th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
@@ -1045,7 +1065,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-stops .done .ka-stop-dot { background: #1e8e3e; border: 0; }
 .ka-stops .done.bad .ka-stop-dot { background: #d93025; }
 .ka-stop-t { flex: 1; min-width: 0; }
-.ka-stop-t b { display: block; font-size: 13.5px; }
+.ka-stop-t b { display: block; font-size: 12.5px; }
 .ka-stop-t small { display: block; font-size: 11.5px; color: #6b6b73; }
 .ka-stop-go { flex: none; display: inline-flex; align-items: center; gap: 4px; background: var(--orange); color: #fff; border-radius: 4px; padding: 6px 10px; font-size: 12px; font-weight: 700; }
 .ka-uhead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
@@ -1091,3 +1111,12 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .rm-inc.t-d em { color: #b7791f; }
 .rm-inc.t-s em { color: #1a73e8; }
 .rm-photo-big { width: 100%; border-radius: 6px; }
+/* Nuevo Manifiesto: tipo y filtros en la misma tarjeta */
+.mtype-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.mtype-row > .field { flex: none; }
+.mtype-form { flex: 1; min-width: 0; }
+.mtype.compact { display: inline-grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mtype.compact button { justify-content: center; }
+.mtype.compact button { min-height: 34px; padding: 0 12px; gap: 8px; align-items: center; white-space: nowrap; }
+.mtype.compact button svg { margin-top: 0; width: 18px; height: 18px; }
+.mtype.compact button b { font-size: 13px; font-weight: 600; }

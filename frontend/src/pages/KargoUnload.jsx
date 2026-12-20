@@ -52,9 +52,14 @@ export function UnloadCard({ s, m, onOpenStop, hot, cityName }) {
   const ck = m.driverCheck
   return (
     <div className={`ka-mcard ka-ucard${hot ? ' hot' : ''}`}>
-      <span className="ka-mcard-top"><span>{m.code}</span><em className="ok">Carga verificada</em></span>
-      <span className="ka-mroute"><b>{cityName(s, m.originCityId)}</b><svg width="40" height="12" viewBox="0 0 40 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="2.5" fill="currentColor" /><path d="M8 6h26" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3" /><path d="M32 2l5 4-5 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg><b>{cityName(s, m.destCityId)}</b></span>
-      <span className="ka-ucard-sub">{ck?.total || m.shipmentCodes.length} encomiendas cargadas · {stopsOf(s, m).length === 1 ? '1 parada' : `${stopsOf(s, m).length} paradas`}</span>
+      <div className="ka-ucard-head">
+        <div>
+          <span className="ka-mcard-top"><span>{m.code}</span></span>
+          <span className="ka-mroute"><b>{cityName(s, m.originCityId)}</b><svg width="40" height="12" viewBox="0 0 40 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="2.5" fill="currentColor" /><path d="M8 6h26" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3" /><path d="M32 2l5 4-5 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg><b>{cityName(s, m.destCityId)}</b></span>        </div>
+        <div className="ka-ucard-num">
+          <b>{ck?.total || m.shipmentCodes.length}</b>
+          <small>{(ck?.total || m.shipmentCodes.length) === 1 ? 'encomienda' : 'encomiendas'}</small>        </div>
+      </div>
       <ul className="ka-stops">
         {stopsOf(s, m).map((st) => {
           const u = unloadOf(m, st.branchId)

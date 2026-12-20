@@ -67,12 +67,14 @@ export default function Dashboard() {
   // Indicadores rápidos (como antes)
   const inWarehouse = s.shipments.filter((x) => x.destBranchId === me.branchId && x.status === 'Destino')
   const pending = s.shipments.filter((x) => x.originBranchId === me.branchId && x.status === 'Origen' && !x.manifestCode)
-  const incoming = s.manifests.filter((m) => m.status === 'En ruta' && m.destCityId === s.branches.find((b) => b.id === me.branchId)?.cityId)
+  // Manifiestos en ruta que traen encomiendas hacia mi agencia (lo que veré en Recepción)
+  const toMe = new Set(s.shipments.filter((x) => x.destBranchId === me.branchId).map((x) => x.code))
+  const incoming = s.manifests.filter((m) => m.status === 'En ruta' && m.shipmentCodes.some((c) => toMe.has(c)))
   const mineToday = s.shipments.filter((x) => x.originBranchId === me.branchId && sameDay(x.createdAt, localYmd()) && x.status !== 'Anulado')
   const kpis = [
     { label: 'Envíos de hoy', value: mineToday.length, sub: money(mineToday.reduce((a, x) => a + x.total, 0)), to: '/inventory' },
     { label: 'Por manifestar', value: pending.length, sub: 'en origen sin manifiesto', to: '/new-manifest' },
-    { label: 'Manifiestos por llegar', value: incoming.length, sub: 'en ruta a tu ciudad', to: '/receipt-manifest' },
+    { label: 'Manifiestos por llegar', value: incoming.length, sub: 'con encomiendas para tu agencia', to: '/receipt-manifest' },
     { label: 'En depósito', value: inWarehouse.length, sub: 'listos para entregar', to: '/warehouse' }
   ]
 
@@ -88,40 +90,47 @@ export default function Dashboard() {
           <Link key={k.label} to={k.to} className="kpi"><span className="muted">{k.label}</span><strong>{k.value}</strong><small>{k.sub}</small></Link>
         ))}
       </div>
-      <div className="dash-cols three">
-        <section className="card cs">
-          <h3 className="cs-title">Resumen de Caja</h3>
-          <div className="cs-dash" />
-          <dl className="cs-info">
-            <dt>Sucursal:</dt><dd>{branchName(s, me.branchId)}</dd>
-            <dt>Usuario:</dt><dd>{me.name}</dd>
-            <dt>Fecha:</dt><dd>{ddmmyyyy(day)}</dd>
-            <dt>Apertura:</dt><dd>{ops.length ? `${ddmmyyyy(day)} ${hour(ops[0])}` : '-'}</dd>
-            <dt>Cierre:</dt><dd>{!ops.length ? '-' : isToday ? 'Caja abierta' : `${ddmmyyyy(day)} ${hour(ops[ops.length - 1])}`}</dd>
-          </dl>
-
-          <h4 className="cs-sec">A. Ingresos por envíos creados (Pagados en Origen)</h4>
-          <Line label="Envíos Procesados" n={active.length} strong />
-          {types.map((t) => <Line key={t} label={t} n={A[t].n} amount={A[t].amount} />)}
-          <Line label="Sub Total" amount={subA} strong />
-
-          <h4 className="cs-sec">B. Ingresos por cobros en destino</h4>
-          <Line label="Envíos Entregados" n={delivered.length} strong />
-          {types.filter((t) => t !== 'Por pagar').map((t) => <Line key={t} label={t} n={B[t].n} amount={B[t].amount} />)}
-          <Line label="Sub Total" amount={subB} strong />
-
-          <h4 className="cs-sec">C. Totales consolidados del sistema</h4>
-          {types.map((t) => <Line key={t} label={`Total Esperado ${t}`} n={C[t].n} amount={C[t].amount} />)}
-
-          <h4 className="cs-sec">D. Cancelaciones</h4>
-          <Line label="Cancelación" n={cancelled.length} amount={cancelTotal} />
-
-          <div className="cs-totals">
-            <Line label="Monto total de transacciones" amount={subA + subB} strong />
-            <Line label="Total a depositar (efectivo)" amount={C.Efectivo?.amount || 0} strong />
+      <section className="card cs cs-wide">
+        <h3 className="cs-title">Resumen de Caja</h3>
+        <div className="cs-dash" />
+        <div className="cs-cols">
+          <div className="cs-col">
+            <h4 className="cs-sec">Caja</h4>
+            <dl className="cs-info">
+              <dt>Sucursal:</dt><dd>{branchName(s, me.branchId)}</dd>
+              <dt>Usuario:</dt><dd>{me.name}</dd>
+              <dt>Fecha:</dt><dd>{ddmmyyyy(day)}</dd>
+              <dt>Apertura:</dt><dd>{ops.length ? `${ddmmyyyy(day)} ${hour(ops[0])}` : '-'}</dd>
+              <dt>Cierre:</dt><dd>{!ops.length ? '-' : isToday ? 'Caja abierta' : `${ddmmyyyy(day)} ${hour(ops[ops.length - 1])}`}</dd>
+            </dl>
           </div>
-        </section>
-
+          <div className="cs-col">
+            <h4 className="cs-sec">A. Ingresos por envíos creados (Pagados en Origen)</h4>
+            <Line label="Envíos Procesados" n={active.length} strong />
+            {types.map((t) => <Line key={t} label={t} n={A[t].n} amount={A[t].amount} />)}
+            <Line label="Sub Total" amount={subA} strong />
+          </div>
+          <div className="cs-col">
+            <h4 className="cs-sec">B. Ingresos por cobros en destino</h4>
+            <Line label="Envíos Entregados" n={delivered.length} strong />
+            {types.filter((t) => t !== 'Por pagar').map((t) => <Line key={t} label={t} n={B[t].n} amount={B[t].amount} />)}
+            <Line label="Sub Total" amount={subB} strong />
+          </div>
+          <div className="cs-col">
+            <h4 className="cs-sec">C. Totales consolidados del sistema (Total Esperado)</h4>
+            {types.map((t) => <Line key={t} label={t} n={C[t].n} amount={C[t].amount} />)}
+          </div>
+          <div className="cs-col">
+            <h4 className="cs-sec">D. Cancelaciones</h4>
+            <Line label="Cancelación" n={cancelled.length} amount={cancelTotal} />
+            <div className="cs-totals">
+              <Line label="Monto total de transacciones" amount={subA + subB} strong />
+              <Line label="Total a depositar (efectivo)" amount={C.Efectivo?.amount || 0} strong />
+            </div>
+          </div>
+        </div>
+      </section>
+      <div className="dash-cols two">
         <section className="card ag">
           <div className="ag-h">
             <h3>Encomiendas por agencia</h3>

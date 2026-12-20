@@ -11,8 +11,6 @@ const RmIco = ({ d, size = 13 }) => <svg width={size} height={size} viewBox="0 0
 export default function ReceiptManifest() {
   const s = useStore()
   const me = s.session
-  const isAdmin = s.roles.find((r) => r.id === me.roleId)?.name === 'Admin'
-  const myCity = s.branches.find((b) => b.id === me.branchId).cityId
   const [q, setQ] = useState('')
   const [applied, setApplied] = useState('')
   const [open, setOpen] = useState(null)
@@ -21,10 +19,14 @@ export default function ReceiptManifest() {
   const [printing, setPrinting] = useState(null)
   const city = (id) => s.cities.find((c) => c.id === id)?.name
 
-  const rows = s.manifests.filter((m) => m.status !== 'Anulado' && (isAdmin || m.destCityId === myCity) &&
+  // Un manifiesto se ve y se recibe si trae encomiendas hacia mi agencia; cada agencia recibe solo las suyas
+  const destOf = new Map(s.shipments.map((x) => [x.code, x.destBranchId]))
+  const mine = (m) => m.shipmentCodes.filter((c) => destOf.get(c) === me.branchId)
+  const minePending = (m) => mine(m).filter((c) => !(m.receivedCodes || []).includes(c))
+  const rows = s.manifests.filter((m) => m.status !== 'Anulado' && mine(m).length > 0 &&
     (!applied || m.code.toLowerCase().includes(applied.toLowerCase())))
 
-  const pending = open ? open.shipmentCodes.filter((c) => !(open.receivedCodes || []).includes(c)) : []
+  const pending = open ? minePending(open) : []
 
   const start = (m) => {
     if (m.status === 'Creado') { toast('El manifiesto aún no fue despachado desde origen', 'err'); return }
@@ -35,14 +37,18 @@ export default function ReceiptManifest() {
   const receive = () => {
     if (!checked.length) { toast('Marca las encomiendas que llegaron físicamente', 'err'); return }
     const st = getState()
-    const received = [...(open.receivedCodes || []), ...checked]
+    const cur = st.manifests.find((m) => m.code === open.code) || open
+    const received = [...new Set([...(cur.receivedCodes || []), ...checked])]
     const complete = received.length === open.shipmentCodes.length
     const now = new Date().toISOString()
     setState({
       manifests: st.manifests.map((m) => m.code === open.code ? { ...m, receivedCodes: received, receivedAt: now, status: complete ? 'Recibido' : 'Recibido parcial' } : m),
       shipments: st.shipments.map((x) => checked.includes(x.code) ? { ...x, status: 'Destino', receivedAt: now } : x)
     }, { module: 'Recepción', action: complete ? 'Manifiesto recibido' : 'Manifiesto recibido parcialmente', record: `Manifest(${open.code})`, after: `recibidas: ${received.length}/${open.shipmentCodes.length}` })
-    toast(complete ? `Manifiesto ${open.code} recibido completo` : `Recepción parcial: faltan ${open.shipmentCodes.length - received.length}`)
+    const mineLeft = mine(open).filter((c) => !received.includes(c)).length
+    toast(complete ? `Manifiesto ${open.code} recibido completo`
+      : mineLeft ? `Recepción parcial: ${mineLeft === 1 ? 'falta 1' : `faltan ${mineLeft}`} de tu agencia`
+      : `Recibiste todas las encomiendas de tu agencia; el resto (${open.shipmentCodes.length - received.length}) es de otras agencias`)
     setOpen(null)
   }
 
@@ -64,15 +70,15 @@ export default function ReceiptManifest() {
           { label: 'Conductor1', key: 'driver1' },
           { label: 'Conductor2', key: 'driver2' },
           { label: 'Vehículo', key: 'vehicle' },
-          { label: 'Cant', render: (m) => m.shipmentCodes.length },
+          { label: 'Cant', render: (m) => <span title={`${mine(m).length} para tu agencia de ${m.shipmentCodes.length} en el manifiesto`}>{mine(m).length}{mine(m).length !== m.shipmentCodes.length && <small className="muted"> / {m.shipmentCodes.length}</small>}</span> },
           { label: 'Estado', render: (m) => <Badge>{m.status}</Badge> },
           { label: 'Destino', render: (m) => city(m.destCityId) },
           { label: 'Fecha De Entrega', render: (m) => fmtDate(m.receivedAt) },
           { label: 'Acciones', render: (m) => {
-            const done = m.status === 'Recibido'
+            const done = minePending(m).length === 0
             return (
               <span className="rm-actions">
-                <button className="btn orange xs" disabled={done} onClick={() => start(m)} title={done ? 'Manifiesto ya recibido' : 'Recepcionar manifiesto'} aria-label="Recepcionar manifiesto"><RmIco d={CHECK} /></button>
+                <button className="btn orange xs" disabled={done} onClick={() => start(m)} title={done ? 'Ya recibiste las encomiendas de tu agencia' : 'Recepcionar manifiesto'} aria-label="Recepcionar manifiesto"><RmIco d={CHECK} /></button>
                 <button className="btn orange xs" onClick={() => setPrinting(m)} title="Imprimir manifiesto" aria-label="Imprimir manifiesto"><RmIco d={PRINT} /></button>
               </span>
             )
@@ -83,7 +89,7 @@ export default function ReceiptManifest() {
       {open && (() => {
         const ships = s.shipments.filter((x) => pending.includes(x.code))
         const originBranch = s.branches.find((b) => b.id === open.originBranchId)
-        const destBranch = s.branches.find((b) => b.id === ships[0]?.destBranchId) || s.branches.find((b) => b.cityId === open.destCityId)
+        const destBranch = s.branches.find((b) => b.id === me.branchId)
         const where = (cityId, b) => `${city(cityId) || '-'} | ${b?.name || '-'}`
         const items = ships.flatMap((x) => x.items.map((i, n) => ({ x, i, code: `${x.code}-${String(n + 1).padStart(2, '0')}` })))
         const nItems = items.filter((r) => checked.includes(r.x.code)).length

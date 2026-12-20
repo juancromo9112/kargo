@@ -35,7 +35,7 @@ export default function ControlTower() {
           {tab === 'Envíos' && <Field label="Sucursal de destino"><Select value={f.branch} onChange={(v) => setF({ ...f, branch: v })} options={s.branches.map((b) => ({ value: b.id, label: b.name }))} placeholder="Todas" /></Field>}
           <Field label="Desde la fecha"><input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
           <Field label="Hasta la fecha"><input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
-          <button className="btn red" type="submit">Buscar</button>
+          <button className="btn orange" type="submit">Buscar</button>
         </form>
       </Card>
       {tab === 'Envíos' ? (

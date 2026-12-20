@@ -3,6 +3,7 @@ import { useStore, setState, getState, shipmentCode, split, money, branchName, t
 import { ID_TYPES } from '../data/seed.js'
 import { Card, Field, Select, Modal, toast } from '../components/ui.jsx'
 import { ACCOUNT_DEFAULTS } from './Admin.jsx'
+import { Qr } from '../components/ManifestPrint.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel } from '../data/konnect.js'
 
 /*
@@ -78,7 +79,8 @@ const SecIcon = ({ name, size = 16 }) => (
    términos y quién imprime) y la 2.ª con el resumen de artículos y total. */
 const fmtNow = () => new Date().toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).replace(',', '').replace(/\s?([ap])\.?\s?m\.?/i, (_, x) => ` ${x.toUpperCase()}M`)
 
-function TicketHead({ co, shipment, s }) {
+// children: datos que van entre el código y la Descripción (solo en la hoja 1)
+function TicketHead({ co, shipment, children }) {
   const t = split(shipment.total)
   const rows = [...shipment.items.map((i) => ({ k: i.id, name: i.desc, qty: i.qty, rate: split(i.price).gravada })),
     ...(shipment.homeCharge > 0 ? [{ k: 'home', name: 'Entrega a domicilio', qty: 1, rate: split(shipment.homeCharge).gravada }] : [])]
@@ -87,6 +89,7 @@ function TicketHead({ co, shipment, s }) {
     {co.ruc && <p className="c">RUC: {co.ruc}</p>}
     {co.address && <p className="c">Dirección: {co.address}</p>}
     <p className="c tk-code">{shipment.code}</p>
+    {children}
     <p className="tk-sec">Descripción</p>
     <table className="tk-items">
       <thead><tr><th>Producto</th><th>Cantidad</th><th>Tarifa</th></tr></thead>
@@ -100,12 +103,12 @@ function TicketHead({ co, shipment, s }) {
 const PersonBlock = ({ title, p, city, branch, address }) => (
   <>
     <p className="tk-sec">{title}</p>
-    <p>Nombre: {p.name}</p>
-    <p>{p.idType || 'Doc.'}: {p.doc}</p>
-    {p.phone && <p>Teléfono: {p.phone}</p>}
-    <p>Ciudad: {city || '-'}</p>
-    <p>Agencia: {branch?.name || '-'}</p>
-    <p>Dirección: {address || '-'}</p>
+    <p><b>Nombre:</b> {p.name}</p>
+    <p><b>{p.idType || 'Doc.'}:</b> {p.doc}</p>
+    {p.phone && <p><b>Teléfono:</b> {p.phone}</p>}
+    <p><b>Ciudad:</b> {city || '-'}</p>
+    <p><b>Agencia:</b> {branch?.name || '-'}</p>
+    <p><b>Dirección:</b> {address || '-'}</p>
   </>
 )
 
@@ -120,24 +123,27 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
   const me = s.session
   const terms = String(s.terms.text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean)
   return (
-    <Modal title={title} onClose={onClose} footer={<>
+    <Modal width={420} footerCenter title={title} onClose={onClose} footer={<>
       <button className="btn ghost" onClick={onClose}>Cerrar</button>
-      <button className="btn red" onClick={() => { window.print(); onPrimary?.() }}>{primary}</button>
+      <button className="btn orange" onClick={() => { window.print(); onPrimary?.() }}>{primary}</button>
     </>}>
+      {/* Ticketera térmica de 80 mm: la hoja impresa mide 80 mm de ancho (solo mientras el ticket está abierto) */}
+      <style>{'@media print { @page { size: 80mm 297mm; margin: 3mm; } }'}</style>
       <div className="ticket mp print-area">
         <section className="mp-page tk-page">
-          <TicketHead co={co} shipment={shipment} s={s} />
-          <hr />
-          <p>N° OT: {shipment.code}</p>
-          <p>Documento: {shipment.docNumber ? `${shipment.docType} ${shipment.docNumber}` : ''}</p>
-          <p>Tipo de pago: {shipment.paymentType}</p>
-          {!shipment.paid && <p>Cobro: en destino, al entregar la encomienda</p>}
-          {shipment.collectedAt && <p>Cobrado en destino: {fmtDateTime(shipment.collectedAt)} · {dest?.name}</p>}
-          {shipment.legacy && <p>Encomienda migrada de {shipment.legacy.operator || 'sistema anterior'}{shipment.legacy.issuedDoc && shipment.collectedAt ? ` · comprobante de origen ${shipment.legacy.issuedDoc}` : ''}</p>}
-          {shipment.billing && <p>{shipment.docType === 'Factura' ? 'Razón social' : 'Cliente'}: {shipment.billing.name} ({shipment.billing.idType} {shipment.billing.doc}){shipment.billing.address ? ` · ${shipment.billing.address}` : ''}</p>}
-          <p>Fecha de emisión: {fmtDateTime(shipment.createdAt)}</p>
-          <p>Cajero: {shipment.createdBy || '-'}</p>
-          {sv && <p>Servicio: {serviceLabel(s, sv)}{sv.date ? ` · ${sv.date.split('-').reverse().join('/')}` : ''} · {sv.time} · Bus {sv.bus || '-'} ({sv.plate || '-'})</p>}
+          <TicketHead co={co} shipment={shipment}>
+            <p>N° OT: {shipment.code}</p>
+            <p>Documento: {shipment.docNumber ? `${shipment.docType} ${shipment.docNumber}` : ''}</p>
+            <p>Tipo de pago: {shipment.paymentType}</p>
+            {!shipment.paid && <p>Cobro: en destino, al entregar la encomienda</p>}
+            {shipment.collectedAt && <p>Cobrado en destino: {fmtDateTime(shipment.collectedAt)} · {dest?.name}</p>}
+            {shipment.legacy && <p>Encomienda migrada de {shipment.legacy.operator || 'sistema anterior'}{shipment.legacy.issuedDoc && shipment.collectedAt ? ` · comprobante de origen ${shipment.legacy.issuedDoc}` : ''}</p>}
+            {shipment.billing && <p>{shipment.docType === 'Factura' ? 'Razón social' : 'Cliente'}: {shipment.billing.name} ({shipment.billing.idType} {shipment.billing.doc}){shipment.billing.address ? ` · ${shipment.billing.address}` : ''}</p>}
+            <p>Fecha de emisión: {fmtDateTime(shipment.createdAt)}</p>
+            <p>Cajero: {shipment.createdBy || '-'}</p>
+            {sv && <p>Servicio: {serviceLabel(s, sv)}{sv.date ? ` · ${sv.date.split('-').reverse().join('/')}` : ''} · {sv.time} · Bus {sv.bus || '-'} ({sv.plate || '-'})</p>}
+            <hr />
+          </TicketHead>
           <hr />
           <PersonBlock title="Datos del remitente:" p={shipment.sender} city={cityOf(origin)} branch={origin} address={shipment.sender.address} />
           {shipment.client && <p>Cliente: {shipment.client.name} ({shipment.client.idType} {shipment.client.doc})</p>}
@@ -148,7 +154,7 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
           {terms.length > 0 && <>
             <p className="tk-sec c">TÉRMINOS Y CONDICIONES</p>
             <div className="tk-terms">{terms.map((x, n) => <p key={n}>{x}</p>)}</div>
-            {s.terms.qr && <div className="qr" title="QR de términos y condiciones" />}
+            {s.terms.qr && <div className="tk-qr"><Qr text={shipment.code} size={96} /></div>}
             <hr />
           </>}
           <p>Usuario: {me?.name || '-'}</p>
@@ -156,7 +162,7 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
           <p>Agencia: {branchName(s, me?.branchId)}</p>
         </section>
         <section className="mp-page tk-page">
-          <TicketHead co={co} shipment={shipment} s={s} />
+          <TicketHead co={co} shipment={shipment} />
         </section>
       </div>
     </Modal>

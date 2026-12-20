@@ -51,8 +51,8 @@ export default function ReceiptManifest() {
       <PageHeader title="Recepción de Envíos" />
       <Card title="Buscar Manifiesto">
         <form className="filters" onSubmit={(e) => { e.preventDefault(); setApplied(q) }}>
-          <Field label="Codigo del Manifiesto"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ME001-0000000001" /></Field>
-          <button className="btn red" type="submit">Buscar</button>
+          <Field label="Codigo del Manifiesto"><input value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+          <button className="btn orange" type="submit">Buscar</button>
         </form>
       </Card>
       <Card>

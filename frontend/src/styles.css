@@ -201,7 +201,7 @@ code { background: #f1f1f3; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .pager { display: flex; justify-content: space-between; align-items: center; padding: 12px 4px 0; flex-wrap: wrap; gap: 10px; font-size: 12.5px; }
 .pager select { width: auto; min-height: 28px; padding: 2px 6px; }
 .pg { background: #fff; border: 1px solid var(--line); padding: 4px 10px; margin-left: -1px; font-size: 12.5px; }
-.pg.on { background: var(--red); border-color: var(--red); color: #fff; }
+.pg.on { background: var(--orange); border-color: var(--orange); color: #fff; }
 .pg:disabled { color: #bbb; cursor: default; }
 
 .switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; }
@@ -530,7 +530,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .spinner { width: 34px; height: 34px; border: 3px solid var(--red-soft); border-top-color: var(--red); border-radius: 50%; animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* Detalles del manifiesto */
-.md-info { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 32px; background: #f1f2fa; padding: 14px 32px; margin: -4px -18px 18px; font-size: 13px; color: #444; }
+.md-info { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 32px; padding: 6px 14px; margin: -4px 0 18px; font-size: 13px; color: #444; }
 .md-info p { margin: 0; line-height: 32px; }
 .md-items { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .md-items h3 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 12px 8px; font-size: 18px; color: #777; }
@@ -572,3 +572,13 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .inv .pager { padding: 16px 14px 0; }
 
 @media (max-width: 760px) { .md-info { grid-template-columns: 1fr; } }
+
+/* Ticket de 80 mm */
+.ticket { width: 80mm; max-width: 100%; margin: 0 auto; font-size: 12px; }
+.ticket .mp-page { padding: 4px 0 8px; }
+.ticket .tk-items { font-size: 11.5px; }
+.ticket p { word-break: break-word; }
+@media print {
+  .ticket { width: 74mm; margin: 0; }
+}
+.tk-qr { display: flex; justify-content: center; margin: 10px 0; }

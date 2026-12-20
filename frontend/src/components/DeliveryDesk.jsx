@@ -180,7 +180,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
       <Card>
         <form className="filters" onSubmit={(e) => { e.preventDefault(); setApplied(q.trim()) }}>
           <Field label="Buscar"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} /></Field>
-          <button className="btn red btn-icon-only" type="submit" aria-label="Buscar" title="Buscar">
+          <button className="btn orange btn-icon-only" type="submit" aria-label="Buscar" title="Buscar">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
           </button>
           {searchActions && <div className="search-actions">{searchActions}</div>}

@@ -108,7 +108,7 @@ export function ManifestDetail({ manifest, onClose }) {
         </div>
       }>
         <div className="md-info">
-          {cols.map((c, i) => <div key={i}>{c.map(([k, v]) => <p key={k}>{k}: {v}</p>)}</div>)}
+          {cols.map((c, i) => <div key={i}>{c.map(([k, v]) => <p key={k}><b>{k}:</b> {v}</p>)}</div>)}
         </div>
         <section className="md-items">
           <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d={BOX_ICON} /></svg> Artículos</h3>
@@ -313,7 +313,7 @@ export default function NewManifest() {
           <Field label="Ciudad de Origen"><Select value={origin} onChange={(v) => { setOrigin(v); setDest('') }} options={cities} placeholder={null} /></Field>
           <Field label="Ciudad de Destino"><Select value={dest} onChange={setDest} options={destCities} /></Field>
           <Field label="Fecha"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-          <button className="btn red" type="submit" disabled={loading}>{loading ? 'Consultando konnect…' : 'Buscar'}</button>
+          <button className="btn orange" type="submit" disabled={loading}>{loading ? 'Consultando konnect…' : 'Buscar'}</button>
         </form>
       </Card>
       )}

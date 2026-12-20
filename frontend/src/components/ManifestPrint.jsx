@@ -15,7 +15,7 @@ const num = (n) => (Math.round((+n || 0) * 100) / 100).toFixed(2)
 const PRINT = 'M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z'
 
 // QR real con el texto dado (el número de manifiesto)
-function Qr({ text, size = 84 }) {
+export function Qr({ text, size = 84 }) {
   const [svg, setSvg] = useState('')
   useEffect(() => {
     let alive = true
@@ -49,13 +49,13 @@ export default function ManifestPrint({ manifest: m, onClose }) {
   const bultos = (x) => x.items.reduce((a, i) => a + (+i.qty || 0), 0)
 
   return (
-    <Modal wide width={1140} title={`Detalles del manifiesto ${m.code}`} onClose={onClose}
+    <Modal wide width={1140} footerCenter title={`Detalles del manifiesto ${m.code}`} onClose={onClose}
       headerExtra={<button className="icon-btn mp-print" onClick={() => window.print()} title="Imprimir" aria-label="Imprimir">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PRINT} /></svg>
       </button>}
       footer={<>
         <button className="btn ghost" onClick={onClose}>Cerrar</button>
-        <button className="btn red" onClick={() => window.print()}>Imprimir{groups.length > 1 ? ` (${groups.length} páginas)` : ''}</button>
+        <button className="btn orange" onClick={() => window.print()}>Imprimir{groups.length > 1 ? ` (${groups.length} páginas)` : ''}</button>
       </>}>
       <div className="print-area mp">
         {groups.length === 0 && <p className="empty">El manifiesto no tiene encomiendas.</p>}

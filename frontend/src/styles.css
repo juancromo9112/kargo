@@ -582,3 +582,29 @@ textarea { resize: vertical; margin-bottom: 12px; }
   .ticket { width: 74mm; margin: 0; }
 }
 .tk-qr { display: flex; justify-content: center; margin: 10px 0; }
+
+/* Usuarios: botones de acción con relleno de su color */
+.row-actions.filled { gap: 6px; }
+.row-actions.filled .icon-action.edit { background: var(--orange); color: #fff; }
+.row-actions.filled .icon-action.edit:hover { background: #ec6f08; }
+.row-actions.filled .icon-action.delete { background: var(--red); color: #fff; }
+.row-actions.filled .icon-action.delete:hover { background: #f04d62; }
+.row-actions.filled .icon-action.delete:disabled { background: var(--red); }
+.row-actions.filled { align-items: center; }
+
+/* Series y Correlativos: tabla por grupo de impresoras */
+.sc-tbl th { color: #222; font-weight: 500; font-size: 12.5px; background: #fff; padding: 12px 10px; }
+.sc-tbl td { padding: 9px 10px; }
+.sc-tbl input, .sc-tbl select { min-height: 38px; background: #f5f6fb; border: 1px solid #e6e8f0; border-radius: 4px; }
+.sc-tbl input[readonly] { background: #f5f6fb; }
+.sc-tbl select:disabled { color: #b6b8c3; }
+.sc-tbl td:nth-child(1) input { min-width: 130px; }
+.sc-tbl td:nth-child(2) select { min-width: 190px; }
+.sc-tbl tr.sc-editing input:not([readonly]), .sc-tbl tr.sc-editing select:not(:disabled) { background: #fff; border-color: var(--orange); }
+.sc-tbl .icon-action.delete, .sc-tbl .icon-action.edit { color: #8a8fa3; }
+.sc-tbl tr.sc-editing .icon-action.edit { color: #1d9e52; }
+.sc-users { background: none; border: 0; padding: 0; color: #8a93b2; cursor: pointer; white-space: nowrap; }
+.sc-users:hover { color: var(--orange); text-decoration: underline; }
+.sc-note { font-size: 12px; margin: 12px 0 0; }
+.sc-users-bar { margin: -4px 0 8px; }
+.sc-users-list { max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; }

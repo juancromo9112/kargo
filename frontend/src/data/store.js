@@ -228,7 +228,10 @@ export const branchName = (s, id) => branchById(s, id)?.name || '-'
 // Siguiente correlativo de una serie: { serie: 'BB01', next: 15 } → 'BB01-15'
 export function takeCorrelative(s, branchId, docType) {
   const series = s.series.map((x) => ({ ...x }))
-  const row = series.find((x) => x.branchId === branchId && x.docType === docType && x.active)
+  // Series del grupo de impresoras del usuario conectado; si no está en ninguno, la de un grupo sin usuarios
+  const me = s.session?.id
+  const ok = series.filter((x) => x.branchId === branchId && x.docType === docType && x.active && !(x.end && x.next > x.end))
+  const row = ok.find((x) => me && (x.userIds || []).includes(me)) || ok.find((x) => !(x.userIds || []).length) || ok[0]
   if (!row) return { series, number: null }
   const number = docType === 'Manifiesto'
     ? `${row.serie}-${String(row.next).padStart(10, '0')}`

@@ -223,7 +223,7 @@ export function Users() {
           { label: 'Rol', render: (u) => s.roles.find((r) => r.id === u.roleId)?.name },
           { label: 'Agencia', render: (u) => branchName(s, u.branchId) },
           { label: 'Ciudad', render: (u) => s.cities.find((c) => c.id === s.branches.find((b) => b.id === u.branchId)?.cityId)?.name },
-          { label: 'Acciones', render: (u) => <span className="row-actions"><EditButton onClick={() => setEdit(u)} /><DeleteButton onClick={() => remove(u)} disabled={u.id === me.id || isLastAdmin(u)} title={u.id === me.id ? 'No puedes eliminar tu propio usuario' : isLastAdmin(u) ? 'Debe quedar al menos un Admin' : 'Eliminar'} /></span> }
+          { label: 'Acciones', render: (u) => <span className="row-actions filled"><EditButton onClick={() => setEdit(u)} /><DeleteButton onClick={() => remove(u)} disabled={u.id === me.id || isLastAdmin(u)} title={u.id === me.id ? 'No puedes eliminar tu propio usuario' : isLastAdmin(u) ? 'Debe quedar al menos un Admin' : 'Eliminar'} /></span> }
         ]} />
       </Card>
       {pwdUser && <ResetPasswordModal user={pwdUser} onClose={() => setPwdUser(null)} />}
@@ -267,7 +267,7 @@ export function Branches() {
           { label: 'Sucursal', key: 'name' }, { label: 'Estado', render: (b) => <Badge>{b.status}</Badge> },
           { label: 'Contacto Sucursal', render: (b) => b.contact || '-' }, { label: 'Correo Sucursal', render: (b) => b.email || '-' },
           { label: 'Direccion 1', key: 'address' }, { label: 'Ciudad', render: (b) => s.cities.find((c) => c.id === b.cityId)?.name },
-          { label: 'Acciones', render: (b) => <EditButton onClick={() => setEdit(b)} /> }
+          { label: 'Acciones', render: (b) => <span className="row-actions filled"><EditButton onClick={() => setEdit(b)} /></span> }
         ]} />
       </Card>
       {edit && <EditModal title={edit.id ? 'Editar sucursal' : 'Crear nueva sucursal'} value={edit} onClose={() => setEdit(null)} onSave={save} fields={[
@@ -302,7 +302,7 @@ export function Destinations() {
         <DataTable rows={[...s.cities].sort((a, b) => a.name.localeCompare(b.name))} columns={[
           { label: 'Nombre Del Destino', key: 'name' }, { label: 'Fuente', render: (c) => c.source ? <span className="konnect-tag">konnect</span> : 'kargo' }, { label: 'Región', key: 'region' }, { label: 'Estado', render: (c) => <Badge>{c.status}</Badge> },
           { label: 'Creado En', render: (c) => fmtDateTime(c.createdAt) }, { label: 'Actualizado En', render: (c) => fmtDateTime(c.updatedAt) },
-          { label: 'Acciones', render: (c) => <span className="row-actions"><EditButton onClick={() => setEdit(c)} /><button type="button" className={`btn xs ${c.status === 'Active' ? 'ghost danger' : 'red'}`} onClick={() => toggle(c)}>{c.status === 'Active' ? 'Inactivar' : 'Activar'}</button></span> }
+          { label: 'Acciones', render: (c) => <span className="row-actions filled"><EditButton onClick={() => setEdit(c)} /><button type="button" className={`btn xs ${c.status === 'Active' ? 'red' : 'orange'}`} onClick={() => toggle(c)}>{c.status === 'Active' ? 'Inactivar' : 'Activar'}</button></span> }
         ]} />
       </Card>
       {edit && <EditModal title={edit.id ? 'Editar destino' : 'Crear nuevo destino'} value={edit} onClose={() => setEdit(null)} onSave={save} fields={[

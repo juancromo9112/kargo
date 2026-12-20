@@ -311,6 +311,8 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
 
 export default function Shipments() {
   const s = useStore()
+  // Privilegio del rol (Configuración › Roles): si está marcado, no se muestra la columna «Precarga (opcional)»
+  const showPreload = !can(s, 'Hide Preload field in Shipment creation')
   const me = s.session
   const [f, setF] = useState(initial)
   const [errors, setErrors] = useState({})
@@ -544,17 +546,17 @@ export default function Shipments() {
         <Card>
           <div className="table-wrap">
             <table className="tbl items">
-              <thead><tr><th>N.°</th><th>Precarga (opcional)</th><th>Descripción *</th><th>Cant. *</th><th>Peso (kg)</th><th>Comentarios</th><th>Precio (S/.) *</th><th /></tr></thead>
+              <thead><tr><th>N.°</th>{showPreload && <th>Precarga (opcional)</th>}<th>Descripción *</th><th>Cant. *</th><th>Peso (kg)</th><th>Comentarios</th><th>Precio (S/.) *</th><th /></tr></thead>
               <tbody>
                 {items.map((i, n) => (
                   <tr key={i.id} className={errors[`item${n}`] ? 'row-err' : ''}>
                     <td>{n + 1}</td>
-                    <td>
+                    {showPreload && <td>
                       <Select value={i.preload} aria-label={`Precarga del artículo ${n + 1}`} placeholder="" options={PRELOADS.map((p) => p.name)} onChange={(v) => {
                         const p = PRELOADS.find((x) => x.name === v)
                         setItem(i.id, p ? { preload: p.name, desc: p.name, weight: p.weight, price: p.price } : { preload: '' })
                       }} />
-                    </td>
+                    </td>}
                     <td><input aria-label={`Descripción del artículo ${n + 1}`} value={i.desc} onChange={(e) => setItem(i.id, { desc: e.target.value })} /></td>
                     <td><input className="num" inputMode="numeric" value={i.qty} onChange={(e) => setItem(i.id, { qty: digits(e.target.value) })} /></td>
                     <td><input className="num" inputMode="decimal" value={i.weight} onChange={(e) => setItem(i.id, { weight: decimal(e.target.value) })} /></td>

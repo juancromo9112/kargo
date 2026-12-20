@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useStore, setState, getState, resetData, branchName, fmtDateTime, money, logout as endSession } from '../data/store.js'
+import { useStore, setState, getState, branchName, fmtDateTime, money, logout as endSession } from '../data/store.js'
 import { syncKonnect } from '../data/konnect.js'
-import { Badge, Modal, toast } from './ui.jsx'
+import { Badge, Modal } from './ui.jsx'
 
 // Menú lateral, en el mismo orden que kargo
 export const MENU = [
@@ -189,7 +189,6 @@ export default function Layout() {
                     <strong>{user.name}</strong>
                     <span className="muted">{role?.name} · {branchName(s, user.branchId)}</span>
                     <hr />
-                    <button className="pop-item" onClick={() => { if (confirm('¿Restablecer todos los datos de práctica?')) { resetData(); toast('Datos de práctica restablecidos') } setMenu(false) }}>Restablecer datos de práctica</button>
                     <button className="pop-item danger" onClick={logout}>Cerrar sesión</button>
                   </div>
                 )}

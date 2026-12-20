@@ -75,23 +75,24 @@ export function ManifestDetail({ manifest, onClose }) {
   }
 
   const travelDate = sv.date || m.travelDate || localYmd(new Date(m.date))
-  const left = [
+  // Tres columnas: vehículo, tripulación y viaje
+  const cols = [[
     ['Codigo del Manifiesto', m.code],
     isCar ? ['Tipo', CAR] : ['Servicio', `${serviceLabel(s, m.service, m.serviceId)}${typeName ? ` (${typeName})` : ''}`],
     ['N° Bus', isCar ? '-' : sv.bus || '-'],
     ['Permiso de Circulación N°', m.permit || '-'],
-    ['N° Matrícula', m.vehicle || sv.plate || '-'],
+    ['N° Matrícula', m.vehicle || sv.plate || '-']
+  ], [
     ['Conductor1', m.driver1 || '-'],
     ['Conductor2', m.driver2 || '-'],
-    ['Auxiliar', sv.aux || m.aux || '-']
-  ]
-  const right = [
-    ['Licencia del conductor', m.driverLicense || sv.driverLicense || '-'],
+    ['Auxiliar', sv.aux || m.aux || '-'],
+    ['Licencia del conductor', m.driverLicense || sv.driverLicense || '-']
+  ], [
     ['Origen', [city(m.originCityId), originBranch?.address].filter(Boolean).join(', ')],
     ['Destino', city(m.destCityId)],
     ['Fecha de salida', travelDate],
     ['Hora de salida', isCar ? '-' : hour12(sv.time)]
-  ]
+  ]]
   const allSel = ships.length > 0 && sel.length === ships.length
 
   return (
@@ -107,8 +108,7 @@ export function ManifestDetail({ manifest, onClose }) {
         </div>
       }>
         <div className="md-info">
-          <div>{left.map(([k, v]) => <p key={k}>{k}: {v}</p>)}</div>
-          <div>{right.map(([k, v]) => <p key={k}>{k}: {v}</p>)}</div>
+          {cols.map((c, i) => <div key={i}>{c.map(([k, v]) => <p key={k}>{k}: {v}</p>)}</div>)}
         </div>
         <section className="md-items">
           <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d={BOX_ICON} /></svg> Artículos</h3>

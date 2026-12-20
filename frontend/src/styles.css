@@ -530,7 +530,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .spinner { width: 34px; height: 34px; border: 3px solid var(--red-soft); border-top-color: var(--red); border-radius: 50%; animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* Detalles del manifiesto */
-.md-info { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; background: #f1f2fa; padding: 14px 32px; margin: -4px -18px 18px; font-size: 13px; color: #444; }
+.md-info { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 32px; background: #f1f2fa; padding: 14px 32px; margin: -4px -18px 18px; font-size: 13px; color: #444; }
 .md-info p { margin: 0; line-height: 32px; }
 .md-items { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .md-items h3 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 12px 8px; font-size: 18px; color: #777; }
@@ -570,3 +570,5 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .inv-ico { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .inv-ico svg { flex: none; color: #333; }
 .inv .pager { padding: 16px 14px 0; }
+
+@media (max-width: 760px) { .md-info { grid-template-columns: 1fr; } }

@@ -1212,7 +1212,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .inv-right .field:first-child { width: 160px; }
 
 /* kargo app · Tablero: pestañas subrayadas y tira de días */
-.ka-board-top { position: sticky; top: 0; z-index: 2; margin: -18px -16px 12px; background: #f6f6f7; box-shadow: 0 1px 0 #e6e6ea; }
+.ka-board-top { position: sticky; top: 0; z-index: 2; margin: -18px -16px 12px; background: #ededf0; }
 .ka-ltabs { display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border-bottom: 1px solid #e6e6ea; }
 .ka-ltabs button { position: relative; border: 0; background: none; font: inherit; font-size: 14.5px; font-weight: 500; color: #222; padding: 12px 4px 11px; cursor: pointer; white-space: nowrap; }
 .ka-ltabs button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #333; border-radius: 2px 2px 0 0; }

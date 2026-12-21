@@ -1207,3 +1207,5 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ct-filters .card-b { padding: 10px 18px 12px; }
 .ct-filters .filters { row-gap: 8px; }
 .ct-filters .filters .field, .ct-filters .filters > .btn { margin-bottom: 0; }
+.ct-list .card-b { padding-top: 1px; }
+.ct-list .tbl th { background: none; font-weight: 700; color: #1d1d1f; }

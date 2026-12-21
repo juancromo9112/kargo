@@ -341,7 +341,7 @@ export default function NewManifest() {
       )}
       </div>
       </Card>
-      <Card title="Manifiesto creado">
+      <Card title="Manifiesto creado" className="ct-list">
         <DataTable rows={mine} columns={[
           { label: 'Codigo', render: (m) => <button className="link" onClick={() => setDetail(m)}>{m.code}</button> },
           { label: 'Número De Servicio.', render: (m) => m.type === CAR ? '-' : serviceLabel(s, m.service, m.serviceId) },

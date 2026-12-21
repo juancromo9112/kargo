@@ -39,7 +39,7 @@ export default function ControlTower() {
         </form>
       </Card>
       {tab === 'Envíos' ? (
-        <Card title={`Envíos (${ships.length} Total)`}>
+        <Card title={`Envíos (${ships.length} Total)`} className="ct-list">
           <DataTable rows={ships} columns={[
             { label: 'Codigo', render: (x) => <button className="link" onClick={() => setView(x)}>{x.code}</button> },
             { label: 'Artículos', render: (x) => x.items.length },
@@ -54,7 +54,7 @@ export default function ControlTower() {
           ]} />
         </Card>
       ) : (
-        <Card title={`Manifiestos (${mans.length} Total)`}>
+        <Card title={`Manifiestos (${mans.length} Total)`} className="ct-list">
           <DataTable rows={mans} columns={[
             { label: 'Codigo', render: (m) => <button className="link" onClick={() => setMview(m)}>{m.code}</button> },
             { label: 'Ruta', render: (m) => `${city(m.originCityId)} → ${city(m.destCityId)}` },

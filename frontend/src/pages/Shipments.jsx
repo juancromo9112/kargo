@@ -474,6 +474,17 @@ export default function Shipments() {
     return null
   }
 
+  // Series que exige la GRT: la de GRT y, si aún no hay manifiesto abierto para ese servicio y destino, la de Manifiesto.
+  // Devuelve el mensaje de error, o null si están configuradas (sin ellas no se inventan códigos como «ME-<servicio>»)
+  const grtSeriesMissing = (st, sv, destBranchId = f.destBranchId) => {
+    if (!sv) return null
+    const destCityId = st.branches.find((b) => b.id === destBranchId)?.cityId
+    const open = st.manifests.some((x) => x.serviceId === sv.id && x.destCityId === destCityId && x.originBranchId === me.branchId && x.status === 'Creado')
+    const missing = [!takeCorrelative(st, me.branchId, 'GRT').number && 'GRT', !open && !takeCorrelative(st, me.branchId, 'Manifiesto').number && 'Manifiesto'].filter(Boolean)
+    if (!missing.length) return null
+    return `Tu agencia no tiene una serie ${missing.join(' ni de ')} activa asignada a tu usuario o a su grupo de impresoras. Configúrala en Configuración › Series y Correlativos.`
+  }
+
   const openServices = () => {
     if (!f.destCityId) { toast('Primero selecciona la ciudad de destino.', 'err'); return }
     setSvcModal(true)
@@ -482,6 +493,11 @@ export default function Shipments() {
   const save = () => {
     const v = validate()
     if (v) { setErrors(v.bad); toast(v.msg, 'err'); return }
+    // Con servicio se genera la GRT y se crea (o usa) el manifiesto: sin sus series no se crea el envío
+    if (withGrt) {
+      const miss = grtSeriesMissing(getState(), f.service)
+      if (miss) { toast(miss, 'err'); return }
+    }
     setErrors({})
     const porPagar = f.paymentType === 'Por pagar'
     const st = getState()
@@ -529,6 +545,8 @@ export default function Shipments() {
   const generateGrt = () => {
     const st = getState()
     const sv = result.service
+    const miss = grtSeriesMissing(st, sv, result.destBranchId)
+    if (miss) { toast(miss, 'err'); return }
     const destCityId = st.branches.find((b) => b.id === result.destBranchId)?.cityId
     const g = takeCorrelative(st, me.branchId, 'GRT')
     let series = g.series

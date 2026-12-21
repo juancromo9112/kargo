@@ -554,7 +554,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 /* Inventario (estilo del sistema real) */
 .inv { padding: 26px 26px 20px; }
 .inv-filters { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; align-items: flex-end; border: 1px solid var(--line); border-radius: 4px; padding: 18px 16px 4px; }
-.inv-search { display: flex; gap: 16px; align-items: flex-end; flex: 1 1 420px; max-width: 520px; }
+.inv-search { display: flex; gap: 16px; align-items: flex-end; flex: 1 1 350px; max-width: 450px; }
 .inv-search .field { flex: 1; }
 .inv-search > .btn { margin-bottom: 12px; padding: 10px 13px; }
 .inv-input { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; background: #fff; }
@@ -563,7 +563,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .inv-right .field { width: 231px; }
 .inv-title { font-size: 12px; font-weight: 700; margin: 16px 0 8px; }
 .inv .tbl { border: 1px solid var(--line); border-radius: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 12px; }
-.inv .tbl th { font-size: 13.5px; padding: 16px 12px; background: #f6f6f8; color: #6b6b72; }
+.inv .tbl th { font-size: 13.5px; padding: 16px 12px; background: none; color: #1d1d1f; font-weight: 700; }
 .inv .tbl td { padding: 19.5px 12px; border-bottom: 1px solid var(--line); }
 .inv .tbl tbody tr:last-child td { border-bottom: 0; }
 .inv .tbl .up { text-transform: uppercase; }
@@ -1208,4 +1208,5 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ct-filters .filters { row-gap: 8px; }
 .ct-filters .filters .field, .ct-filters .filters > .btn { margin-bottom: 0; }
 .ct-list .card-b { padding-top: 1px; }
-.ct-list .tbl th { background: none; font-weight: 700; color: #1d1d1f; }
+.ct-list .tbl th, .tbl-plain .tbl th { background: none; font-weight: 700; color: #1d1d1f; }
+.inv-right .field:first-child { width: 160px; }

@@ -61,7 +61,7 @@ export default function ReceiptManifest() {
           <button className="btn orange" type="submit">Buscar</button>
         </form>
       </Card>
-      <Card>
+      <Card className="tbl-plain">
         <DataTable rows={rows} columns={[
           { label: 'Codigo', render: (m) => <button className="link" onClick={() => setDetail(m)}>{m.code}</button> },
           { label: 'Sucursal De Origen', render: (m) => branchName(s, m.originBranchId) },

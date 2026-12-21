@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { useStore, setState, getState, branchName, fmtDateTime, checkCredentials, remote, login as storeLogin, logout as storeLogout, reloadData } from '../data/store.js'
-import { Qr } from '../components/ManifestPrint.jsx'
+import { useStore, setState, getState, branchName, checkCredentials, remote, login as storeLogin, logout as storeLogout, reloadData } from '../data/store.js'
 import { stopsOf, unloadOf, unloadPending, stopOfCode, UnloadCard, UnloadScreen, IncidentForm, UnloadClose } from './KargoUnload.jsx'
 import pkg from '../../package.json'
 
@@ -225,7 +224,7 @@ function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTa
           {cur.items.length === 0 && <p className="ka-tab-empty">{cur.empty}</p>}
           {tab === 'load' && pending.map((m) => <ManifestCard key={m.code} s={s} m={m} onOpen={onOpen} hot={hot === m.code} />)}
           {tab === 'unload' && toUnload.map((m) => <UnloadCard key={m.code} s={s} m={m} onOpenStop={onOpenStop} hot={hot === m.code} cityName={cityName} />)}
-          {tab === 'done' && unloaded.map((m) => <UnloadCard key={m.code} s={s} m={m} onOpenStop={onOpenStop} cityName={cityName} />)}
+          {tab === 'done' && unloaded.map((m) => <UnloadCard key={m.code} s={s} m={m} onOpenStop={onOpenStop} cityName={cityName} collapsible />)}
         </>}
       </div>
     </div>
@@ -711,8 +710,6 @@ export default function KargoApp({ standalone = false }) {
   const hm = clock.toTimeString().slice(0, 5)
   const ships = m ? s.shipments.filter((x) => m.shipmentCodes.includes(x.code)) : []
   // Panel del simulador: manifiestos por cargar o por descargar
-  const pendingMine = driver ? assigned(s, driver).filter((x) => stageOf(s, x) !== 'done') : []
-  const unloadedCodes = (mm) => stopsOf(s, mm).flatMap((st) => { const u = unloadOf(mm, st.branchId); return u.done ? u.done.scanned : u.scan || [] })
 
   return (
     <div className={`ka-page${standalone ? ' ka-standalone' : ''}`}>
@@ -794,84 +791,6 @@ export default function KargoApp({ standalone = false }) {
           )}
           <div className="ka-homebar" />
         </div>
-
-        <aside className="ka-side">
-          <h3>Paquetes para escanear</h3>
-          {unload && um && ustop ? (
-            <>
-              <p className="muted">Descarga en {ustop.name} · {um.code}. Clic en un QR = escanearlo con el celular; los de otras agencias se avisan y no se cuentan.</p>
-              <div className="ka-qrs">
-                {um.shipmentCodes.map((c) => {
-                  const mineStop = ustop.codes.includes(c)
-                  return (
-                    <button key={c} className={`ka-qr ${uscan.includes(c) ? 'done' : ''}${mineStop ? '' : ' other'}`} onClick={() => scanUnload(c)} title={`Escanear ${c}`}>
-                      <Qr text={c} size={92} />
-                      <b>{c}</b>
-                      <small>{branchName(s, s.shipments.find((x) => x.code === c)?.destBranchId)}</small>
-                    </button>
-                  )
-                })}
-                <button className="ka-qr other" onClick={() => scanUnload('CP-00000000-X')} title="Probar un paquete que no está en el manifiesto">
-                  <Qr text="CP-00000000-X" size={92} />
-                  <b>CP-00000000-X</b>
-                  <small>No está en el manifiesto</small>
-                </button>
-              </div>
-            </>
-          ) : !m ? (pendingMine.length > 0 ? (
-            <>
-              <p className="muted">Clic en un QR = leerlo con el botón central de la app. El QR del manifiesto lo abre; el de una encomienda la suma a su manifiesto en el Tablero.</p>
-              {pendingMine.map((pm) => (
-                <div key={pm.code}>
-                  <h4 className="ka-qgroup">{pm.code} · {stageOf(s, pm) === 'load' ? `carga ${(pm.driverScan || []).length}/${pm.shipmentCodes.length}` : `descarga ${unloadedCodes(pm).length}/${pm.shipmentCodes.length}`}</h4>
-                  <div className="ka-qrs">
-                    <button className="ka-qr" onClick={() => quickScan(pm.code)} title={`Escanear ${pm.code}`}>
-                      <Qr text={pm.code} size={92} />
-                      <b>{pm.code}</b>
-                      <small>QR del manifiesto</small>
-                    </button>
-                    {pm.shipmentCodes.map((c) => (
-                      <button key={c} className={`ka-qr ${(stageOf(s, pm) === 'load' ? pm.driverScan || [] : unloadedCodes(pm)).includes(c) ? 'done' : ''}`} onClick={() => quickScan(c)} title={`Escanear ${c}`}>
-                        <Qr text={c} size={92} />
-                        <b>{c}</b>
-                        <small>{branchName(s, s.shipments.find((x) => x.code === c)?.destBranchId)}</small>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </>
-          ) : <p className="muted">Abre un manifiesto en el celular para ver aquí los QR de sus encomiendas. Haz clic en un QR para escanearlo.</p>) : (
-            <>
-              <p className="muted">Clic en un QR = escanearlo con el celular. Manifiesto {m.code} · {ships.length} encomiendas.</p>
-              <div className="ka-qrs">
-                {ships.map((x) => (
-                  <button key={x.code} className={`ka-qr ${scanned.includes(x.code) ? 'done' : ''}`} onClick={() => scan(x.code)} title={`Escanear ${x.code}`}>
-                    <Qr text={x.code} size={92} />
-                    <b>{x.code}</b>
-                    <small>{branchName(s, x.destBranchId)}</small>
-                  </button>
-                ))}
-                <button className="ka-qr other" onClick={() => scan('CP-00000000-X')} title="Probar un paquete que no es de este manifiesto">
-                  <Qr text="CP-00000000-X" size={92} />
-                  <b>CP-00000000-X</b>
-                  <small>De otro manifiesto</small>
-                </button>
-              </div>
-            </>
-          )}
-          {s.manifests.some((x) => x.driverCheck) && (
-            <>
-              <h3 className="ka-h3">Últimos conteos de conductores</h3>
-              <ul className="ka-log">
-                {s.manifests.filter((x) => x.driverCheck).sort((a, b) => b.driverCheck.at.localeCompare(a.driverCheck.at)).slice(0, 5).map((x) => (
-                  <li key={x.code}><b>{x.code}</b> · {x.driverCheck.driver} · {x.driverCheck.scanned.length}/{x.driverCheck.total}
-                    <em className={x.driverCheck.ok ? 'ok' : 'bad'}>{x.driverCheck.ok ? 'Correcto' : 'Con diferencias'}</em><small>{fmtDateTime(x.driverCheck.at)}</small></li>
-                ))}
-              </ul>
-            </>
-          )}
-        </aside>
       </div>
     </div>
   )

@@ -47,8 +47,10 @@ export function photoToDataUrl(file) {
 }
 
 /* ---------- Tablero: tarjeta de un manifiesto por descargar ---------- */
-export function UnloadCard({ s, m, onOpenStop, hot, cityName }) {
+// collapsible: las paradas quedan ocultas hasta tocar la flecha (pestaña Descargados)
+export function UnloadCard({ s, m, onOpenStop, hot, cityName, collapsible = false }) {
   const ck = m.driverCheck
+  const [shown, setShown] = useState(!collapsible)
   return (
     <div className={`ka-mcard ka-ucard${hot ? ' hot' : ''}`}>
       <div className="ka-ucard-head">
@@ -58,8 +60,13 @@ export function UnloadCard({ s, m, onOpenStop, hot, cityName }) {
         <div className="ka-ucard-num">
           <b>{ck?.total || m.shipmentCodes.length}</b>
           <small>{(ck?.total || m.shipmentCodes.length) === 1 ? 'encomienda' : 'encomiendas'}</small>        </div>
+        {collapsible && (
+          <button className={`ka-ucard-tog${shown ? ' on' : ''}`} onClick={() => setShown((v) => !v)} aria-expanded={shown} aria-label={shown ? 'Ocultar paradas' : 'Ver paradas'}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+        )}
       </div>
-      <ul className="ka-stops">
+      {shown && <ul className="ka-stops">
         {stopsOf(s, m).map((st) => {
           const u = unloadOf(m, st.branchId)
           const n = (u.done ? u.done.scanned : u.scan || []).length
@@ -77,7 +84,7 @@ export function UnloadCard({ s, m, onOpenStop, hot, cityName }) {
             </li>
           )
         })}
-      </ul>
+      </ul>}
     </div>
   )
 }

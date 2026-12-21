@@ -774,8 +774,8 @@ textarea { resize: vertical; margin-bottom: 12px; }
 
 /* ===== kargo app: celular simulado del conductor ===== */
 .ka-intro { margin: -6px 0 16px; max-width: 760px; }
-.ka-stage { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 28px; align-items: start; }
-.ka-phone { grid-column: 2; position: relative; width: 360px; height: 740px; border-radius: 46px; background: #fff; border: 12px solid #1d1d1f; box-shadow: 0 0 0 2px #3a3a3c, 0 24px 60px rgba(0,0,0,.25); overflow: hidden; display: flex; flex-direction: column; }
+.ka-stage { display: flex; justify-content: center; align-items: center; min-height: calc(100vh - 150px); }
+.ka-phone { flex: none; position: relative; width: 360px; height: 740px; border-radius: 46px; background: #fff; border: 12px solid #1d1d1f; box-shadow: 0 0 0 2px #3a3a3c, 0 24px 60px rgba(0,0,0,.25); overflow: hidden; display: flex; flex-direction: column; }
 .ka-notch { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 110px; height: 28px; background: #1d1d1f; border-radius: 16px; z-index: 5; }
 .ka-status { display: flex; justify-content: space-between; padding: 12px 24px 6px; font-size: 12px; font-weight: 700; color: #111; }
 .ka-appbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 10px; border-bottom: 1px solid #eee; }
@@ -858,8 +858,6 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .ka-log { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12.5px; }
 .ka-log li { padding: 7px 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ka-log small { width: 100%; color: #888; }
-@media (max-width: 1250px) { .ka-stage { grid-template-columns: auto minmax(0, 1fr); } .ka-phone { grid-column: 1; } .ka-side { grid-column: 2; } }
-@media (max-width: 760px) { .ka-stage { grid-template-columns: 1fr; justify-items: center; } .ka-phone, .ka-side { grid-column: 1; } .ka-side { width: 100%; } }
 .ko-sync { margin: 0 0 8px; }
 .md-items .tbl tbody td { padding-top: 6.5px; padding-bottom: 6.5px; }
 /* kargo app · inicio del conductor (Figma «kargo app · Home conductor») */
@@ -1193,3 +1191,14 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-ml-item .ka-mcard-top + .ka-ml-route { margin-top: -8px; }
 .ka-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ka-btn-row .ka-btn { padding: 12px 6px; font-size: 13px; white-space: nowrap; }
+/* Login de kargo app centrado en vertical */
+.ka-login { min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.ka-login .ka-brand { margin-top: 0; }
+/* Flecha para desplegar las paradas (Descargados) */
+.ka-ucard-tog { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: #f3f3f6; color: #6b6b73; display: grid; place-items: center; cursor: pointer; margin-left: -4px; }
+.ka-ucard-tog svg { transition: transform .2s; }
+.ka-ucard-tog.on { background: rgba(244,104,91,.14); color: #f4685b; }
+.ka-ucard-tog.on svg { transform: rotate(180deg); }
+.ka-ucard .ka-mroute { gap: 6px; }
+.ka-ucard .ka-mroute svg { flex: none; width: 28px; }
+.ka-ucard .ka-ucard-num { min-width: 52px; padding-left: 8px; }

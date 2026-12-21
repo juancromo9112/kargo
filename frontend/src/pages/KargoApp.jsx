@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { ACCOUNT_DEFAULTS } from './Admin.jsx'
 import { useStore, setState, getState, branchName, fmtDateTime, checkCredentials, remote, login as storeLogin, logout as storeLogout, reloadData } from '../data/store.js'
 import { Qr } from '../components/ManifestPrint.jsx'
 import { stopsOf, unloadOf, unloadPending, stopOfCode, UnloadCard, UnloadScreen, IncidentForm, UnloadClose } from './KargoUnload.jsx'
@@ -184,7 +183,7 @@ function PullIndicator({ pull, busy }) {
   )
 }
 
-function Home({ s, account, onOpen, onOpenStop, onLogout, hot }) {
+function Home({ s, account, onOpen, onOpenStop, hot }) {
   const list = assigned(s, account.name)
   const pending = list.filter((m) => stageOf(s, m) === 'load')     // por cargar
   const toUnload = list.filter((m) => stageOf(s, m) === 'unload')  // carga verificada, falta descargar
@@ -203,8 +202,7 @@ function Home({ s, account, onOpen, onOpenStop, onLogout, hot }) {
     <div className="ka-home">
       <header className="ka-hero">
         <div className="ka-hero-row">
-          <h2 className="ka-hero-co">{s.company?.operatorName || ACCOUNT_DEFAULTS.operatorName}</h2>
-          <button className="ka-hero-out" onClick={onLogout}>Salir</button>
+          <h2 className="ka-hero-co">Inicio</h2>
         </div>
       </header>
       <div className="ka-body">
@@ -352,8 +350,14 @@ function ManifestsView({ s, driver, onView }) {
   const [tab, setTab] = useState(now.length ? 'now' : 'history')
   const list = tab === 'now' ? now : history
   return (
-    <div className="ka-body ka-mlist">
-      <h4 className="ka-sec">Manifiestos <span>{now.length + history.length}</span></h4>
+    <div className="ka-home">
+      <header className="ka-hero">
+        <div className="ka-hero-row">
+          <h2 className="ka-hero-co">Manifiestos</h2>
+          <span className="ka-hero-n">{now.length + history.length}</span>
+        </div>
+      </header>
+      <div className="ka-body ka-mlist">
       <nav className="ka-tabs two" role="tablist" aria-label="Manifiestos">
         <button role="tab" aria-selected={tab === 'now'} className={tab === 'now' ? 'on' : ''} onClick={() => setTab('now')}><span>En curso ({now.length})</span></button>
         <button role="tab" aria-selected={tab === 'history'} className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}><span>Historial ({history.length})</span></button>
@@ -370,6 +374,7 @@ function ManifestsView({ s, driver, onView }) {
           </button>
         )
       })}
+      </div>
     </div>
   )
 }
@@ -702,7 +707,7 @@ export default function KargoApp({ standalone = false }) {
     <div className={`ka-page${standalone ? ' ka-standalone' : ''}`}>
       <h1 className="h-page">kargo app</h1>
       <div className="ka-stage">
-        <div className={`ka-phone${driver && !open && !unload && view === 'home' ? ' is-home' : ''}${driver ? ' has-nav' : ''}`}>
+        <div className={`ka-phone${driver && !open && !unload && (view === 'home' || view === 'manifests') ? ' is-home' : ''}${driver ? ' has-nav' : ''}`}>
           <div className="ka-notch" />
           <div className="ka-status"><span>{hm}</span><span>▮▮▮ 5G ▭</span></div>
           {/* Sin manifiesto abierto la barra queda vacía (el logo solo se ve en el Menú) */}
@@ -729,7 +734,7 @@ export default function KargoApp({ standalone = false }) {
                   : <div className="ka-home"><p>Esta parada ya no está disponible.</p><button className="ka-btn" onClick={closeUnload}>Volver</button></div>)
                 : view === 'manifests' ? <ManifestsView s={s} driver={driver} onView={setSheet} />
                 : view === 'settings' ? <Settings prefs={prefs} setPrefs={setPrefs} account={account} roleName={roleOf(account.id)} />
-                  : <Home s={s} account={account} onOpen={openManifest} onOpenStop={openStop} onLogout={logout} hot={hot} />}
+                  : <Home s={s} account={account} onOpen={openManifest} onOpenStop={openStop} hot={hot} />}
           </div>
           {driver && (
             <nav className="ka-nav" aria-label="Navegación de la app">

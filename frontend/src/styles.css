@@ -1133,7 +1133,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-tabs { align-items: center; }
 .ka-tab-empty { text-align: center; color: #8a8a92; font-size: 13px; margin: 30px 0; }
 /* kargo app · Tablero: nombre de la empresa en la franja naranja */
-.ka-hero-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 2px; }
+.ka-hero-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 13px; }
 .ka-hero-co { margin: 0; min-width: 0; color: #fff; font-size: 17px; font-weight: 800; letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ka-hero-out { flex: none; border: 1.5px solid rgba(255,255,255,.85); background: none; color: #fff; border-radius: 4px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .ka-hero-out:active { background: rgba(255,255,255,.18); }
@@ -1180,3 +1180,4 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-ms-ship em { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 12px; color: #8a8a93; background: #e9e9ee; }
 .ka-ms-ship em.ok { color: #1e8e3e; background: rgba(30,142,62,.12); }
 .ka-det > .ka-btn { margin-top: 10px; }
+.ka-hero-n { flex: none; min-width: 26px; text-align: center; background: rgba(255,255,255,.22); color: #fff; border-radius: 14px; padding: 3px 9px; font-size: 12px; font-weight: 700; }

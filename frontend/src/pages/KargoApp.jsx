@@ -83,7 +83,7 @@ function Login({ s, onLogin, standalone }) {
   }
   return (
     <div className="ka-login">
-      <div className="ka-brand"><KargoLogo /><small>kargo app · Conductores</small></div>
+      <div className="ka-brand"><KargoLogo /><small>by kupos.cl</small></div>
       <form onSubmit={submit} className="ka-form">
         <label>Usuario<input value={user} onChange={(e) => { setUser(e.target.value); setErr('') }} placeholder="Usuario" autoComplete="username" autoCapitalize="none" /></label>
         <label>Contraseña<input type="password" value={pass} onChange={(e) => { setPass(e.target.value); setErr('') }} placeholder="Contraseña" autoComplete="current-password" /></label>

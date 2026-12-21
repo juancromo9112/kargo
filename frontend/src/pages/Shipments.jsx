@@ -4,7 +4,7 @@ import { ID_TYPES } from '../data/seed.js'
 import { Card, Field, Select, Modal, toast, DateInput, cleanDoc } from '../components/ui.jsx'
 import { ACCOUNT_DEFAULTS } from './Admin.jsx'
 import { Qr } from '../components/ManifestPrint.jsx'
-import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel } from '../data/konnect.js'
+import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
 
 /*
   Nuevo envío: mismo flujo que la lección «Crear encomiendas» de la Librería.
@@ -356,8 +356,8 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
     // Hoy, las salidas que ya partieron solo se ven con «Mostrar servicios en viaje»
     .filter((sv) => traveling || date !== localYmd() || String(sv.time) >= new Date().toTimeString().slice(0, 5) || sv.id === current?.id)
     .sort((x, y) => String(x.time).localeCompare(String(y.time)))
-  // Bus y conductores vienen siempre del despacho de konnect: sin despacho no se puede asignar
-  const ready = (sv) => !linked || !!sv.plate
+  // Bus y tripulación vienen del despacho de konnect; «Skip bus plate» / «Skip crew» saltan cada validación
+  const ready = (sv) => serviceMissing(s, sv).length === 0
   const chosen = list.find((x) => x.id === picked && ready(x))
   const pick = (sv) => ready(sv) && setPicked(sv.id)
 
@@ -381,7 +381,7 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
             <thead><tr><th>Servicio</th><th>Ruta</th><th>Hora</th><th>Tipo</th><th>Bus</th><th>Conductores</th><th /></tr></thead>
             <tbody>
               {list.map((sv) => (
-                <tr key={sv.id} className={`${picked === sv.id ? 'row-on' : ''} ${ready(sv) ? '' : 'row-off'}`} onClick={() => pick(sv)} style={{ cursor: ready(sv) ? 'pointer' : 'not-allowed' }} title={ready(sv) ? undefined : 'konnect aún no despacha esta salida (sin bus ni conductor)'}>
+                <tr key={sv.id} className={`${picked === sv.id ? 'row-on' : ''} ${ready(sv) ? '' : 'row-off'}`} onClick={() => pick(sv)} style={{ cursor: ready(sv) ? 'pointer' : 'not-allowed' }} title={ready(sv) ? undefined : serviceMissingMsg(serviceMissing(s, sv))}>
                   <td>{serviceLabel(s, sv)}{sv.source === 'konnect' && <span className="konnect-tag">konnect</span>}</td>
                   <td title={`Recorrido del bus: ${(sv.stopCityIds || []).map((c) => s.cities.find((x) => x.id === c)?.name).join(' → ')}`}>{s.cities.find((x) => x.id === originCityId)?.name} → {s.cities.find((x) => x.id === destCityId)?.name}</td>
                   <td>{sv.time}{sv.delay ? <small className="muted"> ({sv.delay > 0 ? '+' : ''}{sv.delay} min)</small> : ''}</td>

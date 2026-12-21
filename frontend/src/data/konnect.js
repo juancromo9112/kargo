@@ -218,6 +218,19 @@ export function servicesOn(s, fecha) {
 }
 
 /**
+ * Qué le falta a una salida de konnect para asignarle encomiendas: bus (placa) y/o tripulación.
+ * «Skip bus plate» y «Skip crew» (Configuración de cuenta) saltan cada validación.
+ * Devuelve [] si se puede asignar.
+ */
+export function serviceMissing(s, sv) {
+  if (!konnectOn(s) || !sv) return []
+  const co = s.company || {}
+  const hasCrew = (sv.crew || []).some((c) => c && c !== '-')
+  return [!co.skipBusPlate && !sv.plate && 'bus', !co.skipCrew && !hasCrew && 'tripulación'].filter(Boolean)
+}
+export const serviceMissingMsg = (miss) => `Esta salida aún no tiene ${miss.join(' ni ')} ${miss.length > 1 ? 'asignados' : miss[0] === 'tripulación' ? 'asignada' : 'asignado'} en konnect`
+
+/**
  * Nombre del servicio tal como se elige al crear la encomienda con GRT: con konnect es su nombre
  * (p. ej. «LIMA-TRUJILLO 15:00»); los servicios de práctica se nombran igual, ORIGEN-DESTINO HH:MM.
  */

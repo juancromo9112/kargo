@@ -4,7 +4,7 @@ import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, toast, DateIn
 import ManifestPrint from '../components/ManifestPrint.jsx'
 import ShipmentDetail from '../components/ShipmentDetail.jsx'
 import { GrtDoc } from './Shipments.jsx'
-import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel } from '../data/konnect.js'
+import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
 
 const CAR = 'Vehículo Particular'
 const EMPTY_CAR = { plate: '', permit: '', driverDoc: '', driverName: '', driverLicense: '', driverLast: '' }
@@ -242,7 +242,8 @@ export default function NewManifest() {
 
   // Al elegir un servicio se abre (encima) el modal de encomiendas que van a ese destino; se marcan las necesarias
   const openPick = (sv) => {
-    if (linked && !sv.plate) { toast('konnect aún no despacha esta salida (sin bus ni conductor)', 'err'); return }
+    const miss = serviceMissing(s, sv)   // «Skip bus plate» / «Skip crew» saltan cada validación
+    if (miss.length) { toast(serviceMissingMsg(miss), 'err'); return }
     setPick(sv)
     setSelected([])
   }
@@ -367,7 +368,7 @@ export default function NewManifest() {
               </label>
             </div>
             <p className="muted sv-hint">Elige un servicio para seleccionar las encomiendas del manifiesto.</p>
-            <DataTable rowClass={(x) => `sv-row ${linked && !x.plate ? 'off' : ''} ${pick?.id === x.id ? 'on' : ''}`} onRowClick={(x) => openPick(x)} rows={shown} empty={traveling || date !== localYmd() ? 'No hay salidas para esta ruta y fecha' : 'No hay servicios por salir. Pulsa «Mostrar servicios en viaje» para ver los que ya partieron.'} columns={[
+            <DataTable rowClass={(x) => `sv-row ${serviceMissing(s, x).length ? 'off' : ''} ${pick?.id === x.id ? 'on' : ''}`} onRowClick={(x) => openPick(x)} rows={shown} empty={traveling || date !== localYmd() ? 'No hay salidas para esta ruta y fecha' : 'No hay servicios por salir. Pulsa «Mostrar servicios en viaje» para ver los que ya partieron.'} columns={[
               { label: 'ID Del Servicio', render: (x) => <>{serviceLabel(s, x)}{x.source === 'konnect' && <span className="konnect-tag">konnect</span>}</> },
               { label: 'Ruta', render: (x) => <span title={`Recorrido del bus: ${(x.stopCityIds || []).map(cityName).join(' → ')}`}>{cityName(x.originCityId)} → {cityName(x.destCityId)}</span> },
               { label: 'Tipo De Servico', render: (x) => s.serviceTypes.find((t) => t.id === x.serviceTypeId)?.name },
@@ -375,7 +376,7 @@ export default function NewManifest() {
               { label: 'Tripulantes', render: (x) => (x.crew || []).filter((c) => c !== '-').join(', ') || (x.source === 'konnect' ? 'Sin despacho en konnect' : '-') },
               { label: 'N° De Bus', render: (x) => x.bus || '-' },
               { label: 'Placa', render: (x) => x.plate || '-' },
-              { label: '', render: (x) => <span className="sv-radio" title={linked && !x.plate ? 'konnect aún no despacha esta salida (sin bus ni conductor)' : 'Elegir este servicio'} /> }
+              { label: '', render: (x) => <span className="sv-radio" title={serviceMissing(s, x).length ? serviceMissingMsg(serviceMissing(s, x)) : 'Elegir este servicio'} /> }
             ]} />
     
         </Modal>

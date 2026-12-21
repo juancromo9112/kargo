@@ -196,8 +196,8 @@ export function IncidentForm({ stop, scanned, stray, onSave, onClose }) {
 
 /* ---------- Entrega: nombre y firma de quien recibe (último paso de la descarga) ---------- */
 const SIGN_W = 640
-const SIGN_H = 360
-export function ReceiverScreen({ stop, result, onSave, onBack }) {
+const SIGN_H = 520
+export function ReceiverScreen({ stop, result, onSave }) {
   const [name, setName] = useState('')
   const [signed, setSigned] = useState(false)
   const [err, setErr] = useState('')
@@ -250,7 +250,6 @@ export function ReceiverScreen({ stop, result, onSave, onBack }) {
       </div>
       {err && <p className="ka-err" role="alert">{err}</p>}
       <button className="ka-btn" onClick={save}>Guardar</button>
-      <button className="ka-btn ghost" onClick={onBack}>Volver a la descarga</button>
     </div>
   )
 }

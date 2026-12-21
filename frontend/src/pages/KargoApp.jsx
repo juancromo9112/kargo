@@ -800,7 +800,7 @@ export default function KargoApp({ standalone = false }) {
             )}
             {!open && unload && (
               <div className="ka-appbar-t">
-                <button className="ka-back" onClick={closeUnload} aria-label="Volver al inicio">‹</button>
+                <button className="ka-back" onClick={recv ? () => setRecv(null) : closeUnload} aria-label={recv ? 'Volver a la descarga' : 'Volver al inicio'}>‹</button>
                 {um && <div><b>{um.code}</b><small>Descarga · {ustop?.name || '-'}</small></div>}
               </div>
             )}
@@ -810,7 +810,7 @@ export default function KargoApp({ standalone = false }) {
             {!driver ? <Login s={s} onLogin={login} standalone={standalone} />
               : open ? <Scanner s={s} driver={driver} code={open} scanned={scanned} onScan={scan} onBack={closeManifest} onFinish={finish} />
                 : unload ? (um && ustop && !unloadOf(um, ustop.branchId).done
-                  ? recv ? <ReceiverScreen stop={ustop} result={recv} onSave={(r) => saveUnload(recv, r)} onBack={() => setRecv(null)} />
+                  ? recv ? <ReceiverScreen stop={ustop} result={recv} onSave={(r) => saveUnload(recv, r)} />
                   : <UnloadScreen s={s} m={um} stop={ustop} onScan={scanUnload} onReport={() => setIncForm(true)} onRemoveIncident={removeIncident} onDetails={() => setUDetails(true)} onFinish={finishUnload} />
                   : <div className="ka-home"><p>Esta parada ya no está disponible.</p><button className="ka-btn" onClick={closeUnload}>Volver</button></div>)
                 : view === 'manifests' ? <ManifestsView s={s} driver={driver} onView={setSheet} />

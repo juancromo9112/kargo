@@ -1210,3 +1210,18 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ct-list .card-b { padding-top: 1px; }
 .ct-list .tbl th, .tbl-plain .tbl th { background: none; font-weight: 700; color: #1d1d1f; }
 .inv-right .field:first-child { width: 160px; }
+
+/* kargo app · Tablero: pestañas subrayadas y tira de días */
+.ka-board-top { position: sticky; top: 0; z-index: 2; margin: -12px -16px 12px; background: #fff; box-shadow: 0 1px 0 #e6e6ea; }
+.ka-ltabs { display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border-bottom: 1px solid #e6e6ea; }
+.ka-ltabs button { position: relative; border: 0; background: none; font: inherit; font-size: 14.5px; font-weight: 500; color: #222; padding: 12px 4px 11px; cursor: pointer; white-space: nowrap; }
+.ka-ltabs button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #333; border-radius: 2px 2px 0 0; }
+.ka-days { display: flex; gap: 8px; padding: 10px 12px; background: #f6f6f7; overflow-x: auto; scrollbar-width: none; scroll-padding: 0 12px; }
+.ka-days::-webkit-scrollbar { display: none; }
+.ka-days > button, .ka-day-cal { flex: none; width: 46px; height: 58px; border: 1px solid #e3e3e7; border-radius: 4px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; font: inherit; color: #555; cursor: pointer; }
+.ka-days > button small { font-size: 10px; font-weight: 500; line-height: 1.15; letter-spacing: .2px; }
+.ka-days > button b { font-size: 13px; font-weight: 700; line-height: 1.2; color: #333; }
+.ka-days > button.on { background: #f4685b; border-color: #f4685b; color: #fff; }
+.ka-days > button.on b { color: #fff; }
+.ka-day-cal { position: relative; color: #333; }
+.ka-day-cal input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }

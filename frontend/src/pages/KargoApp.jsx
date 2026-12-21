@@ -182,8 +182,48 @@ function PullIndicator({ pull, busy }) {
   )
 }
 
-function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTabProp }) {
-  const list = assigned(s, account.name)
+// Tira de días del Tablero (como «DIC. 21 LUN.»): hoy y los próximos días; el calendario elige cualquier otra fecha
+const MES = ['ENE.', 'FEB.', 'MAR.', 'ABR.', 'MAY.', 'JUN.', 'JUL.', 'AGO.', 'SEPT.', 'OCT.', 'NOV.', 'DIC.']
+const DIA = ['DOM.', 'LUN.', 'MAR.', 'MIÉ.', 'JUE.', 'VIE.', 'SÁB.']
+const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const dateOf = (ymd) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d) }
+const STRIP_DAYS = 14
+
+function DayStrip({ day, setDay }) {
+  const today = ymdOf(new Date())
+  // Empieza hoy; si la fecha del calendario cae fuera de la tira, la tira empieza en esa fecha
+  const t0 = dateOf(today)
+  const last = ymdOf(new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + STRIP_DAYS - 1))
+  const start = dateOf(day < today || day > last ? day : today)
+  const days = Array.from({ length: STRIP_DAYS }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
+  const ref = useRef(null)
+  // El día elegido queda visible en la tira
+  useEffect(() => { ref.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [day])
+  return (
+    <div className="ka-days" ref={ref}>
+      <label className="ka-day-cal" title="Elegir fecha">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V10h14v10Zm0-12H5V6h14v2Z" /></svg>
+        <input type="date" value={day} aria-label="Elegir fecha" onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => e.target.value && setDay(e.target.value)} />
+      </label>
+      {days.map((d) => {
+        const k = ymdOf(d)
+        return (
+          <button key={k} type="button" className={k === day ? 'on' : ''} onClick={() => setDay(k)} aria-pressed={k === day}>
+            <small>{MES[d.getMonth()]}</small><b>{d.getDate()}</b><small>{DIA[d.getDay()]}</small>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTabProp, day: dayProp, setDay: setDayProp }) {
+  const all = assigned(s, account.name)
+  // El día elegido vive en KargoApp (como la pestaña): por defecto, hoy
+  const [ownDay, setOwnDay] = useState(() => ymdOf(new Date()))
+  const day = dayProp || ownDay
+  const setDay = setDayProp || setOwnDay
+  const list = all.filter((m) => (dayOf(m) || '').slice(0, 10) === day)
   const pending = list.filter((m) => stageOf(s, m) === 'load')     // por cargar
   const toUnload = list.filter((m) => stageOf(s, m) === 'unload')  // carga verificada, falta descargar
   const unloaded = list.filter((m) => stageOf(s, m) === 'done')    // todas sus paradas descargadas
@@ -198,7 +238,7 @@ function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTa
   const tab = tabProp || own
   const setTab = setTabProp || setOwn
   // Al escanear una encomienda, ir a la pestaña donde está su manifiesto
-  useEffect(() => { const hm = hot && list.find((m) => m.code === hot); if (hm) setTab(stageOf(s, hm)) }, [hot])
+  useEffect(() => { const hm = hot && all.find((m) => m.code === hot); if (hm) { setTab(stageOf(s, hm)); if (dayOf(hm)) setDay(dayOf(hm).slice(0, 10)) } }, [hot])
   const cur = tabs.find((x) => x.id === tab)
   return (
     <div className="ka-home">
@@ -208,20 +248,23 @@ function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTa
         </div>
       </header>
       <div className="ka-body">
-        {list.length === 0 ? (
+        {all.length === 0 ? (
           <div className="ka-empty">
             <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 7l9-4 9 4-9 4-9-4Zm0 0v10l9 4 9-4V7M12 11v10" /></svg>
             <p>No tienes encomiendas asignadas en ruta.</p>
           </div>
         ) : <>
-          <nav className="ka-tabs" role="tablist" aria-label="Procesos">
-            {tabs.map((x) => (
-              <button key={x.id} role="tab" aria-selected={tab === x.id} className={tab === x.id ? 'on' : ''} onClick={() => setTab(x.id)}>
-                <span>{x.label}</span>
-              </button>
-            ))}
-          </nav>
-          {cur.items.length === 0 && <p className="ka-tab-empty">{cur.empty}</p>}
+          <div className="ka-board-top">
+            <nav className="ka-ltabs" role="tablist" aria-label="Procesos">
+              {tabs.map((x) => (
+                <button key={x.id} role="tab" aria-selected={tab === x.id} className={tab === x.id ? 'on' : ''} onClick={() => setTab(x.id)}>
+                  {x.label}
+                </button>
+              ))}
+            </nav>
+            <DayStrip day={day} setDay={setDay} />
+          </div>
+          {cur.items.length === 0 && <p className="ka-tab-empty">{cur.empty.replace(/\.$/, '')} para este día.</p>}
           {tab === 'load' && pending.map((m) => <ManifestCard key={m.code} s={s} m={m} onOpen={onOpen} hot={hot === m.code} />)}
           {tab === 'unload' && toUnload.map((m) => <UnloadCard key={m.code} s={s} m={m} onOpenStop={onOpenStop} hot={hot === m.code} cityName={cityName} />)}
           {tab === 'done' && unloaded.map((m) => <UnloadCard key={m.code} s={s} m={m} onOpenStop={onOpenStop} cityName={cityName} collapsible />)}
@@ -498,6 +541,8 @@ export default function KargoApp({ standalone = false }) {
   const [menu, setMenu] = useState(false)       // menú hamburguesa abierto
   const [view, setView] = useState('home')      // 'home' (Tablero) | 'manifests' (Manifiestos) | 'settings' (Ajustes)
   const [boardTab, setBoardTab] = useState(null) // pestaña del Tablero (Cargar / Descargar / Descargados)
+  const [boardDay, setBoardDay] = useState(null) // día elegido en la tira de fechas del Tablero (null = hoy)
+  const dayOfCode = (c) => { const x = getState().manifests.find((y) => y.code === c); const d = x && dayOf(x); return d ? d.slice(0, 10) : null }
   const [sheet, setSheet] = useState(null)      // manifiesto cuyo detalle se ve en «Manifiestos»
   const [prefs, setPrefs] = useState(readPrefs)
   const [quick, setQuick] = useState(false)     // lector del botón central abierto (web)
@@ -529,7 +574,7 @@ export default function KargoApp({ standalone = false }) {
   const openManifest = (c) => {
     const prev = getState().manifests.find((x) => x.code === c)?.driverScan || []
     scannedRef.current = prev
-    closeUnload(); setOpen(c); setScanned(prev); setAlert(null); setView('home'); setMenu(false); setQuick(false); setSheet(null); setBoardTab('load')
+    closeUnload(); setOpen(c); setScanned(prev); setAlert(null); setView('home'); setMenu(false); setQuick(false); setSheet(null); setBoardTab('load'); setBoardDay(dayOfCode(c))
   }
   const closeManifest = () => { setOpen(null); setScanned([]) }
   const m = open ? s.manifests.find((x) => x.code === open) : null
@@ -545,6 +590,7 @@ export default function KargoApp({ standalone = false }) {
     setUnload({ code, branchId })
     const um0 = getState().manifests.find((x) => x.code === code)
     setBoardTab(um0 && stageOf(getState(), um0) === 'done' ? 'done' : 'unload')
+    setBoardDay(dayOfCode(code))
   }
   // Cambia los datos de descarga de una parada (guardados en el manifiesto)
   const patchStop = (code, branchId, fn) => setState((st) => ({
@@ -742,7 +788,7 @@ export default function KargoApp({ standalone = false }) {
                   : <div className="ka-home"><p>Esta parada ya no está disponible.</p><button className="ka-btn" onClick={closeUnload}>Volver</button></div>)
                 : view === 'manifests' ? <ManifestsView s={s} driver={driver} onView={setSheet} />
                 : view === 'settings' ? <Settings prefs={prefs} setPrefs={setPrefs} account={account} roleName={roleOf(account.id)} />
-                  : <Home s={s} account={account} onOpen={openManifest} onOpenStop={openStop} hot={hot} tab={boardTab} setTab={setBoardTab} />}
+                  : <Home s={s} account={account} onOpen={openManifest} onOpenStop={openStop} hot={hot} tab={boardTab} setTab={setBoardTab} day={boardDay} setDay={setBoardDay} />}
           </div>
           {driver && (
             <nav className="ka-nav" aria-label="Navegación de la app">

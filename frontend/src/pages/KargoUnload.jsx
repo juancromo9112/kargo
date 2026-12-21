@@ -196,7 +196,7 @@ export function IncidentForm({ stop, scanned, stray, onSave, onClose }) {
 
 /* ---------- Entrega: nombre y firma de quien recibe (último paso de la descarga) ---------- */
 const SIGN_W = 640
-const SIGN_H = 520
+const SIGN_H = 552
 export function ReceiverScreen({ stop, result, onSave }) {
   const [name, setName] = useState('')
   const [signed, setSigned] = useState(false)

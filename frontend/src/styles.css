@@ -1160,3 +1160,23 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .kpi.t-amber { --k: #f08c1a; --kb: #fff2e0; }
 .kpi.t-blue { --k: #3b7ddd; --kb: #e8f0fc; }
 .kpi.t-green { --k: #1f9d5c; --kb: #e4f5ec; }
+
+/* kargo app · Manifiestos (botón central fuera de la carga/descarga) */
+.ka-nav .ka-nav-mf.on { box-shadow: 0 0 0 4px rgba(253,138,36,.22), 0 6px 16px rgba(253,138,36,.42); }
+.ka-tabs.two { grid-template-columns: repeat(2, 1fr); }
+.ka-mlist .ka-tabs { margin-bottom: 10px; }
+.ka-ml-item { display: flex; flex-direction: column; gap: 5px; width: 100%; text-align: left; background: #fff; border: 0; border-radius: 10px; padding: 11px 14px; margin-bottom: 8px; font: inherit; color: #1d1d1f; cursor: pointer; }
+.ka-ml-item:active { transform: scale(.99); }
+.ka-mcard-top em.mid, .ka-ms-ship em.mid { color: #1a6fd1; background: rgba(26,111,209,.1); }
+.ka-ml-route { display: flex; align-items: center; gap: 8px; }
+.ka-ml-route b { font-size: 16px; }
+.ka-ml-route i { font-style: normal; color: var(--orange); font-weight: 700; }
+.ka-ml-meta { font-size: 12px; color: #6b6b73; }
+.ka-ms-info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 0 0 4px; padding: 10px 12px; background: #f5f5f7; border-radius: 8px; }
+.ka-ms-info dt { font-size: 11px; color: #8a8a93; font-weight: 600; }
+.ka-ms-info dd { margin: 1px 0 0; font-size: 12.5px; font-weight: 600; color: #1d1d1f; }
+.ka-ms-ship { min-width: 0; flex: 1; }
+.ka-ms-ship b { display: flex !important; justify-content: space-between; align-items: center; gap: 8px; }
+.ka-ms-ship em { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 12px; color: #8a8a93; background: #e9e9ee; }
+.ka-ms-ship em.ok { color: #1e8e3e; background: rgba(30,142,62,.12); }
+.ka-det > .ka-btn { margin-top: 10px; }

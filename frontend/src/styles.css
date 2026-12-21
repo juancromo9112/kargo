@@ -625,7 +625,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .nav-item.active::after, .sub-item.active::after { bottom: -20px; border-top-right-radius: 20px; box-shadow: 8px -8px 0 8px var(--bg); }
 .nav-item.active svg {
   box-sizing: border-box; width: 34px; height: 34px; padding: 7px; margin: 0 -7px 0 -4px;
-  background: var(--red); color: #fff; border-radius: 50%; box-shadow: 0 3px 8px rgba(253, 96, 116, .35);
+  background: #f88379; color: #fff; border-radius: 50%; box-shadow: 0 3px 8px rgba(248, 131, 121, .38);
 }
 .app.collapsed .nav-item.active { padding: 0; }
 .app.collapsed .nav-item.active svg { margin: 0; }

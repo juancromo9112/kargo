@@ -22,6 +22,8 @@ import { matches } from '../pages/Inventory.jsx'
 // Íconos (trazos 24x24)
 const ICO_PRINT = 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z'
 const ICO_CHECK = 'M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3'
+const ICO_CASH = 'M3 6.5h18v11H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM6 12h.01M18 12h.01' // billete: cobrar
+const ICO_HANDOVER = 'M20 11.5V7.5L12 3 4 7.5v9l8 4.5 1.5-.8M4 7.5l8 4.5 8-4.5M12 12v9M15 17.5l2.2 2.2L21.5 15' // paquete con visto: entregar
 const ICO_EYE = 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'
 const ICO_EYE_OFF = 'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M1 1l22 22M14.12 14.12a3 3 0 1 1-4.24-4.24'
 function DdIco({ d, size = 16 }) {
@@ -219,8 +221,8 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
           { label: 'Fecha Recepcionado', render: (x) => fmtDate(x.receivedAt) },
           { label: 'Fecha De Entrega', render: (x) => x.deliveredAt ? fmtDate(x.deliveredAt) : 'Pending' },
           ...(rowActions && tab === 'Por entregar' ? [{ label: 'Acciones', render: (x) => x.paid
-            ? <button type="button" className="btn orange xs dd-act" onClick={() => openDetail(x)}>Entregar</button>
-            : <button type="button" className="btn red xs dd-act" onClick={() => openPay(x)}>Cobrar</button> }] : [])
+            ? <button type="button" className="btn orange xs dd-act" aria-label={`Entregar ${x.code}`} title="Entregar" onClick={() => openDetail(x)}><DdIco d={ICO_HANDOVER} size={18} /></button>
+            : <button type="button" className="btn red xs dd-act" aria-label={`Cobrar ${x.code}`} title="Cobrar" onClick={() => openPay(x)}><DdIco d={ICO_CASH} size={18} /></button> }] : [])
         ]} /></div>
       </Card>
 

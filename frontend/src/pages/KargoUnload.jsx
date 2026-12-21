@@ -107,8 +107,10 @@ export function UnloadScreen({ s, m, stop, onScan, onReport, onRemoveIncident, o
           {incidents.map((x) => <IncidentRow key={x.id} x={x} onRemove={() => onRemoveIncident(x.id)} />)}
         </div>
       )}
-      <button className="ka-btn ghost" onClick={onReport}>Reportar novedad</button>
-      <button className="ka-btn coral" onClick={onDetails}>Ver detalles</button>
+      <div className="ka-btn-row">
+        <button className="ka-btn ghost" onClick={onReport}>Reportar novedad</button>
+        <button className="ka-btn coral" onClick={onDetails}>Ver detalles</button>
+      </div>
       <button className="ka-btn" onClick={onFinish}>Finalizar descarga</button>
     </div>
   )

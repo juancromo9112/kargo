@@ -625,7 +625,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .nav-item.active::after, .sub-item.active::after { bottom: -20px; border-top-right-radius: 20px; box-shadow: 8px -8px 0 8px var(--bg); }
 .nav-item.active svg {
   box-sizing: border-box; width: 34px; height: 34px; padding: 7px; margin: 0 -7px 0 -4px;
-  background: #f88379; color: #fff; border-radius: 50%; box-shadow: 0 3px 8px rgba(248, 131, 121, .38);
+  background: var(--red); color: #fff; border-radius: 50%; box-shadow: 0 3px 8px rgba(253, 96, 116, .35);
 }
 .app.collapsed .nav-item.active { padding: 0; }
 .app.collapsed .nav-item.active svg { margin: 0; }
@@ -932,8 +932,8 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 /* kargo app: barra inferior (Tablero / Menú), menú hamburguesa y Ajustes */
 .ka-nav { flex: none; display: flex; background: #fff; border-top: 1px solid #ececf0; padding: 6px 12px 20px; box-shadow: 0 -4px 14px rgba(0,0,0,.04); }
 .ka-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; font: inherit; font-size: 11.5px; font-weight: 600; color: #8a8a93; padding: 6px 0 4px; border-radius: 4px; cursor: pointer; }
-.ka-nav button.on { color: var(--orange); }
-.ka-nav button.on svg { background: rgba(253,138,36,.12); border-radius: 6px; }
+.ka-nav button.on { color: #f4685b; }
+.ka-nav button.on svg { background: rgba(244,104,91,.14); border-radius: 6px; }
 .ka-nav svg { width: 40px; height: 28px; padding: 3px 9px; box-sizing: border-box; }
 .ka-phone.has-nav .ka-screen { padding-bottom: 16px; }
 .ka-phone.is-home.has-nav .ka-screen { padding-bottom: 0; }
@@ -969,7 +969,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 
 /* kargo app: botón central «Escanear QR», lector rápido y avance en el Tablero */
 .ka-nav { align-items: center; }
-.ka-nav-scan { flex: none !important; width: 56px; height: 56px; padding: 0 !important; margin: -4px 6px 0; border-radius: 50% !important; background: var(--orange) !important; color: #fff !important; display: grid !important; place-items: center; box-shadow: 0 6px 16px rgba(253,138,36,.42); transition: transform .12s; }
+.ka-nav-scan { flex: none !important; width: 56px; height: 56px; padding: 0 !important; margin: -4px 6px 0; border-radius: 50% !important; background: #f4685b !important; color: #fff !important; display: grid !important; place-items: center; box-shadow: 0 6px 16px rgba(244,104,91,.45); transition: transform .12s; }
 .ka-nav-scan:active { transform: scale(.94); }
 .ka-nav .ka-nav-scan svg { width: 26px; height: 26px; padding: 0; background: none !important; }
 .ka-qs { position: absolute; inset: 0; z-index: 7; background: #111114; color: #fff; display: flex; flex-direction: column; padding: 46px 16px 26px; animation: ka-fade .18s ease-out; }
@@ -1070,7 +1070,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-stop-t small { display: block; font-size: 11.5px; color: #6b6b73; }
 .ka-stop-go { flex: none; display: inline-flex; align-items: center; gap: 4px; background: var(--orange); color: #fff; border-radius: 3px; padding: 8px 12px; font-size: 12px; font-weight: 700; }
 .ka-uhead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
-.ka-uhead span { font-size: 11px; font-weight: 700; color: #fff; background: #1a73e8; border-radius: 4px; padding: 2px 8px; text-transform: uppercase; letter-spacing: .3px; }
+.ka-uhead span { font-size: 11px; font-weight: 700; color: #fff; background: #f4685b; border-radius: 4px; padding: 2px 8px; text-transform: uppercase; letter-spacing: .3px; }
 .ka-uhead b { font-size: 15px; }
 .ka-incs { margin-top: 12px; }
 .ka-incs h5 { margin: 0 0 6px; font-size: 12px; color: #6b6b73; text-transform: uppercase; letter-spacing: .3px; }
@@ -1122,14 +1122,14 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .mtype.compact button svg { margin-top: 0; width: 18px; height: 18px; }
 .mtype.compact button b { font-size: 13px; font-weight: 600; }
 /* kargo app · Tablero: pestañas (Por cargar / Por descargar / Descargados) como control segmentado, mismo estilo que las tarjetas */
-.ka-tabs { position: sticky; top: 0; z-index: 2; margin: -2px -16px 4px; padding: 8px 16px; background: #ededf0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ka-tabs { position: sticky; top: 0; z-index: 2; margin: -12px -16px 4px; padding: 8px 16px; background: #ededf0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .ka-tabs::before { content: ''; position: absolute; inset: 8px 16px; background: #fff; border-radius: 8px; z-index: -1; }
 .ka-tabs { isolation: isolate; }
 .ka-tabs button { position: relative; min-width: 0; margin: 4px 0; border: 0; border-radius: 6px; padding: 9px 4px; background: none; color: #6b6b73; font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
 .ka-tabs button:first-child { margin-left: 4px; }
 .ka-tabs button:last-child { margin-right: 4px; }
 .ka-tabs button span { display: block; overflow: hidden; text-overflow: ellipsis; }
-.ka-tabs button.on { background: #fd8a24; color: #fff; padding: 14px 4px; margin-top: -2px; margin-bottom: -2px; }
+.ka-tabs button.on { background: #f4685b; color: #fff; padding: 14px 4px; margin-top: -2px; margin-bottom: -2px; }
 .ka-tabs { align-items: center; }
 .ka-tab-empty { text-align: center; color: #8a8a92; font-size: 13px; margin: 30px 0; }
 /* kargo app · Tablero: nombre de la empresa en la franja naranja */
@@ -1162,7 +1162,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .kpi.t-green { --k: #1f9d5c; --kb: #e4f5ec; }
 
 /* kargo app · Manifiestos (botón central fuera de la carga/descarga) */
-.ka-nav .ka-nav-mf.on { box-shadow: 0 0 0 4px rgba(253,138,36,.22), 0 6px 16px rgba(253,138,36,.42); }
+.ka-nav .ka-nav-mf.on { box-shadow: 0 0 0 4px rgba(244,104,91,.25), 0 6px 16px rgba(244,104,91,.45); }
 .ka-tabs.two { grid-template-columns: repeat(2, 1fr); }
 .ka-mlist .ka-tabs { margin-bottom: 10px; }
 .ka-ml-item { display: flex; flex-direction: column; gap: 5px; width: 100%; text-align: left; background: #fff; border: 0; border-radius: 10px; padding: 11px 14px; margin-bottom: 8px; font: inherit; color: #1d1d1f; cursor: pointer; }
@@ -1181,3 +1181,15 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-ms-ship em.ok { color: #1e8e3e; background: rgba(30,142,62,.12); }
 .ka-det > .ka-btn { margin-top: 10px; }
 .ka-hero-n { flex: none; min-width: 26px; text-align: center; background: rgba(255,255,255,.22); color: #fff; border-radius: 14px; padding: 3px 9px; font-size: 12px; font-weight: 700; }
+.ka-mcard-top + .ka-mroute { margin-top: -10px; }
+/* Card de carga en rosa coral (como el botón central) */
+.ka-mcard .ka-mcard-top em:not(.ok):not(.bad) { color: #de5144; background: rgba(244,104,91,.16); }
+.ka-mcard .ka-mroute { color: #f4685b; }
+.ka-mcard .ka-mbtn { background: #f4685b; }
+.ka-mcard .ka-mprog b { color: #de5144; }
+.ka-mcard .ka-mprog em { background: #f4685b; }
+.ka-ms-sub { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ka-ms-sub em { flex: none; font-style: normal; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 16px; color: #de5144; background: rgba(244,104,91,.16); }
+.ka-ml-item .ka-mcard-top + .ka-ml-route { margin-top: -8px; }
+.ka-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ka-btn-row .ka-btn { padding: 12px 6px; font-size: 13px; white-space: nowrap; }

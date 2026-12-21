@@ -10,7 +10,7 @@ import { readXlsx, sniff } from './xlsx.js'
 
 export const COLUMNS = [
   { key: 'codigo_legado', req: true, desc: 'Shipment code in the previous system. Unique per shipment; repeat it on every item of the same shipment.', ex: 'OT-000123' },
-  { key: 'fecha_emision', req: true, desc: 'Date the shipment was registered: YYYY-MM-DD or DD/MM/YYYY, optional time HH:MM.', ex: '15/11/2026 10:30' },
+  { key: 'fecha_emision', req: true, desc: 'Date the shipment was registered: YYYY-MM-DD, DD/MM/YYYY or DD-MM-YYYY, optional time HH:MM.', ex: '15/11/2026 10:30' },
   { key: 'sucursal_origen', req: true, desc: 'Origin branch as named in the previous system (free text).', ex: 'Agencia Trujillo Centro' },
   { key: 'ciudad_origen', req: false, desc: 'Origin city.', ex: 'Trujillo' },
   { key: 'sucursal_destino', req: true, desc: 'kargo branch where it will be delivered: its exact name, or the city if it has only one active branch.', ex: 'Lima Terminal Central' },
@@ -115,7 +115,7 @@ function parseDate(v) {
   if (m) {
     y = +m[1]; mo = +m[2]; d = +m[3]
   } else {
-    m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?)?$/)
+    m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?)?$/)
     if (!m) return null
     d = +m[1]; mo = +m[2]; y = +m[3]
   }
@@ -176,7 +176,7 @@ export function analyze(s, rows) {
   const missing = COLUMNS.filter((c) => c.req && !header.includes(c.key)).map((c) => c.key)
   if (missing.length) return { headerError: `Required columns missing from the header: ${missing.join(', ')}. Use the template.`, lines: [], shipments: [] }
 
-  const already = new Set([...(s.migrated || []), ...s.shipments].map((x) => x.code))
+  const already = new Map([...s.shipments, ...(s.migrated || [])].map((x) => [x.code, x]))
   const groups = new Map()
   let badBranch = false
   const lines = rows.slice(1).map((cells, i) => {
@@ -185,7 +185,11 @@ export function analyze(s, rows) {
     const notes = []
     for (const c of COLUMNS) if (c.req && !row[c.key]) errors.push(`Missing ${c.key}`)
     const code = row.codigo_legado
-    if (code && already.has(code)) errors.push('Already imported (duplicate codigo_legado)')
+    if (code && already.has(code)) {
+      const x = already.get(code)
+      const to = s.branches.find((b) => b.id === x.destBranchId)?.name
+      errors.push(`Already in kargo${to ? `, destination ${to}` : ''}${x.status === 'Entregado' ? ' (delivered)' : ''}: it is not imported again`)
+    }
     const date = row.fecha_emision && parseDate(row.fecha_emision)
     if (row.fecha_emision && !date) errors.push('fecha_emision is not a valid date')
     const found = findBranch(s, row.sucursal_destino)

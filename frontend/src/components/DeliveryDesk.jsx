@@ -7,6 +7,8 @@
   por entregar lleva además su acción: «Cobrar» si es por pagar, «Entregar» si ya se cobró en origen.
   - Por pagar: «POR PAGAR» → 1) validar el documento de quien retira, 2) importe, Boleta/Factura,
     datos del cliente, código de seguridad y tipo de pago → se cobra, se emite el comprobante y se entrega.
+  Con allBranches (Migración, quien importa) se ven las de todas las agencias, con su destino y un filtro;
+  cobrar y entregar se hace solo desde la agencia de destino.
   Si la encomienda no tiene código de seguridad (migradas sin él), se valida escribiendo
   el documento de quien retira.
 */
@@ -45,13 +47,14 @@ const findPerson = (doc) => {
   return null
 }
 
-export default function DeliveryDesk({ collection = 'shipments', module = 'Depósito', title = 'Artículos almacenados', extraColumns = [], placeholder = 'Código o DNI del consignado', searchActions = null, rowActions = false }) {
+export default function DeliveryDesk({ collection = 'shipments', module = 'Depósito', title = 'Artículos almacenados', extraColumns = [], placeholder = 'Código o DNI del consignado', searchActions = null, rowActions = false, allBranches = false }) {
   const s = useStore()
   const me = s.session
   const list = s[collection] || []
   const [q, setQ] = useState('')
   const [applied, setApplied] = useState('')
   const [tab, setTab] = useState('Por entregar')
+  const [branch, setBranch] = useState('')     // agencia de destino elegida (allBranches); vacío = todas
   const [detail, setDetail] = useState(null)   // «Detalles del artículo»
   const [secret, setSecret] = useState('')
   const [pickupDoc, setPickupDoc] = useState('') // documento escrito, si no hay código de seguridad
@@ -64,7 +67,8 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   const [error, setError] = useState('')
   const [printed, setPrinted] = useState(null)
 
-  const base = list.filter((x) => x.destBranchId === me.branchId && matches(x, applied))
+  const here = (x) => x.destBranchId === me.branchId // se entrega en la agencia del usuario
+  const base = list.filter((x) => (allBranches ? !branch || x.destBranchId === branch : here(x)) && matches(x, applied))
   const rows = tab === 'Por entregar' ? base.filter((x) => x.status === 'Destino') : base.filter((x) => x.status === 'Entregado')
   const payTypes = (s.paymentByRole[me.roleId] || ['Efectivo']).filter((p) => p !== 'Por pagar')
   const cityOf = (branchId) => s.cities.find((c) => c.id === s.branches.find((b) => b.id === branchId)?.cityId)?.name || '-'
@@ -79,6 +83,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   const openDetail = (x) => { setError(''); setSecret(''); setPickupDoc(''); setOmit(false); setShowSecret(false); setPayFor(null); setDetail(x) }
   const openPay = (x) => {
     if (x.status === 'Entregado') { toast(`${x.code} ya fue entregada`); return }
+    if (!here(x)) { toast(`${x.code} se cobra y entrega en ${branchName(s, x.destBranchId)}`, 'err'); return }
     setError(''); setDetail(null); setStep(1); setIdCheck({ idType: 'DNI', doc: '' }); setPayFor(x)
   }
 
@@ -109,6 +114,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   /* ---- Pagada en origen ---- */
   const deliverPaid = () => {
     const x = live(detail)
+    if (!here(x)) { setError(`Se entrega en ${branchName(s, x.destBranchId)}.`); return }
     if (!x.paid) { setError('Esta encomienda es «Por pagar»: primero procesa el pago desde «POR PAGAR».'); return }
     // Con código: recoge el destinatario. Sin código (u omitido): quien recoge es la persona
     // registrada (destinatario o autorizado) cuyo documento se escribió.
@@ -183,6 +189,10 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
       <Card>
         <form className="filters" onSubmit={(e) => { e.preventDefault(); setApplied(q.trim()) }}>
           <Field label="Buscar"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} /></Field>
+          {allBranches && <Field label="Sucursal de destino">
+            <Select value={branch} onChange={setBranch} placeholder="Todas"
+              options={s.branches.filter((b) => b.status === 'Active' || list.some((x) => x.destBranchId === b.id)).map((b) => ({ value: b.id, label: b.name + (b.id === me.branchId ? ' (tu agencia)' : '') }))} />
+          </Field>}
           <button className="btn orange btn-icon-only" type="submit" aria-label="Buscar" title="Buscar">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
           </button>
@@ -195,6 +205,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
         <DataTable rows={rows} columns={[
           { label: 'Codigo', render: (x) => <button className="link" onClick={() => openDetail(x)}>{articleCode(x)}</button> },
           ...extraColumns,
+          ...(allBranches ? [{ label: 'Destino', render: (x) => branchName(s, x.destBranchId) }] : []),
           { label: 'Descripción', render: describe },
           { label: 'Remitente', render: (x) => x.sender.name },
           { label: 'Destinatario', render: (x) => x.receiver.name },
@@ -204,7 +215,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
           { label: 'Precio', render: (x) => money(x.total) },
           { label: 'Fecha Recepcionado', render: (x) => fmtDate(x.receivedAt) },
           { label: 'Fecha De Entrega', render: (x) => x.deliveredAt ? fmtDate(x.deliveredAt) : 'Pending' },
-          ...(rowActions && tab === 'Por entregar' ? [{ label: 'Acciones', render: (x) => x.paid
+          ...(rowActions && tab === 'Por entregar' ? [{ label: 'Acciones', render: (x) => !here(x) ? <span className="muted small">En su agencia</span> : x.paid
             ? <button type="button" className="btn orange xs dd-act" onClick={() => openDetail(x)}>Entregar</button>
             : <button type="button" className="btn red xs dd-act" onClick={() => openPay(x)}>Cobrar</button> }] : [])
         ]} />
@@ -214,7 +225,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
       {d && (
         <Modal title={`Detalles del artículo: ${articleCode(d)}`} wide onClose={() => setDetail(null)}
           headerExtra={<button type="button" className="btn orange xs art-print" aria-label="Imprimir" title="Imprimir" onClick={() => setPrinted(d)}><DdIco d={ICO_PRINT} size={14} /></button>}
-          footer={d.status === 'Destino' && d.paid
+          footer={d.status === 'Destino' && d.paid && here(d)
             ? <button className="btn orange btn-ico art-deliver" disabled={!ready(d)} onClick={deliverPaid}><DdIco d={ICO_CHECK} size={17} /> Entregar encomienda</button>
             : null}>
           <div className="art2">
@@ -253,6 +264,8 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
 
           {d.status === 'Entregado' ? (
             <p className="art-notice">Esta encomienda ya fue entregada el {fmtDateTime(d.deliveredAt)}{d.deliveredTo ? ` a ${d.deliveredTo}` : ''}.</p>
+          ) : !here(d) ? (
+            <p className="art-notice">Esta encomienda se {d.paid ? 'entrega' : 'cobra y entrega'} en <b>{branchName(s, d.destBranchId)}</b>, con un usuario de esa agencia.</p>
           ) : !d.paid ? (
             <div className="art-due">
               <p>Esta encomienda es <strong>por pagar</strong>: se entrega desde «POR PAGAR», donde validas al destinatario y procesas el pago.</p>

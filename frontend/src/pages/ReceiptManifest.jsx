@@ -160,11 +160,11 @@ export default function ReceiptManifest() {
                       {on && <span className="rm-ok" aria-hidden="true"><RmIco d={CHECK} size={22} /></span>}
                     </div>
                     <div className="rm-grid">
-                      <p><b>Origen:</b> {where(open.originCityId, originBranch)}</p>
-                      <p><b>Destino:</b> {where(s.branches.find((b) => b.id === x.destBranchId)?.cityId, s.branches.find((b) => b.id === x.destBranchId))}</p>
-                      <p><b>Código de Envío:</b> {x.code}</p>
-                      <p><b>Descripción:</b> {i.desc}</p>
-                      {x.docNumber && <p><b>Número de folio:</b> {x.docNumber}</p>}
+                      <p><b>Origen</b>{where(open.originCityId, originBranch)}</p>
+                      <p><b>Destino</b>{where(s.branches.find((b) => b.id === x.destBranchId)?.cityId, s.branches.find((b) => b.id === x.destBranchId))}</p>
+                      <p><b>Código de Envío</b>{x.code}</p>
+                      <p><b>Descripción</b>{i.desc}</p>
+                      <p><b>Número de folio</b>{x.docNumber || '-'}</p>
                     </div>
                   </label>
                 )

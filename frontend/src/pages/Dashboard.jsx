@@ -75,10 +75,10 @@ export default function Dashboard() {
   const incoming = s.manifests.filter((m) => m.status === 'En ruta' && m.shipmentCodes.some((c) => toMe.has(c)))
   const mineToday = s.shipments.filter((x) => x.originBranchId === me.branchId && sameDay(x.createdAt, localYmd()) && x.status !== 'Anulado')
   const kpis = [
-    { label: 'Envíos de hoy', value: mineToday.length, sub: money(mineToday.reduce((a, x) => a + x.total, 0)), to: '/inventory' },
-    { label: 'Por manifestar', value: pending.length, sub: 'en origen sin manifiesto', to: '/new-manifest' },
-    { label: 'Manifiestos por llegar', value: incoming.length, sub: 'con encomiendas para tu agencia', to: '/receipt-manifest' },
-    { label: 'En depósito', value: inWarehouse.length, sub: 'listos para entregar', to: '/warehouse' }
+    { label: 'Envíos de hoy', value: mineToday.length, sub: money(mineToday.reduce((a, x) => a + x.total, 0)), to: '/inventory', icon: 'box', tone: 'red' },
+    { label: 'Por manifestar', value: pending.length, sub: 'en origen sin manifiesto', to: '/new-manifest', icon: 'bus', tone: 'amber' },
+    { label: 'Manifiestos por llegar', value: incoming.length, sub: 'con encomiendas para tu agencia', to: '/receipt-manifest', icon: 'inbox', tone: 'blue' },
+    { label: 'En depósito', value: inWarehouse.length, sub: 'listos para entregar', to: '/warehouse', icon: 'store', tone: 'green' }
   ]
 
 
@@ -92,7 +92,12 @@ export default function Dashboard() {
       </div>
       <div className="kpis">
         {kpis.map((k) => (
-          <Link key={k.label} to={k.to} className="kpi"><span className="muted">{k.label}</span><strong>{k.value}</strong><small>{k.sub}</small></Link>
+          <Link key={k.label} to={k.to} className={`kpi t-${k.tone}`}>
+            <span className="kpi-l">{k.label}</span>
+            <strong>{k.value}</strong>
+            <small>{k.sub}</small>
+            <span className="kpi-ico" aria-hidden="true"><Icon name={k.icon} size={20} /></span>
+          </Link>
         ))}
       </div>
       <div className="dash-top">

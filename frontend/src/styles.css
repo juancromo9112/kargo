@@ -1137,3 +1137,10 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-hero-co { margin: 0; min-width: 0; color: #fff; font-size: 17px; font-weight: 800; letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ka-hero-out { flex: none; border: 1.5px solid rgba(255,255,255,.85); background: none; color: #fff; border-radius: 4px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .ka-hero-out:active { background: rgba(255,255,255,.18); }
+
+/* Accesos rápidos a la izquierda del Resumen de Caja */
+.dash-top { display: grid; grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); gap: 18px; align-items: stretch; margin-top: 18px; }
+.dash-top .cs-wide, .dash-top .qk { margin: 0; }
+.dash-top .qk .qk-grid { grid-template-columns: 1fr 1fr; }
+.dash-cols.one { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1100px) { .dash-top { grid-template-columns: minmax(0, 1fr); } .dash-top .qk .qk-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } }

@@ -95,6 +95,22 @@ export default function Dashboard() {
           <Link key={k.label} to={k.to} className="kpi"><span className="muted">{k.label}</span><strong>{k.value}</strong><small>{k.sub}</small></Link>
         ))}
       </div>
+      <div className="dash-top">
+      <section className="card qk">
+        <div className="ag-h"><h3>Accesos rápidos</h3></div>
+        <div className="shortcuts qk-grid">
+        {[
+          { to: '/shipments', icon: 'box', label: 'Nuevo envío' },
+          { to: '/new-manifest', icon: 'bus', label: 'Nuevo manifiesto' },
+          { to: '/receipt-manifest', icon: 'inbox', label: 'Recepcionar' },
+          { to: '/warehouse', icon: 'store', label: 'Entregar' },
+          { to: '/control-tower', icon: 'tower', label: 'Torre de control' },
+          { to: '/reports', icon: 'chart', label: 'Informes' }
+        ].map((x) => (
+          <Link key={x.to} to={x.to} className="shortcut"><Icon name={x.icon} size={22} /><span>{x.label}</span></Link>
+        ))}
+        </div>
+      </section>
       <section className="card cs cs-wide">
         <h3 className="cs-title">Resumen de Caja</h3>
         <div className="cs-dash" />
@@ -135,7 +151,8 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
-      <div className="dash-cols two">
+      </div>
+      <div className="dash-cols one">
         <section className="card ag">
           <div className="ag-h">
             <h3>Encomiendas por agencia</h3>
@@ -151,21 +168,6 @@ export default function Dashboard() {
             </table>
           )}
           {!seeAll && <p className="muted ag-note">Solo ves tu agencia. Para ver todas se necesita el privilegio «Can See Other Branch Shipments».</p>}
-        </section>
-        <section className="card qk">
-          <div className="ag-h"><h3>Accesos rápidos</h3></div>
-          <div className="shortcuts qk-grid">
-          {[
-            { to: '/shipments', icon: 'box', label: 'Nuevo envío' },
-            { to: '/new-manifest', icon: 'bus', label: 'Nuevo manifiesto' },
-            { to: '/receipt-manifest', icon: 'inbox', label: 'Recepcionar' },
-            { to: '/warehouse', icon: 'store', label: 'Entregar' },
-            { to: '/control-tower', icon: 'tower', label: 'Torre de control' },
-            { to: '/reports', icon: 'chart', label: 'Informes' }
-          ].map((x) => (
-            <Link key={x.to} to={x.to} className="shortcut"><Icon name={x.icon} size={22} /><span>{x.label}</span></Link>
-          ))}
-          </div>
         </section>
       </div>
     </div>

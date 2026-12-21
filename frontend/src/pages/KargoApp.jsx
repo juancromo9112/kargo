@@ -217,8 +217,10 @@ function DayStrip({ day, setDay }) {
   )
 }
 
-function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTabProp, day: dayProp, setDay: setDayProp }) {
+function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTabProp, day: dayProp, setDay: setDayProp, onRefresh }) {
   const all = assigned(s, account.name)
+  const [spin, setSpin] = useState(false)
+  const doRefresh = async () => { if (spin || !onRefresh) return; setSpin(true); try { await onRefresh() } finally { setSpin(false) } }
   // El día elegido vive en KargoApp (como la pestaña): por defecto, hoy
   const [ownDay, setOwnDay] = useState(() => ymdOf(new Date()))
   const day = dayProp || ownDay
@@ -231,7 +233,7 @@ function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTa
   const tabs = [
     { id: 'load', label: 'Cargar', items: pending, empty: 'No tienes manifiestos por cargar.' },
     { id: 'unload', label: 'Descargar', items: toUnload, empty: 'No tienes manifiestos por descargar.' },
-    { id: 'done', label: 'Descargados', items: unloaded, empty: 'Aún no terminas ninguna descarga.' }
+    { id: 'done', label: 'Histórico', items: unloaded, empty: 'Aún no terminas ninguna descarga.' }
   ]
   // La pestaña vive en KargoApp: al volver de una carga o descarga se regresa a la misma
   const [own, setOwn] = useState(() => (tabs.find((x) => x.items.length) || tabs[0]).id)
@@ -245,6 +247,9 @@ function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTa
       <header className="ka-hero">
         <div className="ka-hero-row">
           <h2 className="ka-hero-co">Inicio</h2>
+          <button type="button" className={'ka-hero-btn' + (spin ? ' spin' : '')} onClick={doRefresh} disabled={spin} aria-label="Actualizar" title="Actualizar">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" /></svg>
+          </button>
         </div>
       </header>
       <div className="ka-body">
@@ -545,7 +550,7 @@ export default function KargoApp({ standalone = false }) {
   const [clock, setClock] = useState(() => new Date())
   const [menu, setMenu] = useState(false)       // menú hamburguesa abierto
   const [view, setView] = useState('home')      // 'home' (Tablero) | 'manifests' (Manifiestos) | 'settings' (Ajustes)
-  const [boardTab, setBoardTab] = useState(null) // pestaña del Tablero (Cargar / Descargar / Descargados)
+  const [boardTab, setBoardTab] = useState(null) // pestaña del Tablero (Cargar / Descargar / Histórico)
   const [boardDay, setBoardDay] = useState(null) // día elegido en la tira de fechas del Tablero (null = hoy)
   const dayOfCode = (c) => { const x = getState().manifests.find((y) => y.code === c); const d = x && dayOf(x); return d ? d.slice(0, 10) : null }
   const [sheet, setSheet] = useState(null)      // manifiesto cuyo detalle se ve en «Manifiestos»
@@ -651,7 +656,7 @@ export default function KargoApp({ standalone = false }) {
     }), { module: 'kargo app', action: uAlert.ok ? 'Descarga del conductor correcta' : 'Descarga del conductor con diferencias', record: `Manifest(${um.code})`,
       after: `${driver} · ${ustop.name}: ${result.scanned.length}/${result.total}, ${label}` })
     notify(uAlert.ok && !incidents.length ? 'ok' : 'warn', `Descarga en ${ustop.name} finalizada`)
-    // Vuelve a la pestaña donde quedó el manifiesto: Descargar si le faltan paradas, Descargados si ya terminó
+    // Vuelve a la pestaña donde quedó el manifiesto: Descargar si le faltan paradas, Histórico si ya terminó
     const um1 = getState().manifests.find((x) => x.code === um.code)
     setBoardTab(um1 && stageOf(getState(), um1) === 'done' ? 'done' : 'unload')
     closeUnload()
@@ -793,7 +798,7 @@ export default function KargoApp({ standalone = false }) {
                   : <div className="ka-home"><p>Esta parada ya no está disponible.</p><button className="ka-btn" onClick={closeUnload}>Volver</button></div>)
                 : view === 'manifests' ? <ManifestsView s={s} driver={driver} onView={setSheet} />
                 : view === 'settings' ? <Settings prefs={prefs} setPrefs={setPrefs} account={account} roleName={roleOf(account.id)} />
-                  : <Home s={s} account={account} onOpen={openManifest} onOpenStop={openStop} hot={hot} tab={boardTab} setTab={setBoardTab} day={boardDay} setDay={setBoardDay} />}
+                  : <Home s={s} account={account} onOpen={openManifest} onOpenStop={openStop} hot={hot} tab={boardTab} setTab={setBoardTab} day={boardDay} setDay={setBoardDay} onRefresh={refresh} />}
           </div>
           {driver && (
             <nav className="ka-nav" aria-label="Navegación de la app">

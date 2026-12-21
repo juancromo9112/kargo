@@ -47,7 +47,7 @@ export function photoToDataUrl(file) {
 }
 
 /* ---------- Tablero: tarjeta de un manifiesto por descargar ---------- */
-// collapsible: las paradas quedan ocultas hasta tocar la flecha (pestaña Descargados)
+// collapsible: las paradas quedan ocultas hasta tocar la flecha (pestaña Histórico)
 export function UnloadCard({ s, m, onOpenStop, hot, cityName, collapsible = false }) {
   const ck = m.driverCheck
   const [shown, setShown] = useState(!collapsible)

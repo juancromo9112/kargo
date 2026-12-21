@@ -1218,7 +1218,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-ltabs button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #333; border-radius: 2px 2px 0 0; }
 .ka-days { display: flex; gap: 8px; margin: 0 16px; padding: 8px 0; background: none; overflow-x: auto; scrollbar-width: none; scroll-padding: 0; }
 .ka-days::-webkit-scrollbar { display: none; }
-.ka-days > button, .ka-day-cal { flex: none; width: 46px; height: 50px; border: 1px solid #e3e3e7; border-radius: 4px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; font: inherit; color: #555; cursor: pointer; }
+.ka-days > button, .ka-day-cal { flex: none; width: 46px; height: 52px; border: 1px solid #e3e3e7; border-radius: 4px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; font: inherit; color: #555; cursor: pointer; }
 .ka-days > button small { font-size: 10px; font-weight: 500; line-height: 1.15; letter-spacing: .2px; }
 .ka-days > button b { font-size: 13px; font-weight: 700; line-height: 1.2; color: #333; }
 .ka-days > button.on { background: #f4685b; border-color: #f4685b; color: #fff; }

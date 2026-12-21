@@ -241,8 +241,9 @@ function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTa
     { id: 'done', label: 'Histórico', items: unloaded, empty: 'Aún no terminas ninguna descarga.' }
   ]
   // La pestaña vive en KargoApp: al volver de una carga o descarga se regresa a la misma
-  const [own, setOwn] = useState(() => (tabs.find((x) => x.items.length) || tabs[0]).id)
-  const tab = tabProp || own
+  // Al abrir la app: Cargar; si no hay nada por cargar y sí por descargar, Descargar (nunca Histórico)
+  const [own, setOwn] = useState(null)
+  const tab = tabProp || own || (!pending.length && toUnload.length ? 'unload' : 'load')
   const setTab = setTabProp || setOwn
   // Al escanear una encomienda, ir a la pestaña donde está su manifiesto
   useEffect(() => { const hm = hot && all.find((m) => m.code === hot); if (hm) { setTab(stageOf(s, hm)); if (dayOf(hm)) setDay(dayOf(hm).slice(0, 10)) } }, [hot])
@@ -272,7 +273,7 @@ function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTa
                 </button>
               ))}
             </nav>
-            <DayStrip day={day} setDay={setDay} />
+            <DayStrip day={day} setDay={(d) => { setTab(tab); setDay(d) }} />
           </div>
           {cur.items.length === 0 && (
             <div className="ka-day-empty">
@@ -590,6 +591,7 @@ export default function KargoApp({ standalone = false }) {
     if (standalone) storeLogout()
     else { sessionStorage.removeItem(SESSION); setAccount(null) }
     setOpen(null); setScanned([]); setAlert(null); setMenu(false); setView('home'); closeUnload()
+    setBoardTab(null); setBoardDay(null) // el próximo ingreso empieza en la pestaña por defecto
   }
   // Tablero: vuelve al inicio (si hay un conteo en curso, se confirma antes de dejarlo)
   // El avance de escaneo queda guardado en el manifiesto, así que se puede salir y volver

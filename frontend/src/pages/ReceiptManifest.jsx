@@ -129,7 +129,7 @@ export default function ReceiptManifest() {
                       <p><b>Origen</b>{where(open.originCityId, originBranch)}</p>
                       <p><b>Destino</b>{where(s.branches.find((b) => b.id === x.destBranchId)?.cityId, s.branches.find((b) => b.id === x.destBranchId))}</p>
                       <p><b>Código de Envío</b>{x.code}</p>
-                      <p><b>Descripción</b>{i.desc}</p>
+                      <p title={i.desc}><b>Descripción</b>{i.desc}</p>
                       <p><b>Número de folio</b>{x.docNumber || '-'}</p>
                     </div>
                   </label>

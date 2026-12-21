@@ -2,7 +2,7 @@
   Mesa de entrega: buscar, «Detalles del artículo» y «Procesar Pago», según
   LearningEssentials › kargo › Entregar encomiendas. La usan Depósito (envíos de kargo)
   y Migración (encomiendas importadas del sistema anterior de un operador).
-  - Pagada: clic en el código → detalle → código de seguridad (o «Omitir» y validar con el documento) → «Entregar encomienda».
+  - Pagada: clic en el código → detalle → código de seguridad (o «Omitir», que entrega sin pedir más datos y queda en el historial) → «Entregar encomienda».
   El detalle se abre con el enlace del código; imprimir desde su cabecera. Con rowActions (Migración) cada fila
   por entregar lleva además su acción: «Cobrar» si es por pagar, «Entregar» si ya se cobró en origen.
   - Por pagar: «POR PAGAR» → 1) validar el documento de quien retira, 2) importe, Boleta/Factura,
@@ -60,7 +60,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   const [detail, setDetail] = useState(null)   // «Detalles del artículo»
   const [secret, setSecret] = useState('')
   const [pickupDoc, setPickupDoc] = useState('') // documento escrito, si no hay código de seguridad
-  const [omit, setOmit] = useState(false)       // «Omitir Código de Seguridad»: se valida con el documento
+  const [omit, setOmit] = useState(false)       // «Omitir Código de Seguridad»: se entrega solo confirmando
   const [showSecret, setShowSecret] = useState(false)
   const [payFor, setPayFor] = useState(null)   // «Procesar Pago»
   const [step, setStep] = useState(1)
@@ -79,8 +79,8 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
 
   const branchAddress = (branchId) => s.branches.find((b) => b.id === branchId)?.address || ''
   const weightOf = (x) => x.items.reduce((a, i) => a + (+i.weight || 0) * (+i.qty || 1), 0)
-  // «Entregar encomienda» se habilita cuando hay código (o documento, si se omite o no existe)
-  const ready = (x) => (x.securityCode && !omit ? !!secret.trim() : !!pickupDoc.trim())
+  // «Entregar encomienda» se habilita cuando hay código (o documento, si no existe) o si se omite
+  const ready = (x) => (x.securityCode ? omit || !!secret.trim() : !!pickupDoc.trim())
   const openDetail = (x) => { setError(''); setSecret(''); setPickupDoc(''); setOmit(false); setShowSecret(false); setPayFor(null); setDetail(x) }
   const openPay = (x) => {
     if (x.status === 'Entregado') { toast(`${x.code} ya fue entregada`); return }
@@ -92,7 +92,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   const noSeries = (x, fiscal) => `La agencia ${branchName(s, x.destBranchId)} no tiene una serie de ${fiscal} activa. Configúrala en Configuración › Series y Correlativos para poder cobrar.`
 
   // Graba la entrega (y el cobro si era por pagar) y abre el comprobante
-  const commit = (x, picked, charge) => {
+  const commit = (x, picked, charge, skipped = false) => {
     const st = getState()
     let series = st.series
     let accounting = st.accounting
@@ -110,7 +110,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
     }
     const updated = { ...x, ...patch, status: 'Entregado', deliveredAt: new Date().toISOString(), deliveredBy: me.name, deliveredTo: picked.name }
     setState({ series, accounting, [collection]: (st[collection] || []).map((y) => y.code === x.code ? updated : y) },
-      { module, action: 'Encomienda entregada', record: `Shipment(${x.code})`, before: 'Destino', after: charge ? `Entregado, cobrado ${money(x.total)} (${charge.payType})` : 'Entregado' })
+      { module, action: 'Encomienda entregada', record: `Shipment(${x.code})`, before: 'Destino', after: charge ? `Entregado, cobrado ${money(x.total)} (${charge.payType})` : skipped ? 'Entregado, código de seguridad omitido' : 'Entregado' })
     if (st.config.printOnDelivery || charge) setPrinted(updated)
     return updated
   }
@@ -119,17 +119,20 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   const deliverPaid = () => {
     const x = live(detail)
     if (!x.paid) { setError('Esta encomienda es «Por pagar»: primero procesa el pago desde «POR PAGAR».'); return }
-    // Con código: recoge el destinatario. Sin código (u omitido): quien recoge es la persona
+    // Con código: recoge el destinatario. Sin código: quien recoge es la persona
     // registrada (destinatario o autorizado) cuyo documento se escribió.
     let picked = x.receiver
-    if (x.securityCode && !omit) {
+    const skipped = !!x.securityCode && omit
+    if (skipped) {
+      // Omitido: se entrega al destinatario sin más datos
+    } else if (x.securityCode) {
       if (!secret) { setError('Ingresa el código de seguridad que te da el destinatario.'); return }
       if (secret !== x.securityCode) { setError('El código de seguridad no coincide. Pídeselo de nuevo al destinatario.'); return }
     } else {
       picked = pickupPeople(x).find((pp) => sameDoc(pickupDoc, pp.doc))
       if (!picked) { setError('El documento no corresponde al destinatario ni a una persona autorizada.'); return }
     }
-    commit(x, picked, null)
+    commit(x, picked, null, skipped)
     toast(`Encomienda ${x.code} entregada a ${picked.name}`)
     setDetail(null)
   }
@@ -212,8 +215,10 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
           ...extraColumns,
           ...(allBranches ? [{ label: 'Destino', render: (x) => branchName(s, x.destBranchId) }] : []),
           { label: 'Descripción', render: describe },
-          { label: 'Remitente', render: (x) => x.sender.name },
+          // Migración muestra el documento del destinatario en lugar del remitente
+          ...(rowActions ? [] : [{ label: 'Remitente', render: (x) => x.sender.name }]),
           { label: 'Destinatario', render: (x) => x.receiver.name },
+          ...(rowActions ? [{ label: 'Doc. destinatario', render: (x) => <span className="nowrap">{x.receiver.doc ? `${x.receiver.idType || 'Doc.'} ${x.receiver.doc}` : '-'}</span> }] : []),
           { label: 'Pago', render: (x) => x.paid
             ? <span className="pay-pill paid">{x.collectedAt ? 'PAGADO' : x.paymentType.toUpperCase()}</span>
             : <button className="pay-pill due" onClick={() => openPay(x)}>POR PAGAR</button> },
@@ -277,7 +282,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
           ) : (
             <>
               <div className="art2-sec">
-                {d.securityCode && !omit ? (
+                {d.securityCode ? !omit && (
                   <Field label="Código de Seguridad">
                     <div className="pwd">
                       <input type={showSecret ? 'text' : 'password'} autoComplete="off" value={secret} onChange={(e) => { setSecret(e.target.value); setError('') }} onKeyDown={(e) => e.key === 'Enter' && ready(d) && deliverPaid()} />

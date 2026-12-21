@@ -115,8 +115,8 @@ code { background: #f1f1f3; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .ei-day { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; font-size: 13px; }
 .ei-day input { width: 175px; }
 .ei-day .btn { padding: 10px 12px; font-weight: 500; }
-.ei-form { border: 1px solid #dcdce0; padding: 24px 20px 24px; margin-bottom: 32px; }
-.ei-form .field { grid-template-columns: 263px minmax(0, 477px); font-size: 13px; }
+.ei-form { border: 1px solid #dcdce0; padding: 18px 20px; margin-bottom: 28px; }
+.ei-form .field { grid-template-columns: 263px minmax(0, 477px); font-size: 13px; margin-bottom: 10px; }
 .ei-form textarea { margin-bottom: 0; min-height: 62px; }
 .ei-offset { margin-left: 293px; }
 .ei-form .btn { padding: 10px 11px; font-weight: 500; font-size: 14px; }
@@ -1141,6 +1141,9 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 /* Accesos rápidos a la izquierda del Resumen de Caja */
 .dash-top { display: grid; grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); gap: 18px; align-items: stretch; margin-top: 18px; }
 .dash-top .cs-wide, .dash-top .qk { margin: 0; }
-.dash-top .qk .qk-grid { grid-template-columns: 1fr 1fr; }
+.dash-top .qk { display: flex; flex-direction: column; }
+.dash-top .qk .qk-grid { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.dash-top .qk .shortcut { flex: 1 1 0; min-height: 30px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 12px; background: #f7f7f9; font-size: 13px; }
+.dash-top .qk .shortcut svg { width: 18px; height: 18px; flex: none; }
 .dash-cols.one { grid-template-columns: minmax(0, 1fr); }
-@media (max-width: 1100px) { .dash-top { grid-template-columns: minmax(0, 1fr); } .dash-top .qk .qk-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } }
+@media (max-width: 1100px) { .dash-top { grid-template-columns: minmax(0, 1fr); } .dash-top .qk .qk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } .dash-top .qk .shortcut { min-height: 40px; } }

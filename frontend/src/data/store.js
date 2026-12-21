@@ -153,14 +153,35 @@ export async function loadRemote() {
   }
 }
 
+/**
+  Trae los cambios de otros usuarios sin tapar la pantalla: el estado sigue en «ready», así que no se pierde
+  la pestaña abierta ni lo que se esté escribiendo. Si hubo cambios locales mientras se descargaba, se
+  descarta la respuesta (ya es vieja) para no pisarlos. Devuelve false si se descartó.
+*/
+async function refreshRemote() {
+  const before = state
+  const { version: v, state: s } = await api('/api/state')
+  if (state !== before || saving || saveTimer) return false
+  if (v !== version) applyServer(s, v)
+  return true
+}
+
 /** Vuelve a traer los datos (kargo app: deslizar hacia abajo para actualizar).
     Con servidor los descarga de nuevo; en práctica local los relee del almacenamiento. */
 export async function reloadData() {
   if (remote) {
-    if (saving) await saving.catch(() => {})
-    await loadRemote()
-    if (state.remote?.status === 'error') throw new Error(state.remote.error || 'No se pudo actualizar')
-    return
+    if (state.remote?.status !== 'ready') {
+      await loadRemote()
+      if (state.remote?.status === 'error') throw new Error(state.remote.error || 'No se pudo actualizar')
+      return
+    }
+    for (let i = 0; i < 3; i++) {
+      // Primero se envía lo pendiente, para no perderlo al traer los datos
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; await pushRemote() }
+      if (saving) await saving.catch(() => {})
+      if (await refreshRemote()) return
+    }
+    throw new Error('No se pudo actualizar. Inténtalo de nuevo.')
   }
   try {
     const raw = localStorage.getItem(KEY)
@@ -201,9 +222,9 @@ function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(state)) } catch (e) { /* lleno o privado */ }
 }
 
-// Al volver a la pestaña se traen los cambios de otros usuarios
+// Al volver a la pestaña se traen los cambios de otros usuarios, por detrás; si falla, se sigue con lo que hay
 if (remote && typeof window !== 'undefined') {
-  window.addEventListener('focus', () => { if (!saving && !saveTimer && state.remote?.status === 'ready') loadRemote() })
+  window.addEventListener('focus', () => { if (!saving && !saveTimer && state.remote?.status === 'ready') refreshRemote().catch(() => {}) })
   if (readSession()) loadRemote()
 }
 

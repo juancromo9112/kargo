@@ -7,8 +7,8 @@
   por entregar lleva además su acción: «Cobrar» si es por pagar, «Entregar» si ya se cobró en origen.
   - Por pagar: «POR PAGAR» → 1) validar el documento de quien retira, 2) importe, Boleta/Factura,
     datos del cliente, código de seguridad y tipo de pago → se cobra, se emite el comprobante y se entrega.
-  Con allBranches (Migración, quien importa) se ven las de todas las agencias, con su destino y un filtro;
-  cobrar y entregar se hace solo desde la agencia de destino.
+  Con allBranches (Migración, quien importa) se ven las de todas las agencias, con su destino y un filtro,
+  y se pueden cobrar y entregar todas; el comprobante lleva la serie de la agencia de destino de la encomienda.
   Si la encomienda no tiene código de seguridad (migradas sin él), se valida escribiendo
   el documento de quien retira.
 */
@@ -67,8 +67,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   const [error, setError] = useState('')
   const [printed, setPrinted] = useState(null)
 
-  const here = (x) => x.destBranchId === me.branchId // se entrega en la agencia del usuario
-  const base = list.filter((x) => (allBranches ? !branch || x.destBranchId === branch : here(x)) && matches(x, applied))
+  const base = list.filter((x) => (allBranches ? !branch || x.destBranchId === branch : x.destBranchId === me.branchId) && matches(x, applied))
   const rows = tab === 'Por entregar' ? base.filter((x) => x.status === 'Destino') : base.filter((x) => x.status === 'Entregado')
   const payTypes = (s.paymentByRole[me.roleId] || ['Efectivo']).filter((p) => p !== 'Por pagar')
   const cityOf = (branchId) => s.cities.find((c) => c.id === s.branches.find((b) => b.id === branchId)?.cityId)?.name || '-'
@@ -83,9 +82,12 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   const openDetail = (x) => { setError(''); setSecret(''); setPickupDoc(''); setOmit(false); setShowSecret(false); setPayFor(null); setDetail(x) }
   const openPay = (x) => {
     if (x.status === 'Entregado') { toast(`${x.code} ya fue entregada`); return }
-    if (!here(x)) { toast(`${x.code} se cobra y entrega en ${branchName(s, x.destBranchId)}`, 'err'); return }
     setError(''); setDetail(null); setStep(1); setIdCheck({ idType: 'DNI', doc: '' }); setPayFor(x)
   }
+
+  // Comprobante que se emitirá al cobrar: siguiente número de la serie de Boleta o Factura de la agencia de destino
+  const nextDoc = (st, x, fiscal) => takeCorrelative(st, x.destBranchId, fiscal).number
+  const noSeries = (x, fiscal) => `La agencia ${branchName(s, x.destBranchId)} no tiene una serie de ${fiscal} activa. Configúrala en Configuración › Series y Correlativos para poder cobrar.`
 
   // Graba la entrega (y el cobro si era por pagar) y abre el comprobante
   const commit = (x, picked, charge) => {
@@ -94,7 +96,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
     let accounting = st.accounting
     let patch = {}
     if (charge) {
-      const r = takeCorrelative(st, me.branchId, charge.fiscal)
+      const r = takeCorrelative(st, x.destBranchId, charge.fiscal)
       series = r.series
       patch = {
         paid: true, paymentType: charge.payType, docType: charge.fiscal, docNumber: r.number, collectedAt: new Date().toISOString(),
@@ -114,7 +116,6 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   /* ---- Pagada en origen ---- */
   const deliverPaid = () => {
     const x = live(detail)
-    if (!here(x)) { setError(`Se entrega en ${branchName(s, x.destBranchId)}.`); return }
     if (!x.paid) { setError('Esta encomienda es «Por pagar»: primero procesa el pago desde «POR PAGAR».'); return }
     // Con código: recoge el destinatario. Sin código (u omitido): quien recoge es la persona
     // registrada (destinatario o autorizado) cuyo documento se escribió.
@@ -175,6 +176,8 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
       if (!pay.secret) { setError('Ingresa el código de seguridad que te da el destinatario.'); return }
       if (pay.secret !== x.securityCode) { setError('El código de seguridad no coincide. Pídeselo de nuevo al destinatario.'); return }
     }
+    // Sin serie no se cobra: quedaría pagada y sin comprobante
+    if (!nextDoc(getState(), x, pay.fiscal)) { setError(noSeries(x, pay.fiscal)); return }
     commit(x, pay.picked, { fiscal: pay.fiscal, idType: invoice ? 'RUC' : pay.idType, doc: pay.doc.trim(), name: pay.name.trim(), address: pay.address.trim(), payType: pay.payType })
     toast(`Pago registrado y encomienda ${x.code} entregada a ${pay.picked.name}`)
     setPayFor(null)
@@ -202,7 +205,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
       <Card title={title} className="ct-list" actions={
         <div className="pill-tabs">{['Por entregar', 'Entregados'].map((x) => <button key={x} type="button" className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{x}</button>)}</div>
       }>
-        <DataTable rows={rows} columns={[
+        <div className={rowActions && tab === 'Por entregar' ? 'tbl-acts' : undefined}><DataTable rows={rows} columns={[
           { label: 'Codigo', render: (x) => <button className="link" onClick={() => openDetail(x)}>{articleCode(x)}</button> },
           ...extraColumns,
           ...(allBranches ? [{ label: 'Destino', render: (x) => branchName(s, x.destBranchId) }] : []),
@@ -215,17 +218,17 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
           { label: 'Precio', render: (x) => money(x.total) },
           { label: 'Fecha Recepcionado', render: (x) => fmtDate(x.receivedAt) },
           { label: 'Fecha De Entrega', render: (x) => x.deliveredAt ? fmtDate(x.deliveredAt) : 'Pending' },
-          ...(rowActions && tab === 'Por entregar' ? [{ label: 'Acciones', render: (x) => !here(x) ? <span className="muted small">En su agencia</span> : x.paid
+          ...(rowActions && tab === 'Por entregar' ? [{ label: 'Acciones', render: (x) => x.paid
             ? <button type="button" className="btn orange xs dd-act" onClick={() => openDetail(x)}>Entregar</button>
             : <button type="button" className="btn red xs dd-act" onClick={() => openPay(x)}>Cobrar</button> }] : [])
-        ]} />
+        ]} /></div>
       </Card>
 
       {/* Detalles del artículo */}
       {d && (
         <Modal title={`Detalles del artículo: ${articleCode(d)}`} wide onClose={() => setDetail(null)}
           headerExtra={<button type="button" className="btn orange xs art-print" aria-label="Imprimir" title="Imprimir" onClick={() => setPrinted(d)}><DdIco d={ICO_PRINT} size={14} /></button>}
-          footer={d.status === 'Destino' && d.paid && here(d)
+          footer={d.status === 'Destino' && d.paid
             ? <button className="btn orange btn-ico art-deliver" disabled={!ready(d)} onClick={deliverPaid}><DdIco d={ICO_CHECK} size={17} /> Entregar encomienda</button>
             : null}>
           <div className="art2">
@@ -264,8 +267,6 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
 
           {d.status === 'Entregado' ? (
             <p className="art-notice">Esta encomienda ya fue entregada el {fmtDateTime(d.deliveredAt)}{d.deliveredTo ? ` a ${d.deliveredTo}` : ''}.</p>
-          ) : !here(d) ? (
-            <p className="art-notice">Esta encomienda se {d.paid ? 'entrega' : 'cobra y entrega'} en <b>{branchName(s, d.destBranchId)}</b>, con un usuario de esa agencia.</p>
           ) : !d.paid ? (
             <div className="art-due">
               <p>Esta encomienda es <strong>por pagar</strong>: se entrega desde «POR PAGAR», donde validas al destinatario y procesas el pago.</p>
@@ -324,6 +325,9 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
                 <span>Tipo de documento fiscal</span>
                 {['Boleta', 'Factura'].map((x) => <label key={x}><input type="radio" name="fiscal" checked={pay.fiscal === x} onChange={() => setFiscal(x)} /> {x}</label>)}
               </div>
+              {nextDoc(s, p, pay.fiscal)
+                ? <p className="muted small">Se emitirá la {pay.fiscal.toLowerCase()} <b>{nextDoc(s, p, pay.fiscal)}</b> con la serie de {branchName(s, p.destBranchId)}.</p>
+                : <p className="form-error">{noSeries(p, pay.fiscal)}</p>}
               <div className="grid2">
                 <Field label="Tipo de documento"><Select value={pay.idType} disabled={pay.fiscal === 'Factura'} onChange={(v) => setP({ idType: v, doc: cleanDoc(v, pay.doc) })} options={ID_TYPES} placeholder={null} /></Field>
                 <Field label={pay.fiscal === 'Factura' ? 'RUC' : 'Número de documento'} required><input {...docProps(pay.fiscal === 'Factura' ? 'RUC' : pay.idType)} value={pay.doc} onChange={(e) => setPayDoc(e.target.value)} /></Field>
@@ -342,7 +346,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
         </Modal>
       )}
 
-      {printed && <Ticket title={printed.status === 'Entregado' ? 'Comprobante de entrega' : 'Detalle del envío'} shipment={printed} onClose={() => setPrinted(null)} />}
+      {printed && <Ticket width={1300} title={printed.status === 'Entregado' ? 'Comprobante de entrega' : 'Detalle del envío'} shipment={printed} onClose={() => setPrinted(null)} />}
     </>
   )
 }

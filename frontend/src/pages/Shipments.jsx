@@ -150,13 +150,13 @@ export function Ticket({ shipment, onClose, title = 'Detalle del envío', primar
             {shipment.collectedAt && <p><b>Cobrado en destino:</b> {fmtDateTime(shipment.collectedAt)} · {dest?.name}</p>}
             {shipment.legacy && <p>Encomienda migrada de {shipment.legacy.operator || 'sistema anterior'}{shipment.legacy.issuedDoc && shipment.collectedAt ? ` · comprobante de origen ${shipment.legacy.issuedDoc}` : ''}</p>}
             {shipment.billing && <p><b>{shipment.docType === 'Factura' ? 'Razón social' : 'Cliente'}:</b> {shipment.billing.name} ({shipment.billing.idType} {shipment.billing.doc}){shipment.billing.address ? ` · ${shipment.billing.address}` : ''}</p>}
-            <p><b>Fecha de emisión:</b> {fmtDateTime(shipment.createdAt)}</p>
-            <p><b>Cajero:</b> {shipment.createdBy || '-'}</p>
+            <p><b>Fecha de emisión:</b> {fmtDateTime(shipment.collectedAt || shipment.createdAt)}</p>
+            <p><b>Cajero:</b> {(shipment.collectedAt ? shipment.deliveredBy : shipment.createdBy) || '-'}</p>
             {sv && <p><b>Servicio:</b> {serviceLabel(s, sv)}{sv.date ? ` · ${sv.date.split('-').reverse().join('/')}` : ''} · {sv.time} · Bus {sv.bus || '-'} ({sv.plate || '-'})</p>}
             <hr />
           </TicketHead>
           <hr />
-          <PersonBlock title="Datos del remitente:" p={shipment.sender} city={cityOf(origin)} branch={origin} address={shipment.sender.address} />
+          <PersonBlock title="Datos del remitente:" p={shipment.sender} city={cityOf(origin) || shipment.originCity} branch={origin || (shipment.originLabel && { name: shipment.originLabel })} address={shipment.sender.address} />
           {shipment.client && <p>Cliente: {shipment.client.name} ({shipment.client.idType} {shipment.client.doc})</p>}
           <PersonBlock title="Datos del destinatario:" p={shipment.receiver} city={cityOf(dest)} branch={dest}
             address={shipment.homeDelivery ? `${shipment.homeDelivery.address} (entrega a domicilio)` : dest?.address} />

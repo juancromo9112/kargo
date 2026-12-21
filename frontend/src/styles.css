@@ -1257,3 +1257,5 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 /* Migración: acción de la fila (Cobrar / Entregar) con el mismo ancho */
 .dd-act { min-width: 74px; justify-content: center; text-align: center; }
 .mig-branches { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: #fff7ef; font-size: 12.5px; }
+/* Tabla con «Acciones»: la columna queda fija a la derecha aunque la tabla se desplace */
+.tbl-acts .tbl th:last-child, .tbl-acts .tbl td:last-child:not(.empty) { position: sticky; right: 0; z-index: 1; background: #fff; box-shadow: -8px 0 8px -8px #0002; }

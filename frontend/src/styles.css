@@ -1202,3 +1202,8 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-ucard .ka-mroute { gap: 6px; }
 .ka-ucard .ka-mroute svg { flex: none; width: 28px; }
 .ka-ucard .ka-ucard-num { min-width: 52px; padding-left: 8px; }
+/* Torre de control: tarjeta de Filtros más baja */
+.ct-filters .card-h { padding: 6px 18px; }
+.ct-filters .card-b { padding: 10px 18px 12px; }
+.ct-filters .filters { row-gap: 8px; }
+.ct-filters .filters .field, .ct-filters .filters > .btn { margin-bottom: 0; }

@@ -28,7 +28,7 @@ export default function ControlTower() {
     <>
       <PageHeader title="Torre de control" />
       <Tabs tabs={['Envíos', 'Manifiestos']} value={tab} onChange={(t) => { setTab(t); setF(empty); setApplied(empty) }} />
-      <Card title="Filtros" actions={<button className="btn ghost sm" onClick={() => { setF(empty); setApplied(empty) }}>Borrar filtros</button>}>
+      <Card title="Filtros" className="ct-filters" actions={<button className="btn ghost sm" onClick={() => { setF(empty); setApplied(empty) }}>Borrar filtros</button>}>
         <form className="filters" onSubmit={(e) => { e.preventDefault(); setApplied(f) }}>
           <Field label="Buscar"><input value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Código, nombre o documento" /></Field>
           <Field label="Estado"><Select value={f.status} onChange={(v) => setF({ ...f, status: v })} options={states} placeholder="Todos" /></Field>

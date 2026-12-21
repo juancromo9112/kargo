@@ -51,6 +51,11 @@ export function downloadTemplate() {
   a.click()
 }
 
+/** Bytes del archivo → texto. Excel guarda «CSV» a secas en Windows-1252: si no es UTF-8 válido, se lee así. */
+export function decodeCsv(buffer) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buffer) } catch { return new TextDecoder('windows-1252').decode(buffer) }
+}
+
 /** CSV → filas de texto. Detecta «;» o «,», respeta comillas y quita el BOM. */
 export function parseCsv(text) {
   const src = text.replace(/^﻿/, '')
@@ -88,6 +93,8 @@ function idType(v) {
   if (['pasaporte', 'pas', 'passport'].includes(t)) return 'Pasaporte'
   return null
 }
+// Excel borra el cero inicial del DNI (07654321 → 7654321): con 7 dígitos se completa y se avisa en la vista previa
+const fixDni = (type, doc) => (type === 'DNI' && /^\d{7}$/.test(doc) ? `0${doc}` : doc)
 function docError(type, doc, who) {
   if (type === 'DNI' && !/^\d{8}$/.test(doc)) return `${who}: DNI must have 8 digits`
   if (type === 'RUC' && !/^\d{11}$/.test(doc)) return `${who}: RUC must have 11 digits`
@@ -96,16 +103,17 @@ function docError(type, doc, who) {
 function parseDate(v) {
   const t = String(v || '').trim()
   let y, mo, d
-  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/)
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?)?$/)
   if (m) {
     y = +m[1]; mo = +m[2]; d = +m[3]
   } else {
-    m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/)
+    m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?)?$/)
     if (!m) return null
     d = +m[1]; mo = +m[2]; y = +m[3]
   }
   const h = m[4] ? +m[4] : 12 // sin hora: mediodía, para que la fecha no cambie por zona horaria
   const mi = m[5] ? +m[5] : 0
+  if (h > 23 || mi > 59) return null
   const date = new Date(y, mo - 1, d, h, mi)
   if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) return null
   return date
@@ -114,6 +122,16 @@ const num = (v) => {
   const t = String(v || '').trim().replace(/\s/g, '')
   if (!t) return NaN
   return Number(t.includes(',') && !t.includes('.') ? t.replace(',', '.') : t.replace(/,/g, ''))
+}
+// Importe con o sin separador de miles: 1234.50, 1234,50, 1,234.50, 1.234,50 y 1,234 (mil doscientos treinta y cuatro).
+// «1.234» es ambiguo (¿1.23 o 1234?): devuelve null para pedir que se aclare.
+function parseMoney(v) {
+  const t = String(v || '').trim().replace(/\s/g, '')
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t) && !/^0,/.test(t)) return Number(t.replace(/,/g, ''))
+  if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t) || /^\d{1,3}(\.\d{3}){2,}$/.test(t)) return Number(t.replace(/\./g, '').replace(',', '.'))
+  if (/^[1-9]\d{0,2}\.\d{3}$/.test(t)) return null
+  if (/^\d+([.,]\d+)?$/.test(t)) return Number(t.replace(',', '.'))
+  return NaN
 }
 function payType(v) {
   if (!String(v || '').trim()) return 'Efectivo'
@@ -124,8 +142,10 @@ function payType(v) {
 function findBranch(s, v) {
   const t = norm(v)
   if (!t) return { branch: null }
-  const byName = s.branches.find((b) => norm(b.name) === t)
+  const named = s.branches.filter((b) => norm(b.name) === t)
+  const byName = named.find((b) => b.status === 'Active')
   if (byName) return { branch: byName }
+  if (named.length) return { branch: null, error: `sucursal_destino «${v}» is inactive in kargo` }
   const city = s.cities.find((c) => norm(c.name) === t)
   const inCity = city ? s.branches.filter((b) => b.cityId === city.id && b.status === 'Active') : []
   if (inCity.length === 1) return { branch: inCity[0] }
@@ -139,7 +159,8 @@ function findBranch(s, v) {
 
 /**
   Valida el archivo y arma las encomiendas.
-  Devuelve { headerError, lines: [{ line, code, errors, row }], shipments, skipped }.
+  Devuelve { headerError, lines: [{ line, code, errors, notes, amount, row }], shipments }.
+  notes: datos que se completaron solos (no impiden importar).
 */
 export function analyze(s, text) {
   const { rows } = parseCsv(text)
@@ -153,6 +174,7 @@ export function analyze(s, text) {
   const lines = rows.slice(1).map((cells, i) => {
     const row = Object.fromEntries(header.map((h, n) => [h, (cells[n] ?? '').trim()]))
     const errors = []
+    const notes = []
     for (const c of COLUMNS) if (c.req && !row[c.key]) errors.push(`Missing ${c.key}`)
     const code = row.codigo_legado
     if (code && already.has(code)) errors.push('Already imported (duplicate codigo_legado)')
@@ -162,6 +184,11 @@ export function analyze(s, text) {
     const dest = found.branch
     if (row.sucursal_destino && !dest) errors.push(found.error)
     const sType = idType(row.remitente_tipo_doc)
+    for (const [k, who] of [['remitente', 'Sender'], ['destinatario', 'Recipient'], ['autorizado', 'Authorized person']]) {
+      const doc = row[`${k}_num_doc`] || ''
+      const fixed = fixDni(idType(row[`${k}_tipo_doc`]), doc)
+      if (fixed !== doc) { row[`${k}_num_doc`] = fixed; notes.push(`${who}: DNI completed with a leading 0 (${fixed})`) }
+    }
     if (sType === null) errors.push('remitente_tipo_doc is not valid')
     else if (sType && row.remitente_num_doc) { const e = docError(sType, row.remitente_num_doc, 'Sender'); if (e) errors.push(e) }
     const rType = idType(row.destinatario_tipo_doc)
@@ -173,8 +200,9 @@ export function analyze(s, text) {
     else if (hasAlt) { const e = docError(aType, row.autorizado_num_doc, 'Authorized person'); if (e) errors.push(e) }
     const qty = num(row.cantidad)
     if (row.cantidad && !(Number.isInteger(qty) && qty > 0)) errors.push('cantidad must be an integer greater than 0')
-    const amount = num(row.importe)
-    if (row.importe && !(amount > 0)) errors.push('importe must be greater than 0')
+    const amount = parseMoney(row.importe)
+    if (amount === null) errors.push(`importe «${row.importe}» is ambiguous: write it without a thousands separator (e.g. ${row.importe.replace('.', '')}.00)`)
+    else if (row.importe && !(amount > 0)) errors.push('importe must be a number greater than 0')
     const weight = row.peso_kg ? num(row.peso_kg) : 0
     if (row.peso_kg && !(weight >= 0)) errors.push('peso_kg is not a number')
     const cond = norm(row.condicion_pago).replace(/\s/g, '')
@@ -188,6 +216,7 @@ export function analyze(s, text) {
       if (groups.has(code)) {
         const g = groups.get(code)
         if (g.destBranchId !== dest.id || g.receiver.doc !== row.destinatario_num_doc) errors.push(`Rows of ${code} do not match the destination or recipient of its first row`)
+        else if (g.paid !== paid) errors.push(`Rows of ${code} mix PAGADO and POR PAGAR: use the same condicion_pago in all of them`)
         else g.items.push(item)
       } else {
         groups.set(code, {
@@ -203,7 +232,7 @@ export function analyze(s, text) {
         })
       }
     }
-    return { line: i + 2, code, errors, row }
+    return { line: i + 2, code, errors, notes, amount, row }
   })
   // Una encomienda con alguna fila con error no se importa entera
   const bad = new Set(lines.filter((l) => l.errors.length && l.code).map((l) => l.code))

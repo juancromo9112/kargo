@@ -5,7 +5,7 @@
 */
 import { useRef, useState } from 'react'
 import { useStore, setState, getState, money, uid, can } from '../data/store.js'
-import { COLUMNS, analyze, downloadTemplate } from '../data/migration.js'
+import { COLUMNS, analyze, decodeCsv, downloadTemplate } from '../data/migration.js'
 import { DataTable, Modal, PageHeader, downloadCsv, toast } from '../components/ui.jsx'
 import DeliveryDesk from '../components/DeliveryDesk.jsx'
 
@@ -39,8 +39,8 @@ export default function Migration() {
     if (!f) { setFile(null); return }
     if (!/\.csv$/i.test(f.name)) { toast('Upload a .csv file (in Excel: Save As › CSV UTF-8)', 'err'); setInputKey((k) => k + 1); return }
     const reader = new FileReader()
-    reader.onload = () => { setFile({ name: f.name, size: f.size, text: String(reader.result) }); setResult(analyze(getState(), String(reader.result))) }
-    reader.readAsText(f, 'utf-8')
+    reader.onload = () => { const text = decodeCsv(reader.result); setFile({ name: f.name, size: f.size, text }); setResult(analyze(getState(), text)) }
+    reader.readAsArrayBuffer(f)
   }
   const clear = () => { setFile(null); setResult(null); setInputKey((k) => k + 1) }
   const close = () => { clear(); setShowFormat(false); setDragging(false); setOpen(false) }
@@ -136,8 +136,8 @@ export default function Migration() {
                 { label: 'Destination', render: (l) => l.row.sucursal_destino || '-' },
                 { label: 'Item', render: (l) => `${l.row.cantidad || '?'} ${l.row.descripcion || ''}` },
                 { label: 'Payment', render: (l) => l.row.condicion_pago || '-' },
-                { label: 'Amount', render: (l) => l.row.importe || '-' },
-                { label: 'Result', render: (l) => (l.errors.length ? <span className="txt-red">{l.errors.join(' · ')}</span> : <span className="mig-ok">OK</span>) }
+                { label: 'Amount', render: (l) => (l.amount > 0 ? money(l.amount) : l.row.importe || '-') },
+                { label: 'Result', render: (l) => (l.errors.length ? <span className="txt-red">{l.errors.join(' · ')}</span> : <><span className="mig-ok">OK</span>{l.notes.length > 0 && <span className="muted small"> · {l.notes.join(' · ')}</span>}</>) }
               ]} />
             </div>
           )}

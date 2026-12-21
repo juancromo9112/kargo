@@ -332,7 +332,6 @@ select:disabled { color: #999; background: #fafafa; }
 .rm-item-h { display: flex; align-items: center; gap: 10px; flex: 0 0 190px; }
 .rm-item-h input { width: 18px; height: 18px; margin: 0; accent-color: var(--red); }
 .rm-code { color: var(--red); font-size: 15px; font-weight: 700; white-space: nowrap; }
-.rm-ok { margin-left: auto; color: #1d9e52; line-height: 0; }
 .rm-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, .8fr); gap: 0 16px; }
 .rm-grid p { margin: 0; font-size: 13px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rm-grid b { display: block; font-weight: 600; font-size: 11.5px; color: #8a8a8f; margin-bottom: 1px; }

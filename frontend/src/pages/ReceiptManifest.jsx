@@ -123,7 +123,6 @@ export default function ReceiptManifest() {
                     <div className="rm-item-h">
                       <input type="checkbox" checked={on} onChange={() => toggle(x.code)} />
                       <span className="rm-code">{code}</span>
-                      {on && <span className="rm-ok" aria-hidden="true"><RmIco d={CHECK} size={22} /></span>}
                     </div>
                     <div className="rm-grid">
                       <p><b>Origen</b>{where(open.originCityId, originBranch)}</p>
@@ -139,7 +138,6 @@ export default function ReceiptManifest() {
                 <span><RmIco d={CHECK} /> {nItems} {nItems === 1 ? 'Item seleccionado' : 'Items seleccionados'}</span>
                 <button className="btn red" disabled={!checked.length} onClick={receive}>Confirmar</button>
               </div>
-              {checked.length > 0 && checked.length < pending.length && <p className="muted small">Lo que no marques queda pendiente y el manifiesto pasa a «Recibido parcial».</p>}
             </section>
           </Modal>
         )

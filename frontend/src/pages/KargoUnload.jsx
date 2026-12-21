@@ -196,7 +196,7 @@ export function IncidentForm({ stop, scanned, stray, onSave, onClose }) {
 
 /* ---------- Entrega: nombre y firma de quien recibe (último paso de la descarga) ---------- */
 const SIGN_W = 640
-const SIGN_H = 552
+const SIGN_H = 594
 export function ReceiverScreen({ stop, result, onSave }) {
   const [name, setName] = useState('')
   const [signed, setSigned] = useState(false)
@@ -238,8 +238,7 @@ export function ReceiverScreen({ stop, result, onSave }) {
   }
   return (
     <div className="ka-scan ka-recv">
-      <div className="ka-uhead"><span>Entrega</span><b>{stop.name}</b></div>
-      <p className="ka-recv-sum"><b>{result.n}</b> de <b>{result.total}</b> encomiendas descargadas</p>
+      <div className="ka-uhead"><span>Entrega</span><b>{stop.name}</b><strong className="ka-recv-sum" aria-label={`${result.n} de ${result.total} encomiendas descargadas`}>{result.n} de {result.total}</strong></div>
       <label className="ka-incf-l">Nombre de la persona que recibe
         <input value={name} onChange={(e) => { setName(e.target.value); setErr('') }} placeholder="Nombre y apellido" maxLength={80} autoComplete="off" autoCapitalize="words" />
       </label>

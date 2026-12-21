@@ -1235,11 +1235,12 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-hero-btn.spin svg { animation: ka-hero-spin .8s linear infinite; }
 @keyframes ka-hero-spin { to { transform: rotate(360deg); } }
 /* Entrega: nombre y firma de quien recibe */
-.ka-recv-sum { margin: 0 0 14px; font-size: 13px; color: #6b6b73; }
+.ka-recv .ka-uhead { margin-bottom: 14px; }
+.ka-recv-sum { margin-left: auto; flex: none; font-size: 18px; font-weight: 800; color: var(--orange); white-space: nowrap; }
 .ka-recv .ka-incf-l input { font-size: 13px; padding: 11px 12px; }
 .ka-sign-h { display: flex; align-items: center; justify-content: space-between; min-height: 26px; margin-top: 12px; font-size: 12px; font-weight: 600; color: #555; }
 .ka-sign { position: relative; background: #fff; border: 1px solid #ddd; border-radius: 6px; overflow: hidden; margin: 2px 0 8px; }
-.ka-sign canvas { display: block; width: 100%; height: auto; aspect-ratio: 640 / 552; touch-action: none; cursor: crosshair; }
+.ka-sign canvas { display: block; width: 100%; height: auto; aspect-ratio: 640 / 594; touch-action: none; cursor: crosshair; }
 .ka-sign small { position: absolute; left: 24px; right: 24px; bottom: 20px; padding-top: 6px; border-top: 1px dashed #cfcfd6; text-align: center; font-size: 12px; color: #9a9aa2; pointer-events: none; }
 .ka-nav-scan:disabled { opacity: .45; cursor: default; }
 .ka-recv-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; background: #f5f5f7; margin-bottom: 6px; }

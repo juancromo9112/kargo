@@ -1,11 +1,11 @@
 /*
-  Migración: importa desde un CSV las encomiendas que un operador tenía pendientes de entregar
+  Migración: importa desde un Excel o CSV las encomiendas que un operador tenía pendientes de entregar
   en su sistema anterior, y las entrega aquí igual que en Depósito (pagadas y por pagar).
   Formato del archivo: data/migration.js › COLUMNS (plantilla descargable desde la página).
 */
 import { useRef, useState } from 'react'
 import { useStore, setState, getState, money, uid, can } from '../data/store.js'
-import { COLUMNS, analyze, decodeCsv, downloadTemplate } from '../data/migration.js'
+import { COLUMNS, analyze, downloadTemplate, readRows } from '../data/migration.js'
 import { DataTable, Modal, PageHeader, downloadCsv, toast } from '../components/ui.jsx'
 import DeliveryDesk from '../components/DeliveryDesk.jsx'
 
@@ -26,7 +26,7 @@ const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Mat
 export default function Migration() {
   const s = useStore()
   const canImport = can(s, 'Can Import Migration')
-  const [file, setFile] = useState(null)       // { name, text }
+  const [file, setFile] = useState(null)       // { name, size, rows }
   const [result, setResult] = useState(null)   // analyze()
   const [showFormat, setShowFormat] = useState(false)
   const [inputKey, setInputKey] = useState(0)  // para vaciar el <input type="file">
@@ -34,20 +34,22 @@ export default function Migration() {
   const [dragging, setDragging] = useState(false)
   const fileInput = useRef(null)
 
-  const pickFile = (f) => {
+  const pickFile = async (f) => {
     setResult(null)
     if (!f) { setFile(null); return }
-    if (!/\.csv$/i.test(f.name)) { toast('Upload a .csv file (in Excel: Save As › CSV UTF-8)', 'err'); setInputKey((k) => k + 1); return }
-    const reader = new FileReader()
-    reader.onload = () => { const text = decodeCsv(reader.result); setFile({ name: f.name, size: f.size, text }); setResult(analyze(getState(), text)) }
-    reader.readAsArrayBuffer(f)
+    if (!/\.(csv|xlsx?)$/i.test(f.name)) { toast('Upload an Excel (.xlsx) or .csv file', 'err'); setInputKey((k) => k + 1); return }
+    try {
+      const rows = await readRows(await f.arrayBuffer())
+      setFile({ name: f.name, size: f.size, rows })
+      setResult(analyze(getState(), rows))
+    } catch (e) { clear(); toast(e.message, 'err') }
   }
   const clear = () => { setFile(null); setResult(null); setInputKey((k) => k + 1) }
   const close = () => { clear(); setShowFormat(false); setDragging(false); setOpen(false) }
 
   const doImport = () => {
     // Se vuelve a validar contra el estado actual (por si otro lote entró mientras tanto)
-    const fresh = analyze(getState(), file.text)
+    const fresh = analyze(getState(), file.rows)
     if (!fresh.shipments.length) { setResult(fresh); toast('There are no valid shipments to import', 'err'); return }
     const me = s.session
     const now = new Date().toISOString()
@@ -69,21 +71,21 @@ export default function Migration() {
       <PageHeader title="Migración" />
 
       {canImport && open && (
-        <Modal title="Import shipments" wide onClose={close} footer={<>
+        <Modal title="Import shipments" width={1180} onClose={close} footer={<>
           {errorLines.length > 0 && <button className="btn ghost" onClick={exportErrors}>Download errors</button>}
           <button className="btn ghost" onClick={close}>Cancel</button>
           <button className="btn red" disabled={!result?.shipments?.length} onClick={doImport}>
             {result?.shipments?.length ? `Confirm import (${result.shipments.length} ${result.shipments.length === 1 ? 'shipment' : 'shipments'})` : 'Confirm import'}
           </button>
         </>}>
-          <input ref={fileInput} key={inputKey} id="mig-file" className="sr-only" type="file" accept=".csv,text/csv" onChange={(e) => pickFile(e.target.files[0])} />
+          <input ref={fileInput} key={inputKey} id="mig-file" className="sr-only" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => pickFile(e.target.files[0])} />
           {!file ? (
             <label htmlFor="mig-file" className={`mig-drop${dragging ? ' over' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
               onDragLeave={() => setDragging(false)}
               onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files[0]) }}>
               <span className="mig-drop-ico"><MigIco d={ICO_UPLOAD} size={26} /></span>
-              <b>Drag your CSV file here</b>
+              <b>Drag your Excel or CSV file here</b>
               <span className="muted small">or <u>click to choose it</u></span>
             </label>
           ) : (
@@ -101,8 +103,8 @@ export default function Migration() {
           <div className="mig-help">
             <ul>
               <li><MigIco d={ICO_ROWS} size={15} /><span>One row per item. Rows with the same <code>codigo_legado</code> form one shipment.</span></li>
-              <li><MigIco d={ICO_SEP} size={15} /><span>Separator ";" or ",", UTF-8 encoding.</span></li>
-              <li><MigIco d={ICO_XLS} size={15} /><span>From Excel: <b>Save As › CSV UTF-8</b>.</span></li>
+              <li><MigIco d={ICO_SEP} size={15} /><span>CSV: separator ";" or ",".</span></li>
+              <li><MigIco d={ICO_XLS} size={15} /><span>Excel: <b>.xlsx</b> file; the first sheet is read, with the same columns as the template.</span></li>
             </ul>
             <div className="mig-help-actions">
               <button type="button" className="btn outline sm btn-ico" onClick={downloadTemplate}><MigIco d={ICO_DOWNLOAD} size={15} /> Download template</button>
@@ -129,6 +131,7 @@ export default function Migration() {
                 <span className="chip ok">{result.shipments.length} valid shipments · {money(result.shipments.reduce((a, x) => a + x.total, 0))}</span>
                 {errorLines.length > 0 && <span className="chip bad">{errorLines.length} rows with errors</span>}
               </div>
+              {result.badBranch && <p className="mig-branches"><b>Active kargo branches</b> (use one of these in <code>sucursal_destino</code>): {s.branches.filter((b) => b.status === 'Active').map((b) => b.name).join(', ')}</p>}
               <DataTable rows={result.lines.map((l) => ({ ...l, id: `l${l.line}` }))} initialSize={10} columns={[
                 { label: 'Row', key: 'line' },
                 { label: 'Code', render: (l) => l.code || '-' },

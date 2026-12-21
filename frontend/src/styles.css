@@ -1256,3 +1256,4 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-wordmark em:nth-child(3) { background: #ffc845; }
 /* Migración: acción de la fila (Cobrar / Entregar) con el mismo ancho */
 .dd-act { min-width: 74px; justify-content: center; text-align: center; }
+.mig-branches { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: #fff7ef; font-size: 12.5px; }

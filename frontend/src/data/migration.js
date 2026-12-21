@@ -1,11 +1,12 @@
 /*
   Migración: importa las encomiendas que un operador tenía pendientes de entregar en su sistema anterior.
-  Formato: CSV (UTF-8, separado por «;» o «,»), una fila por artículo, con la cabecera de COLUMNS.
+  Formato: Excel (.xlsx, primera hoja) o CSV (separado por «;» o «,»), una fila por artículo, con la cabecera de COLUMNS.
   Varias filas con el mismo codigo_legado forman una sola encomienda con varios artículos;
   los datos de cabecera (fechas, personas, pago) se toman de su primera fila.
 */
 import { ID_TYPES, PAYMENT_TYPES } from './seed.js'
 import { uid } from './store.js'
+import { readXlsx, sniff } from './xlsx.js'
 
 export const COLUMNS = [
   { key: 'codigo_legado', req: true, desc: 'Shipment code in the previous system. Unique per shipment; repeat it on every item of the same shipment.', ex: 'OT-000123' },
@@ -54,6 +55,13 @@ export function downloadTemplate() {
 /** Bytes del archivo → texto. Excel guarda «CSV» a secas en Windows-1252: si no es UTF-8 válido, se lee así. */
 export function decodeCsv(buffer) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buffer) } catch { return new TextDecoder('windows-1252').decode(buffer) }
+}
+
+/** Archivo elegido (Excel o CSV) → filas de texto. Se reconoce por su contenido, no por la extensión. */
+export async function readRows(buffer) {
+  const kind = sniff(buffer)
+  if (kind === 'xls') throw new Error('This Excel file is in the old .xls format or has a password. Save it as .xlsx without a password.')
+  return kind === 'xlsx' ? readXlsx(buffer) : parseCsv(decodeCsv(buffer)).rows
 }
 
 /** CSV → filas de texto. Detecta «;» o «,», respeta comillas y quita el BOM. */
@@ -158,12 +166,11 @@ function findBranch(s, v) {
 }
 
 /**
-  Valida el archivo y arma las encomiendas.
-  Devuelve { headerError, lines: [{ line, code, errors, notes, amount, row }], shipments }.
+  Valida las filas del archivo (la primera es la cabecera) y arma las encomiendas.
+  Devuelve { headerError, lines: [{ line, code, errors, notes, amount, row }], shipments, badBranch }.
   notes: datos que se completaron solos (no impiden importar).
 */
-export function analyze(s, text) {
-  const { rows } = parseCsv(text)
+export function analyze(s, rows) {
   if (rows.length < 2) return { headerError: 'The file has no data rows below the header.', lines: [], shipments: [] }
   const header = rows[0].map((h) => norm(h).replace(/\s/g, '_'))
   const missing = COLUMNS.filter((c) => c.req && !header.includes(c.key)).map((c) => c.key)
@@ -171,8 +178,9 @@ export function analyze(s, text) {
 
   const already = new Set([...(s.migrated || []), ...s.shipments].map((x) => x.code))
   const groups = new Map()
+  let badBranch = false
   const lines = rows.slice(1).map((cells, i) => {
-    const row = Object.fromEntries(header.map((h, n) => [h, (cells[n] ?? '').trim()]))
+    const row = Object.fromEntries(header.map((h, n) => [h, String(cells[n] ?? '').trim()]))
     const errors = []
     const notes = []
     for (const c of COLUMNS) if (c.req && !row[c.key]) errors.push(`Missing ${c.key}`)
@@ -182,7 +190,7 @@ export function analyze(s, text) {
     if (row.fecha_emision && !date) errors.push('fecha_emision is not a valid date')
     const found = findBranch(s, row.sucursal_destino)
     const dest = found.branch
-    if (row.sucursal_destino && !dest) errors.push(found.error)
+    if (row.sucursal_destino && !dest) { errors.push(found.error); badBranch = true }
     const sType = idType(row.remitente_tipo_doc)
     for (const [k, who] of [['remitente', 'Sender'], ['destinatario', 'Recipient'], ['autorizado', 'Authorized person']]) {
       const doc = row[`${k}_num_doc`] || ''
@@ -238,7 +246,7 @@ export function analyze(s, text) {
   const bad = new Set(lines.filter((l) => l.errors.length && l.code).map((l) => l.code))
   for (const l of lines) if (!l.errors.length && bad.has(l.code)) l.errors.push('Another row of this shipment has errors')
   const shipments = [...groups.values()].filter((g) => !bad.has(g.code)).map((g) => ({ ...g, total: +g.items.reduce((a, i) => a + i.price, 0).toFixed(2) }))
-  return { headerError: '', lines, shipments }
+  return { headerError: '', lines, shipments, badBranch }
 }
 
 export { ID_TYPES }

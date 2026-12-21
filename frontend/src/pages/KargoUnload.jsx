@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { branchName } from '../data/store.js'
 
 /*
@@ -7,7 +7,7 @@ import { branchName } from '../data/store.js'
   - Se descarga una agencia (parada) por vez: solo se escanea lo que baja en esa agencia.
   - Cada parada se cierra con su conteo y sus novedades (faltante, dañada, sobrante) con foto opcional.
   Datos en el manifiesto, por agencia de destino:
-    driverUnload[branchId] = { scan: [códigos], incidents: [novedad], done: { at, driver, scanned, total, ok, missing, incidents } }
+    driverUnload[branchId] = { scan: [códigos], incidents: [novedad], done: { at, driver, scanned, total, ok, missing, incidents, receiver: { name, signature (PNG) } } }
   Recepción de Manifiesto muestra a cada agencia la descarga del conductor y sus novedades.
 */
 
@@ -190,6 +190,67 @@ export function IncidentForm({ stop, scanned, stray, onSave, onClose }) {
         </div>
         <button className="ka-btn" onClick={save}>Guardar novedad</button>
       </div>
+    </div>
+  )
+}
+
+/* ---------- Entrega: nombre y firma de quien recibe (último paso de la descarga) ---------- */
+const SIGN_W = 640
+const SIGN_H = 360
+export function ReceiverScreen({ stop, result, onSave, onBack }) {
+  const [name, setName] = useState('')
+  const [signed, setSigned] = useState(false)
+  const [err, setErr] = useState('')
+  const canvas = useRef(null)
+  const pen = useRef({ last: null, ink: 0 }) // último punto y largo trazado (un toque suelto no es una firma)
+  const point = (e) => {
+    const r = canvas.current.getBoundingClientRect()
+    return { x: (e.clientX - r.left) * SIGN_W / r.width, y: (e.clientY - r.top) * SIGN_H / r.height }
+  }
+  const down = (e) => {
+    e.preventDefault()
+    document.activeElement?.blur?.() // cierra el teclado antes de firmar
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    pen.current.last = point(e)
+  }
+  const move = (e) => {
+    const a = pen.current.last
+    if (!a) return
+    const b = point(e)
+    const g = canvas.current.getContext('2d')
+    g.strokeStyle = '#1d1d1f'; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round'
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke()
+    pen.current.last = b
+    pen.current.ink += Math.hypot(b.x - a.x, b.y - a.y)
+    if (!signed && pen.current.ink > 60) { setSigned(true); setErr('') }
+  }
+  const up = () => { pen.current.last = null }
+  const clear = () => {
+    canvas.current.getContext('2d').clearRect(0, 0, SIGN_W, SIGN_H)
+    pen.current = { last: null, ink: 0 }
+    setSigned(false)
+  }
+  const save = () => {
+    const n = name.trim().replace(/\s+/g, ' ')
+    if (!n) return setErr('Escribe el nombre de la persona que recibe')
+    if (!signed) return setErr('Falta la firma de la persona que recibe')
+    onSave({ name: n, signature: canvas.current.toDataURL('image/png') })
+  }
+  return (
+    <div className="ka-scan ka-recv">
+      <div className="ka-uhead"><span>Entrega</span><b>{stop.name}</b></div>
+      <p className="ka-recv-sum"><b>{result.n}</b> de <b>{result.total}</b> encomiendas descargadas</p>
+      <label className="ka-incf-l">Nombre de la persona que recibe
+        <input value={name} onChange={(e) => { setName(e.target.value); setErr('') }} placeholder="Nombre y apellido" maxLength={80} autoComplete="off" autoCapitalize="words" />
+      </label>
+      <div className="ka-sign-h"><span>Firma</span>{signed && <button type="button" className="ka-link" onClick={clear}>Borrar firma</button>}</div>
+      <div className="ka-sign">
+        <canvas ref={canvas} width={SIGN_W} height={SIGN_H} aria-label="Espacio para firmar" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+        {!signed && <small>Firma aquí con el dedo</small>}
+      </div>
+      {err && <p className="ka-err" role="alert">{err}</p>}
+      <button className="ka-btn" onClick={save}>Guardar</button>
+      <button className="ka-btn ghost" onClick={onBack}>Volver a la descarga</button>
     </div>
   )
 }

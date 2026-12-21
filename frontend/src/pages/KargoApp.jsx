@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { useStore, setState, getState, branchName, checkCredentials, remote, login as storeLogin, logout as storeLogout, reloadData } from '../data/store.js'
-import { stopsOf, unloadOf, unloadPending, stopOfCode, UnloadCard, UnloadScreen, IncidentForm, UnloadClose } from './KargoUnload.jsx'
+import { stopsOf, unloadOf, unloadPending, stopOfCode, UnloadCard, UnloadScreen, IncidentForm, UnloadClose, ReceiverScreen } from './KargoUnload.jsx'
 import pkg from '../../package.json'
 
 /*
@@ -54,6 +54,11 @@ const cityName = (s, id) => s.cities.find((c) => c.id === id)?.name || '-'
 
 /* ---------- Pantallas del celular ---------- */
 
+// Logotipo de kargo: la palabra en gris oscuro con tres puntos bajo la «k» (misma línea que konnect)
+function KargoLogo() {
+  return <span className="ka-wordmark" role="img" aria-label="kargo">kargo<i aria-hidden="true"><em /><em /><em /></i></span>
+}
+
 function Login({ s, onLogin, standalone }) {
   const [user, setUser] = useState('')
   const [pass, setPass] = useState('')
@@ -78,7 +83,7 @@ function Login({ s, onLogin, standalone }) {
   }
   return (
     <div className="ka-login">
-      <div className="ka-brand"><span>kupos</span>.cl<small>kargo app · Conductores</small></div>
+      <div className="ka-brand"><KargoLogo /><small>kargo app · Conductores</small></div>
       <form onSubmit={submit} className="ka-form">
         <label>Usuario<input value={user} onChange={(e) => { setUser(e.target.value); setErr('') }} placeholder="Usuario" autoComplete="username" autoCapitalize="none" /></label>
         <label>Contraseña<input type="password" value={pass} onChange={(e) => { setPass(e.target.value); setErr('') }} placeholder="Contraseña" autoComplete="current-password" /></label>
@@ -439,6 +444,7 @@ function ManifestSheet({ s, m, active, onOpen, onOpenStop, onClose }) {
   const stage = stageOf(s, m)
   const loaded = loadedCodes(m)
   const unloaded = unloadedOf(s, m)
+  const received = stopsOf(s, m).map((st) => ({ ...st, r: unloadOf(m, st.branchId).done?.receiver })).filter((st) => st.r)
   const next = stage === 'unload' ? stopsOf(s, m).find((x) => !unloadOf(m, x.branchId).done) : null
   const info = [
     ['Fecha', `${dmy(dayOf(m))}${m.service?.time ? ` · ${m.service.time}` : ''}`],
@@ -452,6 +458,15 @@ function ManifestSheet({ s, m, active, onOpen, onOpenStop, onClose }) {
         <p className="ka-det-sub ka-ms-sub"><span>{cityName(s, m.originCityId)} → {cityName(s, m.destCityId)}</span><em>{m.status}</em></p>
         <div className="ka-det-body">
           <dl className="ka-ms-info">{info.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          {received.length > 0 && <>
+            <h5>Recibido por</h5>
+            {received.map((st) => (
+              <div key={st.branchId} className="ka-recv-row">
+                <div><b>{st.r.name}</b><small>{st.name} · {dmy(ymdOf(new Date(st.r.at)))} {new Date(st.r.at).toTimeString().slice(0, 5)}</small></div>
+                <img src={st.r.signature} alt={`Firma de ${st.r.name}`} />
+              </div>
+            ))}
+          </>}
           <h5>Encomiendas ({m.shipmentCodes.length})</h5>
           <ul>
             {m.shipmentCodes.map((c) => {
@@ -560,6 +575,7 @@ export default function KargoApp({ standalone = false }) {
   // Descarga (separada de la carga): parada abierta { code, branchId }, cierre, novedad y detalle
   const [unload, setUnload] = useState(null)
   const [uAlert, setUAlert] = useState(null)
+  const [recv, setRecv] = useState(null)        // descarga terminada, a la espera del nombre y la firma de quien recibe
   const [incForm, setIncForm] = useState(false)
   const [uDetails, setUDetails] = useState(false)
   const [stray, setStray] = useState('')        // último código leído que no es de esta parada (para «Sobrante»)
@@ -593,10 +609,10 @@ export default function KargoApp({ standalone = false }) {
   const um = unload ? s.manifests.find((x) => x.code === unload.code) : null
   const ustop = um ? stopsOf(s, um).find((x) => x.branchId === unload.branchId) : null
   const uscan = um && ustop ? unloadOf(um, ustop.branchId).scan || [] : []
-  function closeUnload() { setUnload(null); setUAlert(null); setIncForm(false); setUDetails(false); setStray('') }
+  function closeUnload() { setUnload(null); setUAlert(null); setRecv(null); setIncForm(false); setUDetails(false); setStray('') }
   const openStop = (code, branchId) => {
     setOpen(null); setScanned([]); setAlert(null); setMenu(false); setQuick(false); setSheet(null); setView('home')
-    setUAlert(null); setIncForm(false); setUDetails(false); setStray('')
+    setUAlert(null); setRecv(null); setIncForm(false); setUDetails(false); setStray('')
     setUnload({ code, branchId })
     const um0 = getState().manifests.find((x) => x.code === code)
     setBoardTab(um0 && stageOf(getState(), um0) === 'done' ? 'done' : 'unload')
@@ -636,11 +652,11 @@ export default function KargoApp({ standalone = false }) {
     const done = u.scan || []
     const missing = ustop.codes.filter((c) => !done.includes(c))
     const res = { ok: missing.length === 0, n: done.length, total: ustop.codes.length, missing, incidents: u.incidents || [] }
-    // Todo escaneado: se finaliza sin preguntar y vuelve al Tablero (pestaña Descargar); si falta algo, se confirma
-    if (res.ok) saveUnload(res)
+    // Todo escaneado: pasa directo al nombre y la firma de quien recibe; si falta algo, se confirma antes
+    if (res.ok) setRecv(res)
     else setUAlert(res)
   }
-  const saveUnload = (uAlert) => {
+  const saveUnload = (uAlert, receiver) => {
     const at = new Date().toISOString()
     const u = unloadOf(um, ustop.branchId)
     const reported = u.incidents || []
@@ -648,13 +664,13 @@ export default function KargoApp({ standalone = false }) {
     const auto = uAlert.missing.filter((c) => !reported.some((x) => x.type === 'Faltante' && x.code === c))
       .map((c, i) => ({ id: `i${Date.now().toString(36)}${i}`, type: 'Faltante', code: c, note: 'No se escaneó al descargar', photo: null, at }))
     const incidents = [...reported, ...auto]
-    const result = { at, driver, scanned: u.scan || [], total: ustop.codes.length, ok: uAlert.ok, missing: uAlert.missing, incidents }
+    const result = { at, driver, scanned: u.scan || [], total: ustop.codes.length, ok: uAlert.ok, missing: uAlert.missing, incidents, receiver: { ...receiver, at } }
     const label = incidents.length ? `${incidents.length} novedad(es): ${incidents.map((x) => `${x.type} ${x.code}`).join(', ')}` : 'sin novedades'
     setState((st) => ({
       manifests: st.manifests.map((x) => x.code === um.code
         ? { ...x, driverUnload: { ...(x.driverUnload || {}), [ustop.branchId]: { done: result } } } : x)
     }), { module: 'kargo app', action: uAlert.ok ? 'Descarga del conductor correcta' : 'Descarga del conductor con diferencias', record: `Manifest(${um.code})`,
-      after: `${driver} · ${ustop.name}: ${result.scanned.length}/${result.total}, ${label}` })
+      after: `${driver} · ${ustop.name}: ${result.scanned.length}/${result.total}, ${label}. Recibió ${receiver.name}` })
     notify(uAlert.ok && !incidents.length ? 'ok' : 'warn', `Descarga en ${ustop.name} finalizada`)
     // Vuelve a la pestaña donde quedó el manifiesto: Descargar si le faltan paradas, Histórico si ya terminó
     const um1 = getState().manifests.find((x) => x.code === um.code)
@@ -794,7 +810,8 @@ export default function KargoApp({ standalone = false }) {
             {!driver ? <Login s={s} onLogin={login} standalone={standalone} />
               : open ? <Scanner s={s} driver={driver} code={open} scanned={scanned} onScan={scan} onBack={closeManifest} onFinish={finish} />
                 : unload ? (um && ustop && !unloadOf(um, ustop.branchId).done
-                  ? <UnloadScreen s={s} m={um} stop={ustop} onScan={scanUnload} onReport={() => setIncForm(true)} onRemoveIncident={removeIncident} onDetails={() => setUDetails(true)} onFinish={finishUnload} />
+                  ? recv ? <ReceiverScreen stop={ustop} result={recv} onSave={(r) => saveUnload(recv, r)} onBack={() => setRecv(null)} />
+                  : <UnloadScreen s={s} m={um} stop={ustop} onScan={scanUnload} onReport={() => setIncForm(true)} onRemoveIncident={removeIncident} onDetails={() => setUDetails(true)} onFinish={finishUnload} />
                   : <div className="ka-home"><p>Esta parada ya no está disponible.</p><button className="ka-btn" onClick={closeUnload}>Volver</button></div>)
                 : view === 'manifests' ? <ManifestsView s={s} driver={driver} onView={setSheet} />
                 : view === 'settings' ? <Settings prefs={prefs} setPrefs={setPrefs} account={account} roleName={roleOf(account.id)} />
@@ -808,7 +825,7 @@ export default function KargoApp({ standalone = false }) {
               </button>
               {/* Scan solo dentro de una carga o descarga; en el resto, acceso a los manifiestos */}
               {open || unload ? (
-                <button className="ka-nav-scan" onClick={startQuick} aria-label="Escanear QR" title="Escanear QR">
+                <button className="ka-nav-scan" disabled={!!recv} onClick={startQuick} aria-label="Escanear QR" title="Escanear QR">
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" /><rect x="7.5" y="8" width="9" height="8" rx="2" /><path d="M5 12h14" /></svg>
                 </button>
               ) : (
@@ -827,7 +844,7 @@ export default function KargoApp({ standalone = false }) {
               : um && ustop ? { code: um.code, n: uscan.length, total: ustop.codes.length, label: `encomiendas descargadas en ${ustop.name}` } : null} />}
           {unload && um && ustop && uDetails && <ScanDetails s={s} m={um} scanned={uscan} codes={ustop.codes} title="Encomiendas descargadas" sub={`Descarga · ${ustop.name}`} onClose={() => setUDetails(false)} />}
           {unload && um && ustop && incForm && <IncidentForm stop={ustop} scanned={uscan} stray={stray} onSave={addIncident} onClose={() => setIncForm(false)} />}
-          {unload && um && ustop && uAlert && !incForm && <UnloadClose result={{ ...uAlert, incidents: unloadOf(um, ustop.branchId).incidents || [] }} stop={ustop} onContinue={() => setUAlert(null)} onReport={() => setIncForm(true)} onSave={() => saveUnload(uAlert)} />}
+          {unload && um && ustop && uAlert && !incForm && <UnloadClose result={{ ...uAlert, incidents: unloadOf(um, ustop.branchId).incidents || [] }} stop={ustop} onContinue={() => setUAlert(null)} onReport={() => setIncForm(true)} onSave={() => { setRecv(uAlert); setUAlert(null) }} />}
           {sheet && driver && s.manifests.find((x) => x.code === sheet) && <ManifestSheet s={s} m={s.manifests.find((x) => x.code === sheet)} active={assigned(s, driver).some((x) => x.code === sheet)} onOpen={openManifest} onOpenStop={openStop} onClose={() => setSheet(null)} />}
           {menu && driver && <Menu account={account} roleName={roleOf(account.id)} onSettings={openSettings} onLogout={logout} onClose={() => setMenu(false)} />}
           {flash && <div className={`ka-flash ${flash.kind}`}>{flash.text}</div>}

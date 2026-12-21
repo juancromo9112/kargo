@@ -3,7 +3,8 @@
   LearningEssentials › kargo › Entregar encomiendas. La usan Depósito (envíos de kargo)
   y Migración (encomiendas importadas del sistema anterior de un operador).
   - Pagada: clic en el código → detalle → código de seguridad (o «Omitir» y validar con el documento) → «Entregar encomienda».
-  Sin columna Acciones: el detalle se abre con el enlace del código; imprimir desde su cabecera.
+  El detalle se abre con el enlace del código; imprimir desde su cabecera. Con rowActions (Migración) cada fila
+  por entregar lleva además su acción: «Cobrar» si es por pagar, «Entregar» si ya se cobró en origen.
   - Por pagar: «POR PAGAR» → 1) validar el documento de quien retira, 2) importe, Boleta/Factura,
     datos del cliente, código de seguridad y tipo de pago → se cobra, se emite el comprobante y se entrega.
   Si la encomienda no tiene código de seguridad (migradas sin él), se valida escribiendo
@@ -44,7 +45,7 @@ const findPerson = (doc) => {
   return null
 }
 
-export default function DeliveryDesk({ collection = 'shipments', module = 'Depósito', title = 'Artículos almacenados', extraColumns = [], placeholder = 'Código o DNI del consignado', searchActions = null }) {
+export default function DeliveryDesk({ collection = 'shipments', module = 'Depósito', title = 'Artículos almacenados', extraColumns = [], placeholder = 'Código o DNI del consignado', searchActions = null, rowActions = false }) {
   const s = useStore()
   const me = s.session
   const list = s[collection] || []
@@ -202,7 +203,10 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
             : <button className="pay-pill due" onClick={() => openPay(x)}>POR PAGAR</button> },
           { label: 'Precio', render: (x) => money(x.total) },
           { label: 'Fecha Recepcionado', render: (x) => fmtDate(x.receivedAt) },
-          { label: 'Fecha De Entrega', render: (x) => x.deliveredAt ? fmtDate(x.deliveredAt) : 'Pending' }
+          { label: 'Fecha De Entrega', render: (x) => x.deliveredAt ? fmtDate(x.deliveredAt) : 'Pending' },
+          ...(rowActions && tab === 'Por entregar' ? [{ label: 'Acciones', render: (x) => x.paid
+            ? <button type="button" className="btn orange xs dd-act" onClick={() => openDetail(x)}>Entregar</button>
+            : <button type="button" className="btn red xs dd-act" onClick={() => openPay(x)}>Cobrar</button> }] : [])
         ]} />
       </Card>
 

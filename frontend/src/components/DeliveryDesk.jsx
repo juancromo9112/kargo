@@ -215,7 +215,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
           ...extraColumns,
           ...(allBranches ? [{ label: 'Destino', render: (x) => branchName(s, x.destBranchId) }] : []),
           { label: 'Descripción', render: describe },
-          // Migración muestra el documento del destinatario en lugar del remitente
+          // Migración muestra el documento del destinatario en lugar del remitente, y quien entregó en lugar de la recepción
           ...(rowActions ? [] : [{ label: 'Remitente', render: (x) => x.sender.name }]),
           { label: 'Destinatario', render: (x) => x.receiver.name },
           ...(rowActions ? [{ label: 'Doc. destinatario', render: (x) => <span className="nowrap">{x.receiver.doc ? `${x.receiver.idType || 'Doc.'} ${x.receiver.doc}` : '-'}</span> }] : []),
@@ -223,7 +223,9 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
             ? <span className="pay-pill paid">{x.collectedAt ? 'PAGADO' : x.paymentType.toUpperCase()}</span>
             : <button className="pay-pill due" onClick={() => openPay(x)}>POR PAGAR</button> },
           { label: 'Precio', render: (x) => money(x.total) },
-          { label: 'Fecha Recepcionado', render: (x) => fmtDate(x.receivedAt) },
+          rowActions
+            ? { label: 'Usuario', render: (x) => x.deliveredBy || '-' } // quien entregó
+            : { label: 'Fecha Recepcionado', render: (x) => fmtDate(x.receivedAt) },
           { label: 'Fecha De Entrega', render: (x) => x.deliveredAt ? fmtDate(x.deliveredAt) : 'Pending' },
           ...(rowActions && tab === 'Por entregar' ? [{ label: 'Acciones', render: (x) => x.paid
             ? <button type="button" className="btn orange xs dd-act" aria-label={`Entregar ${x.code}`} title="Entregar" onClick={() => openDetail(x)}><DdIco d={ICO_HANDOVER} size={18} /></button>

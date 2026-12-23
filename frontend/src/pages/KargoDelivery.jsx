@@ -106,9 +106,9 @@ export default function DeliveryView({ s, account, payTypes, onScanDoc, notify, 
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
             </button>
           </div>
-          <button type="button" className="ka-btn ghost ka-dv-scan" onClick={scan}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" /><rect x="7" y="8" width="10" height="8" rx="1.5" /><path d="M9.5 11h2M9.5 13.5h5" /></svg>
-            Escanear código del DNI
+          {/* Escanear el código del DNI: solo el ícono, cuadrado y grande, debajo del buscador */}
+          <button type="button" className="ka-dv-scan" onClick={scan} aria-label="Escanear código del DNI" title="Escanear código del DNI">
+            <svg viewBox="0 0 24 24" width="84" height="84" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" /><rect x="7" y="8" width="10" height="8" rx="1.5" /><path d="M9.5 11h2M9.5 13.5h5" /></svg>
           </button>
         </form>
 

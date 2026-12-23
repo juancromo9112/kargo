@@ -223,9 +223,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
             ? <span className="pay-pill paid">{x.collectedAt ? 'PAGADO' : x.paymentType.toUpperCase()}</span>
             : <button className="pay-pill due" onClick={() => openPay(x)}>POR PAGAR</button> },
           { label: 'Precio', render: (x) => money(x.total) },
-          rowActions
-            ? { label: 'Usuario', render: (x) => x.deliveredBy || '-' } // quien entregó
-            : { label: 'Fecha Recepcionado', render: (x) => fmtDate(x.receivedAt) },
+          { label: 'Usuario', render: (x) => x.deliveredBy || '-' }, // quien entregó (Depósito y Migración)
           { label: 'Fecha De Entrega', render: (x) => x.deliveredAt ? fmtDate(x.deliveredAt) : 'Pending' },
           ...(rowActions && tab === 'Por entregar' ? [{ label: 'Acciones', render: (x) => x.paid
             ? <button type="button" className="btn orange xs dd-act" aria-label={`Entregar ${x.code}`} title="Entregar" onClick={() => openDetail(x)}><DdIco d={ICO_HANDOVER} size={18} /></button>

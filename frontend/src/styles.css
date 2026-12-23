@@ -1329,3 +1329,5 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 @media print { .ticket .mp-page { padding-left: 3mm; padding-right: 3mm; } }
 /* Migración: la celda con los botones de acción (32px) no debe estirar la fila por encima de los 48px de Depósito */
 .dd-stored .tbl tbody td:has(.dd-act) { padding-top: 4px; padding-bottom: 4px; }
+/* Torre de control: pestañas en el encabezado, a la derecha del título */
+.ct-tabs .tabs { margin-bottom: 0; border-bottom: 0; }

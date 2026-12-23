@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useStore, setState, getState, branchName, fmtDateTime, money, logout as endSession } from '../data/store.js'
 import { syncKonnect } from '../data/konnect.js'
 import { Badge, Modal } from './ui.jsx'
+import { OpenCounterModal, needsCounter, closeStaleCounters } from './OpenCounter.jsx'
+import { remote } from '../data/store.js'
 
 // Menú lateral, en el mismo orden que kargo
 export const MENU = [
@@ -141,6 +143,11 @@ export default function Layout() {
   const [track, setTrack] = useState(null)
   const [history, setHistory] = useState(false)
   const user = s.session
+  // Apertura de caja tras el login: se pide una vez por carga de la app (con «Más tarde» se omite hasta volver a entrar)
+  const ready = !remote || s.remote?.status === 'ready'
+  const [counterAsked, setCounterAsked] = useState(false)
+  useEffect(() => { if (ready) closeStaleCounters(user.id) }, [ready, user.id])
+  const askCounter = ready && !counterAsked && needsCounter(s)
   const role = s.roles.find((r) => r.id === user.roleId)
   const privs = role?.privileges || []
   // Configuración abre el primer enlace de su barra derecha que el rol puede ver
@@ -218,6 +225,7 @@ export default function Layout() {
         <Outlet />
       </main>
       {track && <TrackModal query={track} onClose={() => setTrack(null)} />}
+      {askCounter && <OpenCounterModal onClose={() => setCounterAsked(true)} />}
     </div>
   )
 }

@@ -4,12 +4,14 @@ import { useStore, money, localYmd, branchName, can } from '../data/store.js'
 import { PAYMENT_TYPES } from '../data/seed.js'
 import { Icon, MENU } from '../components/Layout.jsx'
 import { DateInput } from '../components/ui.jsx'
+import { OpenCounterModal, closeCounter, myCounters, endOfDay } from '../components/OpenCounter.jsx'
 
 /*
   Tablero (clic en el logo kupos): resumen del día.
   - Izquierda: «Resumen de Caja» del usuario conectado, como el cierre de caja del sistema real.
   - Derecha: encomiendas creadas en el día, agrupadas por agencia de origen.
-  kargo no abre ni cierra caja: «Apertura» y «Cierre» son la primera y la última operación del usuario ese día.
+  Si el usuario abrió caja ese día, el resumen cuenta solo desde la apertura hasta el cierre (la caja arranca en cero).
+  Sin caja abierta ese día, «Apertura» y «Cierre» son la primera y la última operación del usuario.
 */
 const sameDay = (iso, ymd) => !!iso && localYmd(iso) === ymd
 const hour = (iso) => new Date(iso).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -28,19 +30,25 @@ export default function Dashboard() {
   const s = useStore()
   const me = s.session
   const [day, setDay] = useState(localYmd())
+  const [opening, setOpening] = useState(false)
   const seeAll = can(s, 'Can See Other Branch Shipments') || me.roleId === 'r1'
   // Quien solo tiene la sección kargo app (p. ej. rol Kargo Officer) entra directo a ella
   const menuAccess = MENU.flatMap((m) => m.children ? m.children.map((c) => c.priv) : [m.priv]).filter((p) => p && can(s, p))
   const onlyKargoApp = menuAccess.length === 1 && menuAccess[0] === 'Show kargo app Tab'
 
   // ---- Resumen de caja (usuario conectado) ----
-  const created = s.shipments.filter((x) => x.createdBy === me.name && sameDay(x.createdAt, day))
+  // Caja del día: la última apertura del usuario en esa fecha; cuenta desde la apertura hasta el cierre
+  const counter = (s.counterSessions || []).filter((c) => c.userId === me.id && sameDay(c.openedAt, day))
+    .sort((a, b) => a.openedAt.localeCompare(b.openedAt)).pop()
+  const until = counter && (counter.closedAt || (day === localYmd() ? null : endOfDay(counter.openedAt)))
+  const inCounter = (iso) => !counter || (iso >= counter.openedAt && (!until || iso <= until))
+  const created = s.shipments.filter((x) => x.createdBy === me.name && sameDay(x.createdAt, day) && inCounter(x.createdAt))
   const active = created.filter((x) => x.status !== 'Anulado')
   // Una encomienda «Por pagar» cobrada después ya cambió su tipo de pago: en origen sigue contando como «Por pagar»
   const originType = (x) => (x.collectedAt || x.paymentType === 'Por pagar') ? 'Por pagar' : x.paymentType
-  const collected = s.shipments.filter((x) => x.collectedAt && x.deliveredBy === me.name && sameDay(x.collectedAt, day))
-  const delivered = s.shipments.filter((x) => x.deliveredBy === me.name && sameDay(x.deliveredAt, day))
-  const cancelled = s.shipments.filter((x) => x.status === 'Anulado' && (x.cancelledBy || x.createdBy) === me.name && sameDay(x.cancelledAt || x.createdAt, day))
+  const collected = s.shipments.filter((x) => x.collectedAt && x.deliveredBy === me.name && sameDay(x.collectedAt, day) && inCounter(x.collectedAt))
+  const delivered = s.shipments.filter((x) => x.deliveredBy === me.name && sameDay(x.deliveredAt, day) && inCounter(x.deliveredAt))
+  const cancelled = s.shipments.filter((x) => x.status === 'Anulado' && (x.cancelledBy || x.createdBy) === me.name && sameDay(x.cancelledAt || x.createdAt, day) && inCounter(x.cancelledAt || x.createdAt))
   const types = [...new Set([...PAYMENT_TYPES, ...active.map(originType), ...collected.map((x) => x.paymentType)])]
   const group = (list, typeOf) => Object.fromEntries(types.map((t) => {
     const l = list.filter((x) => typeOf(x) === t)
@@ -117,17 +125,31 @@ export default function Dashboard() {
         </div>
       </section>
       <section className="card cs cs-wide">
-        <h3 className="cs-title">Resumen de Caja</h3>
+        <div className="cs-head">
+          <h3 className="cs-title">Resumen de Caja</h3>
+          {isToday && counter && !counter.closedAt && (
+            <button type="button" className="btn red sm" onClick={() => confirm(`¿Cerrar la caja ${counter.counterName}? Se dejará de acumular desde ahora.`) && closeCounter(counter, me.name)}>Cerrar caja</button>
+          )}
+          {isToday && (!counter || counter.closedAt) && myCounters(s, me.id).length > 0 && (
+            <button type="button" className="btn orange sm" onClick={() => setOpening(true)}>Abrir caja</button>
+          )}
+        </div>
         <div className="cs-dash" />
         <div className="cs-cols">
           <div className="cs-col">
             <h4 className="cs-sec">Caja</h4>
             <dl className="cs-info">
-              <dt>Sucursal:</dt><dd>{branchName(s, me.branchId)}</dd>
+              {counter && <><dt>Caja:</dt><dd>{counter.counterName}</dd></>}
+              <dt>Sucursal:</dt><dd>{branchName(s, counter?.branchId || me.branchId)}</dd>
               <dt>Usuario:</dt><dd>{me.name}</dd>
               <dt>Fecha:</dt><dd>{ddmmyyyy(day)}</dd>
-              <dt>Apertura:</dt><dd>{ops.length ? `${ddmmyyyy(day)} ${hour(ops[0])}` : '-'}</dd>
-              <dt>Cierre:</dt><dd>{!ops.length ? '-' : isToday ? 'Caja abierta' : `${ddmmyyyy(day)} ${hour(ops[ops.length - 1])}`}</dd>
+              {counter ? <>
+                <dt>Apertura:</dt><dd>{`${ddmmyyyy(day)} ${hour(counter.openedAt)}`}</dd>
+                <dt>Cierre:</dt><dd>{until ? `${ddmmyyyy(day)} ${hour(until)}` : 'Caja abierta'}</dd>
+              </> : <>
+                <dt>Apertura:</dt><dd>{ops.length ? `${ddmmyyyy(day)} ${hour(ops[0])}` : '-'}</dd>
+                <dt>Cierre:</dt><dd>{!ops.length ? '-' : isToday ? 'Caja abierta' : `${ddmmyyyy(day)} ${hour(ops[ops.length - 1])}`}</dd>
+              </>}
             </dl>
           </div>
           <div className="cs-col">
@@ -157,6 +179,7 @@ export default function Dashboard() {
         </div>
       </section>
       </div>
+      {opening && <OpenCounterModal onClose={() => setOpening(false)} />}
       <div className="dash-cols one">
         <section className="card ag">
           <div className="ag-h">

@@ -1260,3 +1260,19 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 /* Tabla con «Acciones»: la columna queda fija a la derecha aunque la tabla se desplace */
 .tbl-acts .tbl th:last-child, .tbl-acts .tbl td:last-child:not(.empty) { position: sticky; right: 0; z-index: 1; background: #fff; box-shadow: -8px 0 8px -8px #0002; }
 .nowrap { white-space: nowrap; }
+
+/* Nuevo envío: menos separación entre cards */
+.ship-grid .card { margin-bottom: 10px; }
+
+/* Gastos e ingresos: tablas apiladas en lugar de tabs */
+.ei-list-bar:has(> .ei-search:only-child) { justify-content: flex-end; }
+.ei-section + .ei-section { margin-top: 18px; }
+.ei-section-h { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+
+/* Apertura de caja */
+.oc-intro { margin-bottom: 12px; }
+.oc-empty { color: var(--red); }
+.oc-info { display: grid; grid-template-columns: 130px 1fr; gap: 6px 10px; margin-top: 12px; padding: 12px; background: #f7f8fa; border-radius: 8px; font-size: 13px; }
+.oc-info dt { color: #6b7280; }
+.oc-info dd { margin: 0; font-weight: 500; }
+.cs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

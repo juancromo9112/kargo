@@ -9,7 +9,6 @@ export default function ExpenseIncome() {
   const s = useStore()
   const me = s.session
   const [f, setF] = useState(blank)
-  const [tab, setTab] = useState('Gastos')
   const [day, setDay] = useState(localYmd())      // fecha elegida arriba, aún sin aplicar
   const [shownDay, setShownDay] = useState(localYmd()) // fecha cuyas transacciones se listan
   const [q, setQ] = useState('')
@@ -26,7 +25,6 @@ export default function ExpenseIncome() {
     toast(`${f.kind} ${tx.number} registrado`)
     setF(blank())
     setDay(f.date); setShownDay(f.date) // mostrar el día de la transacción recién creada
-    setTab(f.kind === 'Gasto' ? 'Gastos' : 'Ingresos')
   }
   const annul = (tx) => {
     if (!confirm(`¿Anular el recibo ${tx.number}?`)) return
@@ -36,9 +34,22 @@ export default function ExpenseIncome() {
 
   const catName = (id) => s.expenseCategories.find((c) => c.id === id)?.name || '-'
   const needle = q.trim().toLowerCase()
-  const rows = s.transactions.filter((x) => x.branchId === me.branchId && x.kind === (tab === 'Gastos' ? 'Gasto' : 'Ingreso') &&
+  const rowsOf = (kind) => s.transactions.filter((x) => x.branchId === me.branchId && x.kind === kind &&
     (!shownDay || x.date === shownDay) &&
     (!needle || [x.number, catName(x.categoryId), x.voucher, x.paymentType, x.paidTo, x.notes, x.user].some((v) => String(v || '').toLowerCase().includes(needle))))
+  const columns = (kind) => [
+    { label: 'Número De Recibo', key: 'number' },
+    { label: 'Fecha', render: (x) => fmtDate(x.date + 'T12:00:00') },
+    { label: 'Transacción Para', render: (x) => catName(x.categoryId) },
+    { label: 'Comprobante', render: (x) => x.voucher || '-' },
+    { label: 'Tipo De Pago', key: 'paymentType' },
+    { label: 'Monto', render: (x) => money(x.amount) },
+    { label: kind === 'Gasto' ? 'Pagado A' : 'Recibido De', key: 'paidTo' },
+    { label: 'Observaciones', key: 'notes' },
+    { label: 'Usuario', key: 'user' },
+    { label: 'Estado', render: (x) => <Badge>{x.status}</Badge> },
+    { label: 'Acciones', render: (x) => x.status === 'Activo' ? <button className="btn ghost xs danger" onClick={() => annul(x)}>Anular</button> : '-' }
+  ]
 
   return (
     <>
@@ -65,30 +76,18 @@ export default function ExpenseIncome() {
           </div>
         </form>
         <div className="ei-list-bar">
-          <div className="pill-tabs">
-            {['Gastos', 'Ingresos'].map((t) => <button key={t} type="button" className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}
-          </div>
           <div className="ei-search">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" aria-label="Buscar transacciones" />
             <span aria-hidden="true" className="ei-search-ico">⌕</span>
             <button type="button" className="ei-clear" onClick={() => setQ('')} aria-label="Limpiar búsqueda">✕</button>
           </div>
         </div>
-        <div className="ei-table">
-        <DataTable rows={rows} columns={[
-          { label: 'Número De Recibo', key: 'number' },
-          { label: 'Fecha', render: (x) => fmtDate(x.date + 'T12:00:00') },
-          { label: 'Transacción Para', render: (x) => catName(x.categoryId) },
-          { label: 'Comprobante', render: (x) => x.voucher || '-' },
-          { label: 'Tipo De Pago', key: 'paymentType' },
-          { label: 'Monto', render: (x) => money(x.amount) },
-          { label: 'Pagado A', key: 'paidTo' },
-          { label: 'Observaciones', key: 'notes' },
-          { label: 'Usuario', key: 'user' },
-          { label: 'Estado', render: (x) => <Badge>{x.status}</Badge> },
-          { label: 'Acciones', render: (x) => x.status === 'Activo' ? <button className="btn ghost xs danger" onClick={() => annul(x)}>Anular</button> : '-' }
-        ]} />
-        </div>
+        {[['Gasto', 'Gastos'], ['Ingreso', 'Ingresos']].map(([kind, title]) => (
+          <section key={kind} className="ei-section">
+            <h3 className="ei-section-h">{title}</h3>
+            <div className="ei-table"><DataTable rows={rowsOf(kind)} columns={columns(kind)} /></div>
+          </section>
+        ))}
       </Card>
     </>
   )

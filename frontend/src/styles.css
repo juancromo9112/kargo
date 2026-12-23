@@ -1345,8 +1345,8 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-dv-row { display: flex; gap: 8px; }
 .ka-dv-row input { flex: 1; min-width: 0; padding: 11px 12px; border: 1px solid #ddd; border-radius: 6px; font: inherit; font-size: 15px; letter-spacing: .5px; background: #fff; }
 .ka-dv-go { flex: none; width: 46px; border: 0; border-radius: 6px; background: var(--orange); color: #fff; display: grid; place-items: center; cursor: pointer; }
-.ka-dv-scan { display: grid; place-items: center; width: 134px; height: 134px; margin: 14px auto 0; border: 2px solid var(--orange); border-radius: 14px; background: #fff; color: var(--orange); padding: 0; cursor: pointer; }
-.ka-dv-scan:active { background: rgba(253,138,36,.1); }
+.ka-dv-scan { display: grid; place-items: center; width: 128px; height: 128px; margin: 14px auto 0; border: 0; border-radius: 14px; background: #f4685b; color: #fff; padding: 0; cursor: pointer; box-shadow: 0 6px 16px rgba(244,104,91,.35); }
+.ka-dv-scan:active { background: #e2554a; }
 .ka-dv-row input { height: 52px; box-sizing: border-box; }
 .ka-dv-go { height: 52px; width: 52px; }
 .ka-dv-empty { margin: 0 0 14px; font-size: 13px; color: #6b6b73; background: #fff; border-radius: 10px; padding: 14px; text-align: center; }

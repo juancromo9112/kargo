@@ -787,7 +787,6 @@ export default function KargoApp({ standalone = false }) {
 
   return (
     <div className={`ka-page${standalone ? ' ka-standalone' : ''}`}>
-      <h1 className="h-page">kargo app</h1>
       <div className="ka-stage">
         <div className={`ka-phone${driver && !open && !unload && (view === 'home' || view === 'manifests') ? ' is-home' : ''}${driver ? ' has-nav' : ''}`}>
           <div className="ka-notch" />

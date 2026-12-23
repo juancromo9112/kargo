@@ -36,15 +36,26 @@ export default function DeliveryView({ s, account, payTypes, onScanDoc, notify, 
   const [done, setDone] = useState(null)      // resultado de la última entrega
 
   const mineBranch = (x) => !account.branchId || x.destBranchId === account.branchId
-  const found = doc ? s.shipments.filter((x) => mineBranch(x) && ['Destino', 'Entregado'].includes(x.status) && docsOf(x).some((p) => sameDoc(p.doc, doc))) : []
-  const pending = found.filter((x) => x.status === 'Destino')
-  const delivered = found.filter((x) => x.status === 'Entregado')
+  // Encomiendas por entregar en la agencia para un documento (destinatario, autorizados o cliente)
+  const pendingFor = (st, d) => st.shipments.filter((x) => mineBranch(x) && x.status === 'Destino' && docsOf(x).some((p) => sameDoc(p.doc, d)))
+  const pending = doc ? pendingFor(s, doc) : []
   const x = sel ? s.shipments.find((y) => y.code === sel) : null
+  const reset = () => { setDone(null); setSel(null); setDoc(''); setQ('') }
 
+  // Buscar lleva directo a la siguiente pantalla: con una encomienda, su entrega; con varias, la lista para elegir
   const search = (raw) => {
     const v = cleanDoc('RUC', raw).slice(0, 11)
     if (!/^(\d{8}|\d{11})$/.test(v)) { notify('bad', 'Ingresa un DNI de 8 dígitos o un RUC de 11'); return }
-    setQ(v); setDoc(v); setSel(null); setDone(null)
+    setQ(v); setDone(null)
+    const st = getState()
+    const list = pendingFor(st, v)
+    if (!list.length) {
+      const gone = st.shipments.some((x) => mineBranch(x) && x.status === 'Entregado' && docsOf(x).some((p) => sameDoc(p.doc, v)))
+      notify('warn', gone ? `Las encomiendas de ${v} ya fueron entregadas` : `No hay encomiendas por entregar para ${v}${account.branchId ? ` en ${branchName(st, account.branchId)}` : ''}`)
+      return
+    }
+    setDoc(v)
+    setSel(list.length === 1 ? list[0].code : null)
   }
   const scan = () => onScanDoc((raw) => {
     const v = docFromScan(raw)
@@ -62,15 +73,26 @@ export default function DeliveryView({ s, account, payTypes, onScanDoc, notify, 
           <h4>Encomienda entregada</h4>
           <p><b>{articleCode(done.x)}</b> entregada a <b>{done.x.deliveredTo}</b>.</p>
           {done.x.docNumber && done.charged && <p>Se emitió la {String(done.x.docType).toLowerCase()} <b>{done.x.docNumber}</b> por {money(done.x.total)} ({done.x.paymentType}).</p>}
-          <button className="ka-btn" onClick={() => { setDone(null); setSel(null) }}>Volver a la búsqueda</button>
-          <button className="ka-btn ghost" onClick={() => { setDone(null); setSel(null); setDoc(''); setQ('') }}>Nueva búsqueda</button>
+          <button className="ka-btn" onClick={reset}>Nueva búsqueda</button>
+          {pending.length > 0 && <button className="ka-btn ghost" onClick={() => { setDone(null); setSel(pending.length === 1 ? pending[0].code : null) }}>Entregar otra de {doc} ({pending.length})</button>}
         </div>
       </div>
     </div>
   )
 
-  if (x) return <DeliverScreen s={s} x={x} doc={doc} account={account} payTypes={payTypes} onBack={() => setSel(null)} menuButton={menuButton}
+  if (x) return <DeliverScreen s={s} x={x} doc={doc} account={account} payTypes={payTypes} onBack={() => (pending.length > 1 ? setSel(null) : reset())} backLabel={pending.length > 1 ? 'Volver a la lista' : 'Volver a la búsqueda'} menuButton={menuButton}
     onDone={(updated, charged) => { setDone({ x: updated, charged }); notify('ok', `${updated.code} entregada`) }} />
+
+  // Varias encomiendas para el documento: pantalla propia para elegir cuál entregar
+  if (doc && pending.length) return (
+    <div className="ka-home">
+      <header className="ka-hero"><div className="ka-hero-row"><div className="ka-hero-l"><BackButton onClick={reset} label="Volver a la búsqueda" /><h2 className="ka-hero-co">Entrega al destinatario</h2></div></div></header>
+      <div className="ka-dv">
+        <h4 className="ka-sec">Encomiendas de {doc} <span>{pending.length}</span></h4>
+        {pending.map((y) => <ShipmentRow key={y.code} s={s} x={y} onOpen={() => setSel(y.code)} />)}
+      </div>
+    </div>
+  )
 
   return (
     <div className="ka-home">
@@ -90,19 +112,17 @@ export default function DeliveryView({ s, account, payTypes, onScanDoc, notify, 
           </button>
         </form>
 
-        {doc && (
-          <>
-            <h4 className="ka-sec">Encomiendas de {doc} <span>{pending.length}</span></h4>
-            {pending.length === 0 && <p className="ka-dv-empty">No hay encomiendas por entregar para este documento{account.branchId ? ` en ${branchName(s, account.branchId)}` : ''}.</p>}
-            {pending.map((y) => <ShipmentRow key={y.code} s={s} x={y} onOpen={() => setSel(y.code)} />)}
-            {delivered.length > 0 && <>
-              <h4 className="ka-sec ka-dv-sec2">Ya entregadas <span>{delivered.length}</span></h4>
-              {delivered.map((y) => <ShipmentRow key={y.code} s={s} x={y} onOpen={() => setSel(y.code)} />)}
-            </>}
-          </>
-        )}
       </div>
     </div>
+  )
+}
+
+// Dentro del proceso de entrega, «Volver» ocupa el lugar del menú (esquina superior izquierda)
+function BackButton({ onClick, label }) {
+  return (
+    <button type="button" className="ka-hero-menu" onClick={onClick} aria-label={label} title={label}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    </button>
   )
 }
 
@@ -124,7 +144,7 @@ function ShipmentRow({ s, x, onOpen }) {
   )
 }
 
-function DeliverScreen({ s, x, doc, account, payTypes, onBack, onDone, menuButton }) {
+function DeliverScreen({ s, x, doc, account, payTypes, onBack, backLabel, onDone, menuButton }) {
   // Quien retira: la persona registrada cuyo documento se buscó; si se buscó por el RUC del cliente, se pide su documento
   const byDoc = pickupPeople(x).find((p) => sameDoc(p.doc, doc))
   const [pickDoc, setPickDoc] = useState('')
@@ -172,10 +192,9 @@ function DeliverScreen({ s, x, doc, account, payTypes, onBack, onDone, menuButto
   return (
     <div className="ka-home">
       <header className="ka-hero"><div className="ka-hero-row">
-        <div className="ka-hero-l">{menuButton}<h2 className="ka-hero-co">Entrega al destinatario</h2></div>
+        <div className="ka-hero-l"><BackButton onClick={onBack} label={backLabel} /><h2 className="ka-hero-co">Entrega al destinatario</h2></div>
       </div></header>
       <div className="ka-dv">
-        <button type="button" className="ka-dv-back" onClick={onBack}>‹ Volver a la búsqueda</button>
         <div className="ka-dv-card">
           <div className="ka-dv-card-h"><b>{articleCode(x)}</b><PayPill x={x} /></div>
           <p className="ka-dv-desc">{describe(x)}</p>

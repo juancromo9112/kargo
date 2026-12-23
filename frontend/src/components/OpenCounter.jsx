@@ -160,6 +160,8 @@ export function CounterCloseModal({ session, onClose }) {
   const num = counterNumbers(s, live)
   const confirmClose = () => closeCounter(live, me.name)
   const [detail, setDetail] = useState(false) // false: ticket; true: reporte A4 «Ver detalles»
+  // Imprime el cierre detallado (A4): muestra el reporte y abre la impresión cuando ya está en pantalla
+  const printDetail = () => { setDetail(true); setTimeout(() => window.print(), 150) }
   const co = { ...ACCOUNT_DEFAULTS, ...s.company }
   // Mismo formato que el ticket impreso de la encomienda (ticketera térmica de 80 mm)
   return (
@@ -171,6 +173,7 @@ export function CounterCloseModal({ session, onClose }) {
       <button className="btn ghost" onClick={onClose}>Cancelar</button>
       <button className="btn orange" onClick={() => setDetail(!detail)}>{detail ? 'Ver resumen' : 'Ver detalles'}</button>
       <button className="btn red" onClick={confirmClose}>Confirmar cierre</button>
+      <button className="btn orange" onClick={printDetail} title="Imprime el reporte de cierre detallado (A4)">Imprimir</button>
     </>}>
       {detail ? <CounterDetailA4 s={s} live={live} r={r} num={num} co={co} closed={closed} /> : <>
       <style>{'@media print { @page { size: 80mm 297mm; margin: 3mm; } }'}</style>

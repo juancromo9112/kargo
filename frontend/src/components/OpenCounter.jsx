@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { setState, getState, localYmd, uid, branchName, can, useStore, money } from '../data/store.js'
 import { Modal, Field, Select, toast } from './ui.jsx'
-import { ACCOUNT_DEFAULTS } from '../pages/Admin.jsx'
+import { ACCOUNT_DEFAULTS } from '../data/company.js'
 
 /*
   Apertura y cierre de caja (counter).
@@ -68,7 +68,7 @@ export function OpenCounterModal({ onClose }) {
   }
 
   return (
-    <Modal title="Abrir caja" width={710} onClose={forced ? () => {} : onClose} footer={<>
+    <Modal title="Abrir caja" width={710} footerCenter onClose={forced ? () => {} : onClose} footer={<>
       {!forced && <button className="btn ghost" onClick={onClose}>Más tarde</button>}
       <button className="btn red" onClick={confirm} disabled={!counter}>Confirmar apertura</button>
     </>}>
@@ -131,7 +131,8 @@ export function counterSummary(s, session, until = session.closedAt || new Date(
     types, A, B, D, subA, subB, processed: active.length, delivered: delivered.length,
     gastos: { n: gastos.length, amount: sum(gastos) }, ingresos: { n: ingresos.length, amount: sum(ingresos) },
     cancelled: { n: cancelled.length, amount: sum(cancelled) },
-    totalTx: subA + subB, toDeposit: (D.Efectivo?.amount || 0) + cashMoves
+    totalTx: subA + subB, toDeposit: (D.Efectivo?.amount || 0) + cashMoves,
+    lists: { sales: active, collected, gastos, ingresos }
   }
 }
 
@@ -158,16 +159,20 @@ export function CounterCloseModal({ session, onClose }) {
   const r = counterSummary(s, live)
   const num = counterNumbers(s, live)
   const confirmClose = () => closeCounter(live, me.name)
+  const [detail, setDetail] = useState(false) // false: ticket; true: reporte A4 «Ver detalles»
   const co = { ...ACCOUNT_DEFAULTS, ...s.company }
   // Mismo formato que el ticket impreso de la encomienda (ticketera térmica de 80 mm)
   return (
-    <Modal title={closed ? 'Caja cerrada' : 'Cerrar caja'} width={420} footerCenter onClose={onClose} footer={closed ? <>
+    <Modal title={closed ? 'Caja cerrada' : 'Cerrar caja'} wide width={1300} footerCenter onClose={onClose} footer={closed ? <>
       <button className="btn ghost" onClick={onClose}>Cerrar</button>
+      <button className="btn orange" onClick={() => setDetail(!detail)}>{detail ? 'Ver resumen' : 'Ver detalles'}</button>
       <button className="btn orange" onClick={() => window.print()}>Imprimir</button>
     </> : <>
       <button className="btn ghost" onClick={onClose}>Cancelar</button>
+      <button className="btn orange" onClick={() => setDetail(!detail)}>{detail ? 'Ver resumen' : 'Ver detalles'}</button>
       <button className="btn red" onClick={confirmClose}>Confirmar cierre</button>
     </>}>
+      {detail ? <CounterDetailA4 s={s} live={live} r={r} num={num} co={co} closed={closed} /> : <>
       <style>{'@media print { @page { size: 80mm 297mm; margin: 3mm; } }'}</style>
       <div className="ticket mp print-area cr-ticket">
         <section className="mp-page tk-page">
@@ -181,7 +186,6 @@ export function CounterCloseModal({ session, onClose }) {
           <p><b>Sucursal:</b> {branchName(s, live.branchId)}</p>
           <p><b>Usuario:</b> {live.userName}</p>
           <p><b>Caja:</b> {live.counterName}{live.pos ? ` · ${live.pos}` : ''}</p>
-          <p><b>ID de transacción de caja:</b> {num.tx}</p>
           <p><b>ID de caja del usuario:</b> {num.user}</p>
           <p><b>Apertura:</b> {fmtStamp(live.openedAt)}</p>
           <p><b>Cierre:</b> {closed ? fmtStamp(live.closedAt) : '—'}</p>
@@ -211,6 +215,82 @@ export function CounterCloseModal({ session, onClose }) {
           <RLine label="Total a depositar (efectivo)" amount={r.toDeposit} big />
         </section>
       </div>
+      </>}
     </Modal>
+  )
+}
+
+/* Reporte de cierre de caja por usuario (A4): detalle de cada operación de la caja */
+const num2 = (n) => Number(n || 0).toFixed(2)
+function CounterDetailA4({ s, live, r, num, co, closed }) {
+  const cityOf = (x) => s.cities.find((c) => c.id === s.branches.find((b) => b.id === x.destBranchId)?.cityId)?.name || '-'
+  const catName = (id) => (s.expenseCategories || []).find((c) => c.id === id)?.name || '-'
+  const shipCols = ['Documento', 'Encomienda', 'Destino', 'Sucursal destino', 'Pago', 'Cód. operación', 'Precio']
+  const txCols = ['Comprobante', 'Categoría', 'Fecha', 'Tipo de documento', 'Recibo', 'Tipo de pago', 'N° operación', 'Pagado a', 'Observaciones', 'Monto']
+  const ShipTable = ({ title, list }) => (
+    <>
+      <h4 className="cra-sec">{title}</h4>
+      <table className="cra-tbl">
+        <thead><tr>{shipCols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>
+          {list.length === 0 && <tr><td colSpan={shipCols.length} className="cra-empty">No se encontraron datos</td></tr>}
+          {list.map((x) => (
+            <tr key={x.code}>
+              <td>{x.docNumber || '-'}</td><td>{x.code}</td><td>{cityOf(x)}</td><td>{branchName(s, x.destBranchId)}</td>
+              <td>{x.paymentType}</td><td>-</td><td className="r">{num2(x.total)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot><tr><td colSpan={shipCols.length - 1}>Total</td><td className="r">{num2(list.reduce((a, x) => a + (+x.total || 0), 0))}</td></tr></tfoot>
+      </table>
+    </>
+  )
+  const TxTable = ({ title, list, to }) => (
+    <>
+      <h4 className="cra-sec">{title}</h4>
+      <table className="cra-tbl">
+        <thead><tr>{txCols.map((c) => <th key={c}>{c === 'Pagado a' ? to : c}</th>)}</tr></thead>
+        <tbody>
+          {list.length === 0 && <tr><td colSpan={txCols.length} className="cra-empty">No se encontraron datos</td></tr>}
+          {list.map((t) => (
+            <tr key={t.id}>
+              <td>{t.number}</td><td>{catName(t.categoryId)}</td><td>{String(t.date).split('-').reverse().join('/')}</td><td>-</td>
+              <td>{t.voucher || '-'}</td><td>{t.paymentType}</td><td>-</td><td>{t.paidTo || '-'}</td><td>{t.notes || '-'}</td><td className="r">{num2(t.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot><tr><td colSpan={txCols.length - 1}>Total</td><td className="r">{num2(list.reduce((a, t) => a + (+t.amount || 0), 0))}</td></tr></tfoot>
+      </table>
+    </>
+  )
+  const totalGeneral = r.totalTx + r.ingresos.amount - r.gastos.amount
+  return (
+    <>
+      <style>{'@media print { @page { size: A4; margin: 12mm; } }'}</style>
+      <div className="mp print-area cra">
+        <section className="mp-page cra-page">
+          <h2 className="cra-co">{co.operatorName || co.name}</h2>
+          <h3 className="cra-title">Reporte de cierre de caja por usuario</h3>
+          <dl className="cra-info">
+            <dt>Sucursal:</dt><dd>{branchName(s, live.branchId)}</dd>
+            <dt>Usuario:</dt><dd>{live.userName}</dd>
+            <dt>ID de transacción de caja:</dt><dd>{num.tx}</dd>
+            <dt>ID de caja del usuario:</dt><dd>{num.user}</dd>
+            <dt>Apertura:</dt><dd>{fmtStamp(live.openedAt)}</dd>
+            <dt>Cierre:</dt><dd>{closed ? fmtStamp(live.closedAt) : '—'}</dd>
+          </dl>
+          <h3 className="cra-ops">Detalle de operaciones</h3>
+          <ShipTable title="Ventas" list={r.lists.sales} />
+          <ShipTable title="Cobrados por pagar" list={r.lists.collected} />
+          <TxTable title="Gastos" list={r.lists.gastos} to="Pagado a" />
+          <TxTable title="Ingresos" list={r.lists.ingresos} to="Recibido de" />
+          <p className="cra-general">Total general: {num2(totalGeneral)}</p>
+          <div className="cra-totals">
+            <p><span>Monto total de transacciones</span><b>{num2(r.totalTx)}</b></p>
+            <p><span>Total a depositar (efectivo)</span><b>{num2(r.toDeposit)}</b></p>
+          </div>
+        </section>
+      </div>
+    </>
   )
 }

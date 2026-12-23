@@ -1295,8 +1295,8 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .cr-ticket .cr-strong { font-weight: 700; }
 .cr-ticket .cr-n { color: #888; margin-right: 6px; }
 
-/* Depósito y Migración: filas de «Artículos almacenados» con el mismo alto que las de Recepción de Envíos (50px) */
-.dd-list .tbl tbody tr { height: 50px; }
+/* Depósito y Migración: filas de «Artículos almacenados» con el alto estándar (el de «Manifiesto creado», 48px) */
+.dd-stored .tbl tbody tr { height: 48px; }
 /* Más margen a los lados que el ticket de la encomienda */
 .print-area.ticket.cr-ticket .mp-page { padding-left: 6mm; padding-right: 6mm; }
 /* Encabezado (empresa, RUC, dirección) con la misma separación entre líneas */
@@ -1304,3 +1304,23 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .cr-ticket .tk-page > p.c { margin: 1px 0; line-height: 18px; }
 /* «Total a depositar» un poco más grande que el resto, sin llegar al tamaño del total del ticket */
 .cr-ticket .big { font-size: 14px; }
+
+/* Reporte de cierre de caja por usuario (A4) */
+.cra { width: 100%; max-width: 210mm; margin: 0 auto; background: #fff; color: #222; font-size: 12px; }
+.cra-page { padding: 18px 22px; }
+.cra-co { text-align: center; font-size: 16px; font-weight: 700; margin: 0 0 4px; }
+.cra-title { text-align: center; font-size: 14px; font-weight: 600; margin: 0 0 14px; }
+.cra-info { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0 0 14px; }
+.cra-info dt { font-weight: 700; }
+.cra-info dd { margin: 0; }
+.cra-ops { font-size: 13px; font-weight: 700; margin: 6px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #333; }
+.cra-sec { font-size: 12.5px; font-weight: 700; margin: 12px 0 4px; }
+.cra-tbl { width: 100%; border-collapse: collapse; font-size: 11px; }
+.cra-tbl th { text-align: left; font-weight: 700; border-bottom: 1px solid #333; padding: 4px 5px; }
+.cra-tbl td { padding: 4px 5px; border-bottom: 1px solid #e5e5e5; }
+.cra-tbl tfoot td { font-weight: 700; border-top: 1px solid #333; border-bottom: 0; }
+.cra-tbl .r, .cra-tbl th:last-child { text-align: right; }
+.cra-empty { text-align: center; color: #888; }
+.cra-general { text-align: right; font-weight: 700; font-size: 13px; margin: 14px 0 6px; }
+.cra-totals { margin-left: auto; width: 300px; border-top: 1px solid #333; padding-top: 6px; }
+.cra-totals p { display: flex; justify-content: space-between; margin: 3px 0; }

@@ -87,9 +87,28 @@ export function Counters() {
   const s = useStore()
   const [tab, setTab] = useState('Counters')
   const [edit, setEdit] = useState(null)
-  const posList = [...new Set(s.counters.map((c) => c.pos))]
+  const [posEdit, setPosEdit] = useState(null)
+  const posList = s.posList || []
+  // POS que se pueden elegir en una caja: activos de la sucursal elegida (y el que ya tenía, aunque esté inactivo)
+  const posOptions = (c) => posList.filter((p) => (p.status === 'Activo' && (!c.branchId || p.branchId === c.branchId)) || p.name === c.pos)
+    .map((p) => ({ value: p.name, label: p.name }))
+  const savePos = () => {
+    const name = posEdit.name.trim()
+    if (!name || !posEdit.branchId) { toast('Fill in all fields', 'err'); return }
+    if (posList.some((p) => p.id !== posEdit.id && p.name.toLowerCase() === name.toLowerCase())) { toast('A POS with that name already exists', 'err'); return }
+    const isNew = !posEdit.id
+    const old = posList.find((p) => p.id === posEdit.id)
+    const row = { ...posEdit, name, id: posEdit.id || uid() }
+    setState((st) => ({
+      posList: isNew ? [...(st.posList || []), row] : st.posList.map((p) => p.id === row.id ? row : p),
+      // Renombrar un POS actualiza las cajas que lo usan
+      counters: old && old.name !== name ? st.counters.map((c) => c.pos === old.name ? { ...c, pos: name } : c) : st.counters
+    }), { module: 'Ventanillas', action: isNew ? 'POS creado' : 'POS actualizado', record: `POS(${name})`, ...(old && old.name !== name ? { before: old.name, after: name } : {}) })
+    toast('POS saved')
+    setPosEdit(null)
+  }
   const save = () => {
-    if (!edit.name.trim() || !edit.branchId || !edit.userId || !edit.pos.trim()) { toast('Fill in all fields', 'err'); return }
+    if (!edit.name.trim() || !edit.branchId || !edit.userId || !edit.pos) { toast('Fill in all fields', 'err'); return }
     const isNew = !edit.id
     const row = { ...edit, id: edit.id || uid() }
     setState((st) => ({ counters: isNew ? [...st.counters, row] : st.counters.map((c) => c.id === row.id ? row : c) }),
@@ -111,9 +130,12 @@ export function Counters() {
           ]} />
         </Card>
       ) : (
-        <Card title="Point of Sale (POS)">
-          <DataTable rows={posList.map((p) => ({ id: p, pos: p, n: s.counters.filter((c) => c.pos === p).length, branch: branchName(s, s.counters.find((c) => c.pos === p).branchId) }))} columns={[
-            { label: 'POS', key: 'pos' }, { label: 'Branch', key: 'branch' }, { label: 'Counters', key: 'n' }
+        <Card title="Point of Sale (POS)" actions={<button className="btn red sm" onClick={() => setPosEdit({ name: '', branchId: '', status: 'Activo' })}>+ Create POS</button>}>
+          <DataTable rows={posList} columns={[
+            { label: 'POS', key: 'name' }, { label: 'Branch', render: (p) => branchName(s, p.branchId) },
+            { label: 'Counters', render: (p) => s.counters.filter((c) => c.pos === p.name).length },
+            { label: 'Status', render: (p) => <Badge>{statusEn(p.status)}</Badge> },
+            { label: '', render: (p) => <EditButton title="Edit" onClick={() => setPosEdit(p)} /> }
           ]} />
         </Card>
       )}
@@ -124,10 +146,25 @@ export function Counters() {
         </>}>
           <div className="grid2">
             <Field label="Name" required><input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="User Counter" /></Field>
-            <Field label="Branch" required><Select value={edit.branchId} onChange={(v) => setEdit({ ...edit, branchId: v, userId: '' })} options={s.branches.map((b) => ({ value: b.id, label: b.name }))} /></Field>
+            <Field label="Branch" required><Select value={edit.branchId} onChange={(v) => setEdit({ ...edit, branchId: v, userId: '', pos: '' })} options={s.branches.map((b) => ({ value: b.id, label: b.name }))} /></Field>
             <Field label="User" required><Select value={edit.userId} onChange={(v) => setEdit({ ...edit, userId: v })} options={s.users.filter((u) => !edit.branchId || u.branchId === edit.branchId).map((u) => ({ value: u.id, label: u.name }))} /></Field>
-            <Field label="Point of sale (POS)" required><input list="pos-list" value={edit.pos} onChange={(e) => setEdit({ ...edit, pos: e.target.value })} /><datalist id="pos-list">{posList.map((p) => <option key={p} value={p} />)}</datalist></Field>
+            <Field label="Point of sale (POS)" required>
+              <Select value={edit.pos} onChange={(v) => setEdit({ ...edit, pos: v })} options={posOptions(edit)} placeholder={edit.branchId ? 'Select' : 'Select a branch first'} disabled={!edit.branchId} />
+              {edit.branchId && posOptions(edit).length === 0 && <small className="muted">No active POS in this branch. Create one in the Point of Sale (POS) tab.</small>}
+            </Field>
             <Field label="Status"><Switch checked={edit.status === 'Activo'} onChange={(v) => setEdit({ ...edit, status: v ? 'Activo' : 'Inactivo' })} label={statusEn(edit.status)} /></Field>
+          </div>
+        </Modal>
+      )}
+      {posEdit && (
+        <Modal title={posEdit.id ? 'Edit POS' : 'Create POS'} onClose={() => setPosEdit(null)} footer={<>
+          <button className="btn ghost" onClick={() => setPosEdit(null)}>Cancel</button>
+          <button className="btn red" onClick={savePos}>Save</button>
+        </>}>
+          <div className="grid2">
+            <Field label="Name" required><input value={posEdit.name} onChange={(e) => setPosEdit({ ...posEdit, name: e.target.value })} placeholder="POS Lima 2" /></Field>
+            <Field label="Branch" required><Select value={posEdit.branchId} onChange={(v) => setPosEdit({ ...posEdit, branchId: v })} options={s.branches.map((b) => ({ value: b.id, label: b.name }))} /></Field>
+            <Field label="Status"><Switch checked={posEdit.status === 'Activo'} onChange={(v) => setPosEdit({ ...posEdit, status: v ? 'Activo' : 'Inactivo' })} label={statusEn(posEdit.status)} /></Field>
           </div>
         </Modal>
       )}

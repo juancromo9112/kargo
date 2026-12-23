@@ -616,9 +616,9 @@ export default function Shipments() {
               {f.clientOn && <PersonRow p={f.client} onChange={(p) => set({ client: p })} bad={bad('c')} />}
             </>
           )}
-        </Card>
 
-        <Card title="Datos Destinatario" icon={<SecIcon name="receiver" />}>
+          {/* Remitente y destinatario en un mismo contenedor */}
+          <div className="card-sub-h"><span className="card-ico"><SecIcon name="receiver" /></span><h3>Datos Destinatario</h3></div>
           <PersonRow p={f.receiver} onChange={(p) => set({ receiver: p })} bad={bad('r')} />
           <div className="grid2">
             <Field label="Ciudad de Destino" required>

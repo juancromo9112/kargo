@@ -1276,3 +1276,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .oc-info dt { color: #6b7280; }
 .oc-info dd { margin: 0; font-weight: 500; }
 .cs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* Nuevo envío: subtítulo dentro de una card (Datos Destinatario bajo Datos Remitente) */
+.card-sub-h { display: flex; align-items: center; gap: 10px; margin: 18px -18px 14px; padding: 14px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.card-sub-h h3 { font-size: 15px; font-weight: 600; }

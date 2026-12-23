@@ -91,6 +91,12 @@ function migrate(s) {
       .reduce((list, x) => upsertCustomers(list, [x.sender, x.receiver, x.client, ...(x.altReceivers || [])], x.createdAt), [])
     s.roles = (s.roles || []).map((r) => r.id === 'r1' ? { ...r, privileges: [...new Set([...r.privileges, 'Show Customers Tab'])] } : r)
   }
+  // Puntos de venta (POS) como lista propia: la primera vez se arman con los POS que ya usan las cajas
+  if (!s.posList) {
+    const seen = new Map()
+    for (const c of s.counters || []) if (c.pos && !seen.has(c.pos)) seen.set(c.pos, { id: `pos-${seen.size + 1}`, name: c.pos, branchId: c.branchId || '', status: 'Activo' })
+    s.posList = [...seen.values()]
+  }
   return s
 }
 

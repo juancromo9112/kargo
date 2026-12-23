@@ -180,6 +180,10 @@ export function seed() {
       { id: 'k1', name: 'Caja Admin', branchId: 'b1', userId: 'u1', pos: 'POS Lima 1', status: 'Activo' },
       { id: 'k2', name: 'Caja Vendedor', branchId: 'b2', userId: 'u2', pos: 'POS Chimbote 1', status: 'Activo' }
     ],
+    posList: [
+      { id: 'pos-1', name: 'POS Lima 1', branchId: 'b1', status: 'Activo' },
+      { id: 'pos-2', name: 'POS Chimbote 1', branchId: 'b2', status: 'Activo' }
+    ],
     paymentByRole: Object.fromEntries(roles.map((r) => [r.id, r.name === 'Comisionista' ? ['Efectivo', 'Por pagar'] : [...PAYMENT_TYPES]])),
     rates: { minWeight: 1, freePrice: true, routes: [{ id: 'rt1', originCityId: 'c2', destCityId: 'c1', perKg: 2.5 }, { id: 'rt2', originCityId: 'c1', destCityId: 'c2', perKg: 2.5 }] },
     config: {

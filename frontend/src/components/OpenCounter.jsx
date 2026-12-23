@@ -165,7 +165,11 @@ export function CounterCloseModal({ session, onClose }) {
   const co = { ...ACCOUNT_DEFAULTS, ...s.company }
   // Mismo formato que el ticket impreso de la encomienda (ticketera térmica de 80 mm)
   return (
-    <Modal title={closed ? 'Caja cerrada' : 'Cerrar caja'} wide width={1300} footerCenter onClose={onClose} footer={closed ? <>
+    <Modal title={closed ? 'Caja cerrada' : 'Cerrar caja'} wide width={1300} footerCenter onClose={onClose}
+      headerExtra={<button className="icon-btn mp-print" onClick={printDetail} title="Imprimir cierre detallado (A4)" aria-label="Imprimir cierre detallado">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z" /></svg>
+      </button>}
+      footer={closed ? <>
       <button className="btn ghost" onClick={onClose}>Cerrar</button>
       <button className="btn orange" onClick={() => setDetail(!detail)}>{detail ? 'Ver resumen' : 'Ver detalles'}</button>
       <button className="btn orange" onClick={() => window.print()}>Imprimir</button>
@@ -173,7 +177,6 @@ export function CounterCloseModal({ session, onClose }) {
       <button className="btn ghost" onClick={onClose}>Cancelar</button>
       <button className="btn orange" onClick={() => setDetail(!detail)}>{detail ? 'Ver resumen' : 'Ver detalles'}</button>
       <button className="btn red" onClick={confirmClose}>Confirmar cierre</button>
-      <button className="btn orange" onClick={printDetail} title="Imprime el reporte de cierre detallado (A4)">Imprimir</button>
     </>}>
       {detail ? <CounterDetailA4 s={s} live={live} r={r} num={num} co={co} closed={closed} /> : <>
       <style>{'@media print { @page { size: 80mm 297mm; margin: 3mm; } }'}</style>

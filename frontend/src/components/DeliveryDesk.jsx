@@ -13,7 +13,8 @@
   el documento de quien retira.
 */
 import { useState } from 'react'
-import { useStore, setState, getState, money, fmtDate, fmtDateTime, takeCorrelative, uid, split, branchName } from '../data/store.js'
+import { useStore, getState, money, fmtDate, fmtDateTime, split, branchName } from '../data/store.js'
+import { extrasOf, pickupPeople, sameDoc, findPerson, nextDoc as nextDocOf, noSeriesMsg, chargeError, commitDelivery } from '../data/delivery.js'
 import { ID_TYPES } from '../data/seed.js'
 import { Card, DataTable, Field, Select, Modal, toast, cleanDoc, docProps } from './ui.jsx'
 import { Ticket } from '../pages/Shipments.jsx'
@@ -30,24 +31,10 @@ function DdIco({ d, size = 16 }) {
   return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 }
 
-const digits = (v) => v.replace(/\D/g, '')
-export const extrasOf = (x) => (x.altReceivers?.length ? x.altReceivers : x.altReceiver ? [x.altReceiver] : [])
-// Personas registradas para retirar: el destinatario y sus destinatarios opcionales
-const pickupPeople = (x) => [x.receiver, ...extrasOf(x)].filter(Boolean)
+export { extrasOf }
 export const describe = (x) => x.items.map((i) => `${i.qty} ${i.desc}`).join(', ')
 // Código del artículo: los de kargo llevan «-01»; las migradas conservan su código anterior
 export const articleCode = (x) => (x.legacy ? x.code : `${x.code}-01`)
-const sameDoc = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase()
-
-// Busca a una persona por su documento en los envíos (para autocompletar el comprobante)
-const findPerson = (doc) => {
-  if (!doc) return null
-  const st = getState()
-  for (const x of [...st.shipments, ...(st.migrated || [])]) {
-    for (const p of [x.sender, x.receiver, x.client, ...extrasOf(x)]) if (p?.doc === doc) return p
-  }
-  return null
-}
 
 export default function DeliveryDesk({ collection = 'shipments', module = 'Depósito', title = 'Artículos almacenados', extraColumns = [], placeholder = 'Código o DNI del consignado', searchActions = null, rowActions = false, allBranches = false }) {
   const s = useStore()
@@ -88,30 +75,13 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   }
 
   // Comprobante que se emitirá al cobrar: siguiente número de la serie de Boleta o Factura de la agencia de destino
-  const nextDoc = (st, x, fiscal) => takeCorrelative(st, x.destBranchId, fiscal).number
-  const noSeries = (x, fiscal) => `La agencia ${branchName(s, x.destBranchId)} no tiene una serie de ${fiscal} activa. Configúrala en Configuración › Series y Correlativos para poder cobrar.`
+  const nextDoc = nextDocOf
+  const noSeries = (x, fiscal) => noSeriesMsg(s, x, fiscal)
 
   // Graba la entrega (y el cobro si era por pagar) y abre el comprobante
   const commit = (x, picked, charge, skipped = false) => {
-    const st = getState()
-    let series = st.series
-    let accounting = st.accounting
-    let patch = {}
-    if (charge) {
-      const r = takeCorrelative(st, x.destBranchId, charge.fiscal)
-      series = r.series
-      patch = {
-        paid: true, paymentType: charge.payType, docType: charge.fiscal, docNumber: r.number, collectedAt: new Date().toISOString(),
-        billing: { idType: charge.idType, doc: charge.doc, name: charge.name, address: charge.address || '' }
-      }
-      if (st.config.accountingPush && r.number) {
-        accounting = [{ id: uid(), shipment: x.code, doc: `${charge.fiscal} ${r.number}`, kind: 'Venta', client: charge.name, clientDoc: charge.doc, amount: x.total, at: patch.collectedAt, status: 'Pendiente', retries: 0, error: '-' }, ...accounting]
-      }
-    }
-    const updated = { ...x, ...patch, status: 'Entregado', deliveredAt: new Date().toISOString(), deliveredBy: me.name, deliveredTo: picked.name }
-    setState({ series, accounting, [collection]: (st[collection] || []).map((y) => y.code === x.code ? updated : y) },
-      { module, action: 'Encomienda entregada', record: `Shipment(${x.code})`, before: 'Destino', after: charge ? `Entregado, cobrado ${money(x.total)} (${charge.payType})` : skipped ? 'Entregado, código de seguridad omitido' : 'Entregado' })
-    if (st.config.printOnDelivery || charge) setPrinted(updated)
+    const updated = commitDelivery({ collection, module, by: me.name, x, picked, charge, skipped })
+    if (getState().config.printOnDelivery || charge) setPrinted(updated)
     return updated
   }
 
@@ -165,24 +135,9 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   const processPayment = () => {
     const x = live(payFor)
     const invoice = pay.fiscal === 'Factura'
-    if (invoice) {
-      if (pay.doc.length !== 11) { setError('Para factura ingresa un RUC de 11 dígitos.'); return }
-      if (!pay.name.trim()) { setError('Ingresa la razón social de la empresa.'); return }
-      if (!pay.address.trim()) { setError('Ingresa la dirección fiscal de la empresa.'); return }
-    } else {
-      if (!pay.doc.trim()) { setError('Ingresa el número de documento del cliente.'); return }
-      if (pay.idType === 'DNI' && !/^\d{8}$/.test(pay.doc.trim())) { setError('El DNI debe tener 8 dígitos.'); return }
-      if (!pay.name.trim()) { setError('Ingresa el nombre del cliente.'); return }
-    }
-    // Configuración del Sistema › Validate the receiver name and document number on To be paid delivery
-    if (s.config.validateToBePaid && !/^(\d{8}|\d{11})$/.test(pay.doc.trim())) { setError('El documento de quien paga debe ser un DNI (8 dígitos) o RUC (11).'); return }
     // Sin código de seguridad (migradas), la identidad ya se validó con el documento en el paso 1
-    if (x.securityCode) {
-      if (!pay.secret) { setError('Ingresa el código de seguridad que te da el destinatario.'); return }
-      if (pay.secret !== x.securityCode) { setError('El código de seguridad no coincide. Pídeselo de nuevo al destinatario.'); return }
-    }
-    // Sin serie no se cobra: quedaría pagada y sin comprobante
-    if (!nextDoc(getState(), x, pay.fiscal)) { setError(noSeries(x, pay.fiscal)); return }
+    const bad = chargeError(getState(), x, pay)
+    if (bad) { setError(bad); return }
     commit(x, pay.picked, { fiscal: pay.fiscal, idType: invoice ? 'RUC' : pay.idType, doc: pay.doc.trim(), name: pay.name.trim(), address: pay.address.trim(), payType: pay.payType })
     toast(`Pago registrado y encomienda ${x.code} entregada a ${pay.picked.name}`)
     setPayFor(null)

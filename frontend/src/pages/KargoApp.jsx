@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { useStore, setState, getState, branchName, checkCredentials, remote, login as storeLogin, logout as storeLogout, reloadData } from '../data/store.js'
 import { stopsOf, unloadOf, unloadPending, stopOfCode, UnloadCard, UnloadScreen, IncidentForm, UnloadClose, ReceiverScreen } from './KargoUnload.jsx'
+import DeliveryView from './KargoDelivery.jsx'
 import pkg from '../../package.json'
 
 /*
@@ -57,6 +58,15 @@ const cityName = (s, id) => s.cities.find((c) => c.id === id)?.name || '-'
 // Logotipo de kargo: la palabra en gris oscuro con tres puntos bajo la «k» (misma línea que konnect)
 function KargoLogo() {
   return <span className="ka-wordmark" role="img" aria-label="kargo">kargo<i aria-hidden="true"><em /><em /><em /></i></span>
+}
+
+// Menú: botón de la esquina superior izquierda (en el encabezado naranja de cada pantalla)
+function MenuButton({ onClick, on }) {
+  return (
+    <button type="button" className={'ka-hero-menu' + (on ? ' on' : '')} onClick={onClick} aria-haspopup="dialog" aria-label="Menú" title="Menú">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+    </button>
+  )
 }
 
 function Login({ s, onLogin, standalone }) {
@@ -222,7 +232,7 @@ function DayStrip({ day, setDay }) {
   )
 }
 
-function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTabProp, day: dayProp, setDay: setDayProp, onRefresh }) {
+function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTabProp, day: dayProp, setDay: setDayProp, onRefresh, menuButton }) {
   const all = assigned(s, account.name)
   const [spin, setSpin] = useState(false)
   const doRefresh = async () => { if (spin || !onRefresh) return; setSpin(true); try { await onRefresh() } finally { setSpin(false) } }
@@ -252,7 +262,7 @@ function Home({ s, account, onOpen, onOpenStop, hot, tab: tabProp, setTab: setTa
     <div className="ka-home">
       <header className="ka-hero">
         <div className="ka-hero-row">
-          <h2 className="ka-hero-co">Inicio</h2>
+          <div className="ka-hero-l">{menuButton}<h2 className="ka-hero-co">Inicio</h2></div>
           <button type="button" className={'ka-hero-btn' + (spin ? ' spin' : '')} onClick={doRefresh} disabled={spin} aria-label="Actualizar" title="Actualizar">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" /></svg>
           </button>
@@ -319,7 +329,8 @@ function Scanner({ s, driver, code, scanned, onScan, onBack, onFinish }) {
 
 // Lector del botón central (web). En el APK se usa directamente el lector nativo.
 // progress: dentro de un manifiesto, { code, n, total } para ver el avance mientras se escanea
-function QuickScan({ onScan, onClose, flash, progress }) {
+// title/hint/placeholder/formats: el mismo lector sirve para leer el código del DNI (Entrega al destinatario)
+function QuickScan({ onScan, onClose, flash, progress, title = 'Escanear QR', hint, placeholder, formats = ['qr_code'] }) {
   const video = useRef(null)
   const last = useRef({ v: '', at: 0 })
   const [manual, setManual] = useState('')
@@ -328,7 +339,7 @@ function QuickScan({ onScan, onClose, flash, progress }) {
   useEffect(() => {
     if (!canCam) return
     let stream, stop = false
-    const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
+    const detector = new window.BarcodeDetector({ formats })
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then((st) => {
       stream = st
       if (!video.current) return
@@ -349,8 +360,8 @@ function QuickScan({ onScan, onClose, flash, progress }) {
     return () => { stop = true; stream?.getTracks().forEach((tr) => tr.stop()) }
   }, [])
   return (
-    <div className="ka-qs" role="dialog" aria-label="Escanear QR">
-      <div className="ka-qs-h"><b>Escanear QR</b><button onClick={onClose} aria-label="Cerrar">×</button></div>
+    <div className="ka-qs" role="dialog" aria-label={title}>
+      <div className="ka-qs-h"><b>{title}</b><button onClick={onClose} aria-label="Cerrar">×</button></div>
       <div className="ka-view">
         {canCam && !err ? <video ref={video} playsInline muted /> : (
           <div className="ka-view-ph"><span className="ka-line" />{err && <p>{err}</p>}</div>
@@ -362,10 +373,10 @@ function QuickScan({ onScan, onClose, flash, progress }) {
           <span><b>{progress.n}</b> / {progress.total} {progress.label || 'encomiendas escaneadas'}</span>
           <i><em style={{ width: `${progress.total ? Math.min(100, (progress.n / progress.total) * 100) : 0}%` }} /></i>
         </div>
-      ) : <p className="ka-qs-hint">Apunta al QR de una encomienda para sumarla a su manifiesto, o al QR del manifiesto para abrirlo.</p>}
+      ) : <p className="ka-qs-hint">{hint || 'Apunta al QR de una encomienda para sumarla a su manifiesto, o al QR del manifiesto para abrirlo.'}</p>}
       {flash && <div className={`ka-qs-last ${flash.kind}`}>{flash.text}</div>}
       <form className="ka-manual" onSubmit={(e) => { e.preventDefault(); if (manual.trim()) { onScan(manual); setManual('') } }}>
-        <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder={progress ? 'Código de la encomienda' : 'Código de encomienda o manifiesto'} />
+        <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder={placeholder || (progress ? 'Código de la encomienda' : 'Código de encomienda o manifiesto')} />
         <button>OK</button>
       </form>
       <button className="ka-btn" onClick={onClose}>Listo</button>
@@ -374,11 +385,12 @@ function QuickScan({ onScan, onClose, flash, progress }) {
 }
 
 // Ajustes de la app (se guardan en este dispositivo)
-function Settings({ prefs, setPrefs, account, roleName }) {
+function Settings({ prefs, setPrefs, account, roleName, menuButton }) {
   const toggle = (k) => { const next = { ...prefs, [k]: !prefs[k] }; localStorage.setItem(PREFS, JSON.stringify(next)); setPrefs(next) }
   return (
+    <div className="ka-home">
+      <header className="ka-hero"><div className="ka-hero-row"><div className="ka-hero-l">{menuButton}<h2 className="ka-hero-co">Ajustes</h2></div></div></header>
     <div className="ka-set">
-      <h4 className="ka-sec">Ajustes</h4>
       <div className="ka-set-card">
         <label className="ka-set-row">
           <span><b>Vibrar al escanear</b><small>Aviso en el celular al leer cada QR</small></span>
@@ -390,6 +402,7 @@ function Settings({ prefs, setPrefs, account, roleName }) {
         <div className="ka-set-row"><span><b>{account.name}</b><small>{[account.username, roleName].filter(Boolean).join(' · ')}</small></span></div>
       </div>
       <p className="ka-set-ver">kargo app · versión {APP_VERSION}</p>
+    </div>
     </div>
   )
 }
@@ -404,7 +417,7 @@ const loadedCodes = (m) => (Array.isArray(m.driverCheck?.scanned) ? m.driverChec
 const unloadedOf = (s, m) => stopsOf(s, m).flatMap((st) => { const u = unloadOf(m, st.branchId); return u.done ? u.done.scanned : u.scan || [] })
 const STAGE = { load: ['Por cargar', ''], unload: ['Por descargar', 'mid'], done: ['Descargado', 'ok'] }
 
-function ManifestsView({ s, driver, onView }) {
+function ManifestsView({ s, driver, onView, menuButton }) {
   const now = assigned(s, driver)
   const inCourse = new Set(now.map((m) => m.code))
   const history = mine(s, driver).filter((m) => !inCourse.has(m.code)).sort((a, b) => String(dayOf(b)).localeCompare(String(dayOf(a))))
@@ -414,7 +427,7 @@ function ManifestsView({ s, driver, onView }) {
     <div className="ka-home">
       <header className="ka-hero">
         <div className="ka-hero-row">
-          <h2 className="ka-hero-co">Manifiestos</h2>
+          <div className="ka-hero-l">{menuButton}<h2 className="ka-hero-co">Manifiestos</h2></div>
           <span className="ka-hero-n">{now.length + history.length}</span>
         </div>
       </header>
@@ -565,7 +578,8 @@ export default function KargoApp({ standalone = false }) {
   const [alert, setAlert] = useState(null)     // resultado de Finalizar
   const [clock, setClock] = useState(() => new Date())
   const [menu, setMenu] = useState(false)       // menú hamburguesa abierto
-  const [view, setView] = useState('home')      // 'home' (Tablero) | 'manifests' (Manifiestos) | 'settings' (Ajustes)
+  const [view, setView] = useState('home')      // 'home' (Tablero) | 'manifests' (Manifiestos) | 'delivery' (Entrega al destinatario) | 'settings' (Ajustes)
+  const [docScan, setDocScan] = useState(null)  // lector del código del DNI abierto (web): { cb }
   const [boardTab, setBoardTab] = useState(null) // pestaña del Tablero (Cargar / Descargar / Histórico)
   const [boardDay, setBoardDay] = useState(null) // día elegido en la tira de fechas del Tablero (null = hoy)
   const dayOfCode = (c) => { const x = getState().manifests.find((y) => y.code === c); const d = x && dayOf(x); return d ? d.slice(0, 10) : null }
@@ -597,6 +611,7 @@ export default function KargoApp({ standalone = false }) {
   // El avance de escaneo queda guardado en el manifiesto, así que se puede salir y volver
   const goBoard = () => { setOpen(null); setScanned([]); setAlert(null); setMenu(false); setQuick(false); setSheet(null); setView('home'); closeUnload() }
   const openManifests = () => { setOpen(null); setScanned([]); setAlert(null); setMenu(false); setQuick(false); setSheet(null); setView('manifests'); closeUnload() }
+  const openDelivery = () => { setOpen(null); setScanned([]); setAlert(null); setMenu(false); setQuick(false); setSheet(null); setView('delivery'); closeUnload() }
   const openSettings = () => { setOpen(null); setScanned([]); setMenu(false); setQuick(false); setSheet(null); setView('settings'); closeUnload() }
   const roleOf = (id) => s.roles.find((r) => r.id === s.users.find((u) => u.id === id)?.roleId)?.name || ''
   const openManifest = (c) => {
@@ -755,7 +770,9 @@ export default function KargoApp({ standalone = false }) {
   }
   const centerScan = (raw) => open ? scan(raw) : unload ? scanUnload(raw) : quickScan(raw)
   // APK: lector nativo (Google ML Kit)
-  const nativeQuick = async () => {
+  const nativeQuick = () => nativeScan(['QrCode'], centerScan)
+  // Lee un código con el lector nativo; formats: nombres de BarcodeFormat (QrCode, Pdf417…)
+  const nativeScan = async (formats, cb) => {
     try {
       const { BarcodeScanner, BarcodeFormat } = await import('@capacitor-mlkit/barcode-scanning')
       const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable()
@@ -764,12 +781,17 @@ export default function KargoApp({ standalone = false }) {
         await BarcodeScanner.installGoogleBarcodeScannerModule()
         return
       }
-      const { barcodes } = await BarcodeScanner.scan({ formats: [BarcodeFormat.QrCode] })
-      if (barcodes[0]?.rawValue) centerScan(barcodes[0].rawValue)
+      const { barcodes } = await BarcodeScanner.scan({ formats: formats.map((f) => BarcodeFormat[f]) })
+      if (barcodes[0]?.rawValue) cb(barcodes[0].rawValue)
     } catch (e) {
       if (!/cancel/i.test(e?.message || '')) notify('bad', 'No se pudo abrir la cámara')
     }
   }
+  // Código del DNI (QR o PDF417 del reverso): en el APK, lector nativo; en la web, la cámara del lector
+  const scanDoc = (cb) => { if (NATIVE) nativeScan(['QrCode', 'Pdf417'], cb); else setDocScan({ cb }) }
+  const myRole = s.users.find((u) => u.id === account?.id)?.roleId || s.session?.roleId
+  const payTypes = (s.paymentByRole?.[myRole] || ['Efectivo']).filter((p) => p !== 'Por pagar')
+  const menuButton = <MenuButton onClick={() => setMenu(true)} on={menu} />
   const startQuick = () => { setMenu(false); if (NATIVE) nativeQuick(); else setQuick(true) }
 
   // Tablero: deslizar hacia abajo para actualizar los manifiestos
@@ -788,7 +810,7 @@ export default function KargoApp({ standalone = false }) {
   return (
     <div className={`ka-page${standalone ? ' ka-standalone' : ''}`}>
       <div className="ka-stage">
-        <div className={`ka-phone${driver && !open && !unload && (view === 'home' || view === 'manifests') ? ' is-home' : ''}${driver ? ' has-nav' : ''}`}>
+        <div className={`ka-phone${driver && !open && !unload && ['home', 'manifests', 'delivery', 'settings'].includes(view) ? ' is-home' : ''}${driver ? ' has-nav' : ''}`}>
           <div className="ka-notch" />
           <div className="ka-status"><span>{hm}</span><span>▮▮▮ 5G ▭</span></div>
           {/* Sin manifiesto abierto la barra queda vacía (el logo solo se ve en el Menú) */}
@@ -814,9 +836,10 @@ export default function KargoApp({ standalone = false }) {
                   ? recv ? <ReceiverScreen stop={ustop} result={recv} onSave={(r) => saveUnload(recv, r)} />
                   : <UnloadScreen s={s} m={um} stop={ustop} onScan={scanUnload} onReport={() => setIncForm(true)} onRemoveIncident={removeIncident} onDetails={() => setUDetails(true)} onFinish={finishUnload} />
                   : <div className="ka-home"><p>Esta parada ya no está disponible.</p><button className="ka-btn" onClick={closeUnload}>Volver</button></div>)
-                : view === 'manifests' ? <ManifestsView s={s} driver={driver} onView={setSheet} />
-                : view === 'settings' ? <Settings prefs={prefs} setPrefs={setPrefs} account={account} roleName={roleOf(account.id)} />
-                  : <Home s={s} account={account} onOpen={openManifest} onOpenStop={openStop} hot={hot} tab={boardTab} setTab={setBoardTab} day={boardDay} setDay={setBoardDay} onRefresh={refresh} />}
+                : view === 'manifests' ? <ManifestsView s={s} driver={driver} onView={setSheet} menuButton={menuButton} />
+                : view === 'delivery' ? <DeliveryView s={s} account={account} payTypes={payTypes} onScanDoc={scanDoc} notify={notify} menuButton={menuButton} />
+                : view === 'settings' ? <Settings prefs={prefs} setPrefs={setPrefs} account={account} roleName={roleOf(account.id)} menuButton={menuButton} />
+                  : <Home s={s} account={account} onOpen={openManifest} onOpenStop={openStop} hot={hot} tab={boardTab} setTab={setBoardTab} day={boardDay} setDay={setBoardDay} onRefresh={refresh} menuButton={menuButton} />}
           </div>
           {driver && (
             <nav className="ka-nav" aria-label="Navegación de la app">
@@ -834,12 +857,16 @@ export default function KargoApp({ standalone = false }) {
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3" /></svg>
                 </button>
               )}
-              <button className={menu || view === 'settings' ? 'on' : ''} onClick={() => setMenu(true)} aria-haspopup="dialog">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-                Menú
+              {/* Entrega al destinatario (la Entrega del final de la descarga es al encargado de la oficina) */}
+              <button className={!open && !unload && view === 'delivery' && !menu ? 'on' : ''} onClick={openDelivery}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5V7.5L12 3 4 7.5v9l8 4.5 1.5-.8M4 7.5l8 4.5 8-4.5M12 12v9M15 17.5l2.2 2.2L21.5 15" /></svg>
+                Entrega
               </button>
             </nav>
           )}
+          {docScan && driver && <QuickScan title="Escanear DNI" formats={['qr_code', 'pdf417']} placeholder="N° de DNI o RUC"
+            hint="Apunta al código del DNI de quien retira (QR o código de barras del reverso)." flash={flash}
+            onScan={(raw) => { if (docScan.cb(raw) !== false) setDocScan(null) }} onClose={() => setDocScan(null)} />}
           {quick && driver && <QuickScan onScan={centerScan} onClose={() => setQuick(false)} flash={flash}
             progress={m ? { code: m.code, n: scanned.length, total: m.shipmentCodes.length }
               : um && ustop ? { code: um.code, n: uscan.length, total: ustop.codes.length, label: `encomiendas descargadas en ${ustop.name}` } : null} />}

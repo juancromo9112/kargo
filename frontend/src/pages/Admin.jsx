@@ -334,14 +334,15 @@ export function Destinations() {
   return (
     <>
       <h1 className="h-page">Gestion de Destino</h1>
-      <Card title="Destinos" actions={<div className="row gap">
+      <Card title="Destinos" className="dest-card" actions={<div className="row gap">
         <button className="btn red sm" onClick={() => setEdit({ name: '', region: '', status: 'Active' })}>Crear Nuevo Destino</button>
         <button className="btn ghost sm" onClick={() => toast('Destinos sincronizados con konnect (simulado)')}>Sincronizar Destino</button>
       </div>}>
         <DataTable rows={[...s.cities].sort((a, b) => a.name.localeCompare(b.name))} columns={[
-          { label: 'Nombre Del Destino', key: 'name' }, { label: 'Fuente', render: (c) => c.source ? <span className="konnect-tag">konnect</span> : 'kargo' }, { label: 'Región', key: 'region' }, { label: 'Estado', render: (c) => <Badge>{c.status}</Badge> },
+          { label: 'Nombre Del Destino', key: 'name' }, { label: 'Fuente', render: (c) => c.source ? 'konnect' : 'kargo' }, { label: 'Región', key: 'region' },
+          { label: 'Status', render: (c) => <Switch checked={c.status === 'Active'} onChange={() => toggle(c)} label={c.status === 'Active' ? 'Activo' : 'Inactivo'} /> },
           { label: 'Creado En', render: (c) => fmtDateTime(c.createdAt) }, { label: 'Actualizado En', render: (c) => fmtDateTime(c.updatedAt) },
-          { label: 'Acciones', render: (c) => <span className="row-actions filled"><EditButton onClick={() => setEdit(c)} /><button type="button" className={`btn xs ${c.status === 'Active' ? 'red' : 'orange'}`} onClick={() => toggle(c)}>{c.status === 'Active' ? 'Inactivar' : 'Activar'}</button></span> }
+          { label: 'Acciones', render: (c) => <span className="row-actions filled"><EditButton onClick={() => setEdit(c)} /></span> }
         ]} />
       </Card>
       {edit && <EditModal title={edit.id ? 'Editar destino' : 'Crear nuevo destino'} value={edit} onClose={() => setEdit(null)} onSave={save} fields={[

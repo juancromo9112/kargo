@@ -207,7 +207,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
           {searchActions && <div className="search-actions">{searchActions}</div>}
         </form>
       </Card>
-      <Card title={title} className="ct-list" actions={
+      <Card title={title} className="ct-list dd-list" actions={
         <div className="pill-tabs">{['Por entregar', 'Entregados'].map((x) => <button key={x} type="button" className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{x}</button>)}</div>
       }>
         <div className={rowActions && tab === 'Por entregar' ? 'tbl-acts' : undefined}><DataTable rows={rows} columns={[

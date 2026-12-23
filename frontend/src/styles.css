@@ -1037,7 +1037,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .modal:has(.md-info) .md-items .tbl td:last-child, .modal:has(.md-info) .md-items .tbl th:last-child { padding-right: 18px; }
 .modal:has(.md-info) .md-items h3 { padding: 10px 18px 6px; font-size: 16px; }
 .modal:has(.md-info) .md-items .tbl th { padding-top: 7px; padding-bottom: 7px; }
-.modal:has(.md-info) .md-items .tbl tbody td { padding-top: 3px; padding-bottom: 3px; }
+.modal:has(.md-info) .md-items .tbl tbody td { padding-top: 7px; padding-bottom: 7px; }
 .modal:has(.md-info) .md-items .tbl .badge { padding-top: 1px; padding-bottom: 1px; line-height: 1.4; }
 .modal:has(.md-info) .md-items .md-pdf { padding: 0; display: inline-flex; vertical-align: middle; }
 @media print {
@@ -1280,3 +1280,27 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 /* Nuevo envío: subtítulo dentro de una card (Datos Destinatario bajo Datos Remitente) */
 .card-sub-h { display: flex; align-items: center; gap: 10px; margin: 18px -18px 14px; padding: 14px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .card-sub-h h3 { font-size: 15px; font-weight: 600; }
+
+/* Gastos e ingresos: filtro de fecha a la derecha del título */
+.ei-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.ei-head .h-page { margin: 0; }
+.ei-head .ei-day { margin: 0; gap: 10px; }
+.ei-head .ei-day > :nth-child(2) { width: 175px; }
+
+/* Destinos: encabezados de la tabla sin negrita ni fondo gris, como el resto de las filas */
+.dest-card .tbl th { font-weight: 400; background: transparent; color: inherit; font-size: 13px; }
+.top-close { margin-right: 6px; white-space: nowrap; }
+
+/* Comprobante de cierre de caja: usa el formato del ticket (.ticket / .tk-*) */
+.cr-ticket .cr-strong { font-weight: 700; }
+.cr-ticket .cr-n { color: #888; margin-right: 6px; }
+
+/* Depósito y Migración: filas de «Artículos almacenados» con el mismo alto que las de Recepción de Envíos (50px) */
+.dd-list .tbl tbody tr { height: 50px; }
+/* Más margen a los lados que el ticket de la encomienda */
+.print-area.ticket.cr-ticket .mp-page { padding-left: 6mm; padding-right: 6mm; }
+/* Encabezado (empresa, RUC, dirección) con la misma separación entre líneas */
+.cr-ticket .tk-page > h3 { margin: 0 0 1px; line-height: 18px; }
+.cr-ticket .tk-page > p.c { margin: 1px 0; line-height: 18px; }
+/* «Total a depositar» un poco más grande que el resto, sin llegar al tamaño del total del ticket */
+.cr-ticket .big { font-size: 14px; }

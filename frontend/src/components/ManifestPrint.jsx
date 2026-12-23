@@ -105,7 +105,7 @@ export default function ManifestPrint({ manifest: m, onClose }) {
                 <tbody>{g.rows.map((x) => (
                   <tr key={x.code}>
                     <td className="mp-doc"><span>{x.code}</span>{x.docNumber && <span>{x.docNumber}</span>}</td>
-                    <td>{String(x.receiver.name).toUpperCase()}/{x.receiver.doc}</td>
+                    <td>{String(x.receiver.name).toUpperCase()}</td>
                     <td>{x.items.map((i, n) => <div key={n}>{i.qty} / {i.desc}</div>)}</td>
                     <td className="r">{num(weight(x))}</td>
                     <td>{x.paid ? x.paymentType : 'Por pagar'}</td>

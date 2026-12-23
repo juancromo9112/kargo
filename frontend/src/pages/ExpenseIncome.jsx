@@ -53,13 +53,16 @@ export default function ExpenseIncome() {
 
   return (
     <>
-      <h1 className="h-page">Gastos e ingresos</h1>
-      <Card className="ei-card">
+      <div className="ei-head">
+        <h1 className="h-page">Gastos e ingresos</h1>
+        {/* Día cuyas transacciones se listan, a la derecha del título */}
         <div className="ei-day">
           <span>Transacción</span>
           <DateInput clearable={false} value={day} onChange={(e) => setDay(e.target.value)} />
           <button type="button" className="btn orange" onClick={() => setShownDay(day)}>Mostrar</button>
         </div>
+      </div>
+      <Card className="ei-card">
         <form onSubmit={create} className="form-h ei-form">
           <Field label="Fecha"><DateInput clearable={false} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
           <Field label="Transacción" required><Select value={f.kind} onChange={(v) => setF({ ...f, kind: v, categoryId: '' })} options={['Gasto', 'Ingreso']} placeholder={null} /></Field>

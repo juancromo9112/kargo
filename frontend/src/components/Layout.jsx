@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useStore, setState, getState, branchName, fmtDateTime, money, logout as endSession } from '../data/store.js'
 import { syncKonnect } from '../data/konnect.js'
 import { Badge, Modal } from './ui.jsx'
-import { OpenCounterModal, needsCounter, closeStaleCounters } from './OpenCounter.jsx'
+import { OpenCounterModal, needsCounter, closeStaleCounters, openCounterOf, CounterCloseModal } from './OpenCounter.jsx'
 import { remote } from '../data/store.js'
 
 // Menú lateral, en el mismo orden que kargo
@@ -148,6 +148,10 @@ export default function Layout() {
   const [counterAsked, setCounterAsked] = useState(false)
   useEffect(() => { if (ready) closeStaleCounters(user.id) }, [ready, user.id])
   const askCounter = ready && !counterAsked && needsCounter(s)
+  const myOpenCounter = openCounterOf(s, user.id)
+  const [closing, setClosing] = useState(null) // caja cuyo comprobante de cierre se muestra
+  // Con la caja ya abierta no se vuelve a pedir en esta carga: al cerrarla (arriba o en el Resumen) el modal no reaparece al instante
+  useEffect(() => { if (myOpenCounter) setCounterAsked(true) }, [myOpenCounter])
   const role = s.roles.find((r) => r.id === user.roleId)
   const privs = role?.privileges || []
   // Configuración abre el primer enlace de su barra derecha que el rol puede ver
@@ -181,6 +185,10 @@ export default function Layout() {
         </form>
         <div className="top-right">
             <div className="row gap">
+              {myOpenCounter && (
+                <button type="button" className="btn red sm top-close" title={`Caja abierta: ${myOpenCounter.counterName}`}
+                  onClick={() => setClosing(myOpenCounter)}>Cerrar caja</button>
+              )}
               <div className="pop-wrap">
                 <button className="icon-btn ring" title="Historial de búsquedas" onClick={() => setHistory(!history)}>⟲</button>
                 {history && (
@@ -226,6 +234,7 @@ export default function Layout() {
       </main>
       {track && <TrackModal query={track} onClose={() => setTrack(null)} />}
       {askCounter && <OpenCounterModal onClose={() => setCounterAsked(true)} />}
+      {closing && <CounterCloseModal session={closing} onClose={() => setClosing(null)} />}
     </div>
   )
 }

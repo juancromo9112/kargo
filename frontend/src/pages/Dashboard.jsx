@@ -4,7 +4,7 @@ import { useStore, money, localYmd, branchName, can } from '../data/store.js'
 import { PAYMENT_TYPES } from '../data/seed.js'
 import { Icon, MENU } from '../components/Layout.jsx'
 import { DateInput } from '../components/ui.jsx'
-import { OpenCounterModal, closeCounter, myCounters, endOfDay } from '../components/OpenCounter.jsx'
+import { OpenCounterModal, CounterCloseModal, myCounters, endOfDay } from '../components/OpenCounter.jsx'
 
 /*
   Tablero (clic en el logo kupos): resumen del día.
@@ -31,6 +31,7 @@ export default function Dashboard() {
   const me = s.session
   const [day, setDay] = useState(localYmd())
   const [opening, setOpening] = useState(false)
+  const [closing, setClosing] = useState(null)
   const seeAll = can(s, 'Can See Other Branch Shipments') || me.roleId === 'r1'
   // Quien solo tiene la sección kargo app (p. ej. rol Kargo Officer) entra directo a ella
   const menuAccess = MENU.flatMap((m) => m.children ? m.children.map((c) => c.priv) : [m.priv]).filter((p) => p && can(s, p))
@@ -128,7 +129,7 @@ export default function Dashboard() {
         <div className="cs-head">
           <h3 className="cs-title">Resumen de Caja</h3>
           {isToday && counter && !counter.closedAt && (
-            <button type="button" className="btn red sm" onClick={() => confirm(`¿Cerrar la caja ${counter.counterName}? Se dejará de acumular desde ahora.`) && closeCounter(counter, me.name)}>Cerrar caja</button>
+            <button type="button" className="btn red sm" onClick={() => setClosing(counter)}>Cerrar caja</button>
           )}
           {isToday && (!counter || counter.closedAt) && myCounters(s, me.id).length > 0 && (
             <button type="button" className="btn orange sm" onClick={() => setOpening(true)}>Abrir caja</button>
@@ -180,6 +181,7 @@ export default function Dashboard() {
       </section>
       </div>
       {opening && <OpenCounterModal onClose={() => setOpening(false)} />}
+      {closing && <CounterCloseModal session={closing} onClose={() => setClosing(null)} />}
       <div className="dash-cols one">
         <section className="card ag">
           <div className="ag-h">

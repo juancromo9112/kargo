@@ -754,6 +754,8 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .qk { padding: 18px 20px; }
 .qk .qk-grid { grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
 .qk .shortcut { padding: 14px 8px; }
+/* Accesos rápidos: el texto toma el color de su ícono */
+.qk .shortcut span { color: var(--red); }
 @media (max-width: 1200px) { .dash-cols.three { grid-template-columns: minmax(290px, 360px) minmax(0, 1fr); } .dash-cols.three .qk { grid-column: 1 / -1; } .qk .qk-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
 @media (max-width: 1000px) { .dash-cols.three { grid-template-columns: 1fr; } }
 

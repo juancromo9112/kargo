@@ -66,7 +66,7 @@ export function CounterGate({ onDone, onLogout }) {
   const [counterId, setCounterId] = useState(list.length === 1 ? list[0].id : '')
   const counter = list.find((c) => c.id === counterId)
   return (
-    <main className="counter-gate">
+    <main className="counter-gate"><div className="counter-gate-card">
       <h1>Bienvenido {me.name}</h1>
       {list.length ? <>
         <p>Seleccione la ventanilla para iniciar su transacción</p>
@@ -80,7 +80,7 @@ export function CounterGate({ onDone, onLogout }) {
           onClick={() => { if (counter) openCounter(counter, me); onDone() }}>Continuar</button>
         <button type="button" className="btn red" onClick={onLogout}>Cerrar sesión</button>
       </div>
-    </main>
+    </div></main>
   )
 }
 

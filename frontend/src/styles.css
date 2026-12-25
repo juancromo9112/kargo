@@ -1396,3 +1396,5 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ka-dv-ok h4 { margin: 10px 0 6px; font-size: 17px; }
 .ka-dv-ok p { margin: 0 0 6px; font-size: 13px; color: #444; }
 .ka-dv-ok .ka-alert-ico { margin: 0 auto; background: #1e8e3e; color: #fff; }
+/* Nuevo envío: encabezados de Pago, Datos Remitente y Datos Destinatario más bajos */
+.ship-grid .card-h, .ship-grid .card-sub-h { padding-top: 6px; padding-bottom: 6px; }

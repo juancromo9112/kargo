@@ -6,7 +6,7 @@ import { ACCOUNT_DEFAULTS } from '../data/company.js'
 /*
   Apertura y cierre de caja (counter).
   - Las cajas se configuran en Configuración › Counter Configuration y cada una tiene un usuario asignado.
-  - Al entrar, el usuario elige su caja y confirma: la caja arranca en cero desde esa hora.
+  - Al entrar, antes del home (CounterGate), el usuario elige su caja y confirma: la caja arranca en cero desde esa hora.
   - Cuenta todo lo que el usuario hace hasta que la cierra (o hasta las 23:59 de ese día, si quedó abierta).
   Cada apertura se guarda en state.counterSessions.
 */
@@ -45,6 +45,45 @@ export function needsCounter(s) {
   return myCounters(s, me.id).length > 0 || can(s, 'Force Counter Login')
 }
 
+// Abre la caja en S/ 0.00 para el usuario en sesión
+function openCounter(counter, me) {
+  closeStaleCounters(me.id)
+  const session = {
+    id: uid(), counterId: counter.id, counterName: counter.name, pos: counter.pos || '',
+    userId: me.id, userName: me.name, branchId: counter.branchId || me.branchId,
+    openedAt: new Date().toISOString(), closedAt: null, closedBy: null
+  }
+  setState((st) => ({ counterSessions: [...(st.counterSessions || []), session] }),
+    { module: 'Caja', action: 'Caja abierta', record: `Counter(${counter.name})`, after: 'S/ 0.00' })
+  toast(`${counter.name} abierta en S/ 0.00`)
+}
+
+// Pantalla previa al home: tras iniciar sesión sin caja abierta, se elige la ventanilla y se abre antes de entrar
+export function CounterGate({ onDone, onLogout }) {
+  const s = useStore()
+  const me = s.session
+  const list = myCounters(s, me.id)
+  const [counterId, setCounterId] = useState(list.length === 1 ? list[0].id : '')
+  const counter = list.find((c) => c.id === counterId)
+  return (
+    <main className="counter-gate">
+      <h1>Bienvenido {me.name}</h1>
+      {list.length ? <>
+        <p>Seleccione la ventanilla para iniciar su transacción</p>
+        <div className="counter-gate-select">
+          <Select value={counterId} onChange={setCounterId} aria-label="Ventanilla" placeholder={list.length > 1 ? 'Seleccionar' : null}
+            options={list.map((c) => ({ value: c.id, label: `${c.name} (Cerrado)` }))} />
+        </div>
+      </> : <p>No tiene una caja asignada. Pida a un administrador que le asigne una en Configuración › Counter Configuration.</p>}
+      <div className="row gap">
+        <button type="button" className="btn orange" disabled={list.length > 0 && !counter}
+          onClick={() => { if (counter) openCounter(counter, me); onDone() }}>Continuar</button>
+        <button type="button" className="btn red" onClick={onLogout}>Cerrar sesión</button>
+      </div>
+    </main>
+  )
+}
+
 export function OpenCounterModal({ onClose }) {
   const s = useStore()
   const me = s.session
@@ -55,15 +94,7 @@ export function OpenCounterModal({ onClose }) {
 
   const confirm = () => {
     if (!counter) { toast('Selecciona tu caja', 'err'); return }
-    closeStaleCounters(me.id)
-    const session = {
-      id: uid(), counterId: counter.id, counterName: counter.name, pos: counter.pos || '',
-      userId: me.id, userName: me.name, branchId: counter.branchId || me.branchId,
-      openedAt: new Date().toISOString(), closedAt: null, closedBy: null
-    }
-    setState((st) => ({ counterSessions: [...(st.counterSessions || []), session] }),
-      { module: 'Caja', action: 'Caja abierta', record: `Counter(${counter.name})`, after: 'S/ 0.00' })
-    toast(`${counter.name} abierta en S/ 0.00`)
+    openCounter(counter, me)
     onClose()
   }
 

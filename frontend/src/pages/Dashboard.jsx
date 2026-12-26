@@ -4,6 +4,7 @@ import { useStore, money, localYmd, branchName, can } from '../data/store.js'
 import { PAYMENT_TYPES } from '../data/seed.js'
 import { Icon, MENU } from '../components/Layout.jsx'
 import { DateInput } from '../components/ui.jsx'
+import { ShipmentsChart } from '../components/ShipmentsChart.jsx'
 import { OpenCounterModal, CounterCloseModal, myCounters } from '../components/OpenCounter.jsx'
 
 /*
@@ -100,6 +101,7 @@ export default function Dashboard() {
         <h1 className="h-page">Resumen del día</h1>
         <label className="dash-day">Fecha <DateInput clearable={false} value={day} max={localYmd()} onChange={(e) => setDay(e.target.value || localYmd())} /></label>
       </div>
+      <div className="dash-kpis">
       <div className="kpis">
         {kpis.map((k) => (
           <Link key={k.label} to={k.to} className={`kpi t-${k.tone}`}>
@@ -109,6 +111,8 @@ export default function Dashboard() {
             <span className="kpi-ico" aria-hidden="true"><Icon name={k.icon} size={20} /></span>
           </Link>
         ))}
+      </div>
+      <ShipmentsChart shipments={seeAll ? s.shipments : s.shipments.filter((x) => x.originBranchId === me.branchId)} until={day} />
       </div>
       <div className="dash-top">
       <section className="card qk">

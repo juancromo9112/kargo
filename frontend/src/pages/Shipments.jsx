@@ -702,7 +702,7 @@ export default function Shipments() {
           </div>
           {withGrt && service && (
             <p className="service-info">
-              <span><b>Servicio:</b> {serviceLabel(s, service)} · {service.date ? `${service.date.split('-').reverse().join('/')} ` : ''}{service.time}{service.source === 'konnect' && <span className="konnect-tag">konnect</span>}</span>
+              <span><b>Servicio:</b> {serviceLabel(s, service)} · {service.date ? `${service.date.split('-').reverse().join('/')} ` : ''}{service.time}</span>
               <span><b>Bus:</b> {service.bus || '-'} ({service.plate || 'sin patente'})</span>
               <span><b>Conductor:</b> {service.crew?.[0] || '-'}</span>
             </p>

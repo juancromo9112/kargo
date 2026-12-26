@@ -9,8 +9,8 @@ import { localYmd } from '../data/store.js'
 */
 const MIN_DAYS = 7
 const MAX_DAYS = 30
-const MIN_H = 175
-const MAX_H = 415
+const MIN_H = 145
+const MAX_H = 385
 const PAD = { top: 22, right: 18, bottom: 26, left: 34 }
 
 export const chartHeight = (total) => Math.round(Math.min(MAX_H, MIN_H + 30 * Math.log2(1 + total / 10)))

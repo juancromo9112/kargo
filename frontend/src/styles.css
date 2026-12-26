@@ -1401,7 +1401,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 /* Tablero: indicadores (2 × 2) y gráfico de encomiendas por día */
 .dash-kpis { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 14px; align-items: stretch; }
 .dash-kpis .kpis { grid-template-columns: 1fr 1fr; }
-.dash-kpis .kpi { justify-content: center; }
+.dash-kpis .kpi { justify-content: center; padding-top: 8px; padding-bottom: 8px; }
 .dash-kpis .sc { margin: 0; padding: 14px 16px 10px; min-width: 0; }
 .sc-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .sc-h h3 { font-size: 15px; font-weight: 600; }

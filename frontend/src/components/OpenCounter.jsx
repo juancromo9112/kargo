@@ -7,7 +7,8 @@ import { ACCOUNT_DEFAULTS } from '../data/company.js'
   Apertura y cierre de caja (counter).
   - Las cajas se configuran en Configuración › Counter Configuration y cada una tiene un usuario asignado.
   - Al entrar, antes del home (CounterGate), el usuario elige su caja y confirma: la caja arranca en cero desde esa hora.
-  - Cuenta todo lo que el usuario hace hasta que la cierra (o hasta las 23:59 de ese día, si quedó abierta).
+  - Cuenta todo lo que el usuario hace hasta que la cierra , aunque pasen varios días.
+  - Solo se cierra sola (23:59) si está encendido «Auto close open counters at the end of the day» (config.autoCloseCounters).
   Cada apertura se guarda en state.counterSessions.
 */
 
@@ -18,9 +19,10 @@ export const openCounterOf = (s, userId) => (s.counterSessions || []).find((c) =
 // Fin del día local de una fecha ISO (23:59:59.999)
 export const endOfDay = (iso) => { const d = new Date(iso); d.setHours(23, 59, 59, 999); return d.toISOString() }
 
-// Una caja que quedó abierta de un día anterior se cierra a las 23:59 de ese día
+// Con el cierre automático encendido, una caja que quedó abierta de un día anterior se cierra a las 23:59 de ese día
 export function closeStaleCounters(userId) {
   const st = getState()
+  if (!st.config?.autoCloseCounters) return
   const today = localYmd()
   const stale = (st.counterSessions || []).filter((c) => c.userId === userId && !c.closedAt && localYmd(c.openedAt) < today)
   if (!stale.length) return
@@ -36,12 +38,14 @@ export function closeCounter(session, userName) {
   toast(`${session.counterName} cerrada`)
 }
 
-// ¿Hay que pedir abrir caja? Solo si tiene cajas asignadas (o su rol obliga a abrir caja) y no tiene una abierta hoy
+// ¿Su caja sigue en uso? La abierta otro día también, salvo que esté por cerrarse sola
+export const counterInUse = (s, open) => !!open && (!s.config?.autoCloseCounters || localYmd(open.openedAt) === localYmd())
+
+// ¿Hay que pedir abrir caja? Solo si tiene cajas asignadas (o su rol obliga a abrir caja) y no tiene una abierta
 export function needsCounter(s) {
   const me = s.session
   if (!me) return false
-  const open = openCounterOf(s, me.id)
-  if (open && localYmd(open.openedAt) === localYmd()) return false
+  if (counterInUse(s, openCounterOf(s, me.id))) return false
   return myCounters(s, me.id).length > 0 || can(s, 'Force Counter Login')
 }
 
@@ -107,7 +111,7 @@ export function OpenCounterModal({ onClose }) {
         <p className="oc-empty">No tienes una caja asignada. Pide a un administrador que te asigne una en Configuración › Counter Configuration.</p>
       ) : (
         <>
-          <p className="muted oc-intro">Selecciona la caja asignada a tu usuario. La caja empieza en cero y acumula lo que cobres hasta el cierre del día.</p>
+          <p className="muted oc-intro">Selecciona la caja asignada a tu usuario. La caja empieza en cero y acumula lo que cobres hasta que la cierres.</p>
           <Field label="Caja" required>
             <Select value={counterId} onChange={setCounterId} options={list.map((c) => ({ value: c.id, label: c.name }))} placeholder="Seleccionar" />
           </Field>
@@ -145,8 +149,9 @@ export function counterSummary(s, session, until = session.closedAt || new Date(
   const collected = (s.shipments || []).filter((x) => x.collectedAt && x.deliveredBy === name && inside(x.collectedAt))
   const delivered = (s.shipments || []).filter((x) => x.deliveredBy === name && inside(x.deliveredAt))
   const cancelled = (s.shipments || []).filter((x) => x.status === 'Anulado' && (x.cancelledBy || x.createdBy) === name && inside(x.cancelledAt || x.createdAt))
-  // Gastos e ingresos guardan solo la fecha: cuentan los del usuario en el día de la apertura
-  const txs = (s.transactions || []).filter((t) => t.user === name && t.status !== 'Anulado' && t.date === localYmd(session.openedAt))
+  // Gastos e ingresos del usuario con la caja abierta; los antiguos guardan solo la fecha
+  const txs = (s.transactions || []).filter((t) => t.user === name && t.status !== 'Anulado' &&
+    (t.createdAt ? inside(t.createdAt) : t.date >= localYmd(session.openedAt) && t.date <= localYmd(until)))
   const PT = ['Efectivo', 'Tarjeta', 'Por pagar', 'Yape', 'Transferencia', 'Plin']
   const types = [...new Set([...PT, ...active.map(originType), ...collected.map((x) => x.paymentType)])]
   const sum = (l) => l.reduce((a, x) => a + (+x.total || +x.amount || 0), 0)

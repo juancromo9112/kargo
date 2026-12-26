@@ -20,7 +20,7 @@ export default function ExpenseIncome() {
     if (!complete) { toast('Completa los campos obligatorios', 'err'); return }
     const st = getState()
     const n = String(st.transactions.length + 1).padStart(7, '0')
-    const tx = { id: uid(), number: `R-${n}`, ...f, amount: +f.amount, user: me.name, branchId: me.branchId, status: 'Activo' }
+    const tx = { id: uid(), number: `R-${n}`, ...f, amount: +f.amount, user: me.name, branchId: me.branchId, status: 'Activo', createdAt: new Date().toISOString() }
     setState({ transactions: [tx, ...st.transactions] }, { module: 'Gastos e ingresos', action: `${f.kind} registrado`, record: `Transaction(${tx.number})`, after: money(tx.amount) })
     toast(`${f.kind} ${tx.number} registrado`)
     setF(blank())

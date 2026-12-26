@@ -4,18 +4,19 @@ import { useStore, money, localYmd, branchName, can } from '../data/store.js'
 import { PAYMENT_TYPES } from '../data/seed.js'
 import { Icon, MENU } from '../components/Layout.jsx'
 import { DateInput } from '../components/ui.jsx'
-import { OpenCounterModal, CounterCloseModal, myCounters, endOfDay } from '../components/OpenCounter.jsx'
+import { OpenCounterModal, CounterCloseModal, myCounters } from '../components/OpenCounter.jsx'
 
 /*
   Tablero (clic en el logo kupos): resumen del día.
   - Izquierda: «Resumen de Caja» del usuario conectado, como el cierre de caja del sistema real.
   - Derecha: encomiendas creadas en el día, agrupadas por agencia de origen.
-  Si el usuario abrió caja ese día, el resumen cuenta solo desde la apertura hasta el cierre (la caja arranca en cero).
-  Sin caja abierta ese día, «Apertura» y «Cierre» son la primera y la última operación del usuario.
+  Hoy, el resumen cuenta todo lo de su caja desde la apertura, aunque la haya abierto otro día; en una fecha pasada, solo lo de ese día.
+  Sin caja ese día, «Apertura» y «Cierre» son la primera y la última operación del usuario.
 */
 const sameDay = (iso, ymd) => !!iso && localYmd(iso) === ymd
 const hour = (iso) => new Date(iso).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false })
 const ddmmyyyy = (ymd) => ymd.split('-').reverse().join('/')
+const stamp = (iso) => `${ddmmyyyy(localYmd(iso))} ${hour(iso)}`
 
 function Line({ label, n, amount, strong }) {
   return (
@@ -38,18 +39,19 @@ export default function Dashboard() {
   const onlyKargoApp = menuAccess.length === 1 && menuAccess[0] === 'Show kargo app Tab'
 
   // ---- Resumen de caja (usuario conectado) ----
-  // Caja del día: la última apertura del usuario en esa fecha; cuenta desde la apertura hasta el cierre
-  const counter = (s.counterSessions || []).filter((c) => c.userId === me.id && sameDay(c.openedAt, day))
+  // Caja del día: la última del usuario que estuvo abierta en esa fecha
+  const isToday = day === localYmd()
+  const counter = (s.counterSessions || []).filter((c) => c.userId === me.id && localYmd(c.openedAt) <= day && (!c.closedAt || localYmd(c.closedAt) >= day))
     .sort((a, b) => a.openedAt.localeCompare(b.openedAt)).pop()
-  const until = counter && (counter.closedAt || (day === localYmd() ? null : endOfDay(counter.openedAt)))
-  const inCounter = (iso) => !counter || (iso >= counter.openedAt && (!until || iso <= until))
-  const created = s.shipments.filter((x) => x.createdBy === me.name && sameDay(x.createdAt, day) && inCounter(x.createdAt))
+  const until = counter?.closedAt
+  const counts = (iso) => !!iso && ((isToday && counter) || sameDay(iso, day)) && (!counter || (iso >= counter.openedAt && (!until || iso <= until)))
+  const created = s.shipments.filter((x) => x.createdBy === me.name && counts(x.createdAt))
   const active = created.filter((x) => x.status !== 'Anulado')
   // Una encomienda «Por pagar» cobrada después ya cambió su tipo de pago: en origen sigue contando como «Por pagar»
   const originType = (x) => (x.collectedAt || x.paymentType === 'Por pagar') ? 'Por pagar' : x.paymentType
-  const collected = s.shipments.filter((x) => x.collectedAt && x.deliveredBy === me.name && sameDay(x.collectedAt, day) && inCounter(x.collectedAt))
-  const delivered = s.shipments.filter((x) => x.deliveredBy === me.name && sameDay(x.deliveredAt, day) && inCounter(x.deliveredAt))
-  const cancelled = s.shipments.filter((x) => x.status === 'Anulado' && (x.cancelledBy || x.createdBy) === me.name && sameDay(x.cancelledAt || x.createdAt, day) && inCounter(x.cancelledAt || x.createdAt))
+  const collected = s.shipments.filter((x) => x.collectedAt && x.deliveredBy === me.name && counts(x.collectedAt))
+  const delivered = s.shipments.filter((x) => x.deliveredBy === me.name && counts(x.deliveredAt))
+  const cancelled = s.shipments.filter((x) => x.status === 'Anulado' && (x.cancelledBy || x.createdBy) === me.name && counts(x.cancelledAt || x.createdAt))
   const types = [...new Set([...PAYMENT_TYPES, ...active.map(originType), ...collected.map((x) => x.paymentType)])]
   const group = (list, typeOf) => Object.fromEntries(types.map((t) => {
     const l = list.filter((x) => typeOf(x) === t)
@@ -62,7 +64,6 @@ export default function Dashboard() {
   const C = Object.fromEntries(types.map((t) => [t, { n: A[t].n + B[t].n, amount: A[t].amount + B[t].amount }]))
   const cancelTotal = cancelled.reduce((a, x) => a + (+x.total || 0), 0)
   const ops = [...created.map((x) => x.createdAt), ...delivered.map((x) => x.deliveredAt), ...cancelled.map((x) => x.cancelledAt)].filter(Boolean).sort()
-  const isToday = day === localYmd()
 
   // ---- Encomiendas del día por agencia ----
   const ofDay = s.shipments.filter((x) => sameDay(x.createdAt, day) && (seeAll || x.originBranchId === me.branchId))
@@ -145,8 +146,8 @@ export default function Dashboard() {
               <dt>Usuario:</dt><dd>{me.name}</dd>
               <dt>Fecha:</dt><dd>{ddmmyyyy(day)}</dd>
               {counter ? <>
-                <dt>Apertura:</dt><dd>{`${ddmmyyyy(day)} ${hour(counter.openedAt)}`}</dd>
-                <dt>Cierre:</dt><dd>{until ? `${ddmmyyyy(day)} ${hour(until)}` : 'Caja abierta'}</dd>
+                <dt>Apertura:</dt><dd>{stamp(counter.openedAt)}</dd>
+                <dt>Cierre:</dt><dd>{until ? stamp(until) : 'Caja abierta'}</dd>
               </> : <>
                 <dt>Apertura:</dt><dd>{ops.length ? `${ddmmyyyy(day)} ${hour(ops[0])}` : '-'}</dd>
                 <dt>Cierre:</dt><dd>{!ops.length ? '-' : isToday ? 'Caja abierta' : `${ddmmyyyy(day)} ${hour(ops[ops.length - 1])}`}</dd>

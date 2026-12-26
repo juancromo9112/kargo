@@ -69,14 +69,16 @@ export default function Dashboard() {
   // ---- Encomiendas del día por agencia ----
   const ofDay = s.shipments.filter((x) => sameDay(x.createdAt, day) && (seeAll || x.originBranchId === me.branchId))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  // Una columna por método de pago (con el que se registró en origen); juntas suman el monto total
+  const dayTypes = [...new Set([...PAYMENT_TYPES, ...ofDay.filter((x) => x.status !== 'Anulado').map(originType)])]
   const byBranch = Object.entries(ofDay.reduce((g, x) => { (g[x.originBranchId] = g[x.originBranchId] || []).push(x); return g }, {}))
     .map(([id, list]) => {
       const ok = list.filter((x) => x.status !== 'Anulado')
-      return { id, name: branchName(s, id), list, n: ok.length, paid: ok.filter((x) => originType(x) !== 'Por pagar').reduce((a, x) => a + x.total, 0), porPagar: ok.filter((x) => originType(x) === 'Por pagar').reduce((a, x) => a + x.total, 0) }
+      return { id, name: branchName(s, id), n: ok.length, amount: ok.reduce((a, x) => a + (+x.total || 0), 0), byType: Object.fromEntries(dayTypes.map((p) => [p, ok.filter((x) => originType(x) === p).reduce((a, x) => a + (+x.total || 0), 0)])) }
     })
     .filter((b) => b.n > 0)
     .sort((a, b) => b.n - a.n)
-  const dayTotal = byBranch.reduce((a, b) => ({ n: a.n + b.n, paid: a.paid + b.paid, porPagar: a.porPagar + b.porPagar }), { n: 0, paid: 0, porPagar: 0 })
+  const sumDay = (of) => byBranch.reduce((a, b) => a + of(b), 0)
 
   // Indicadores rápidos (como antes)
   const inWarehouse = s.shipments.filter((x) => x.destBranchId === me.branchId && x.status === 'Destino')
@@ -194,13 +196,15 @@ export default function Dashboard() {
             <span className="muted">{ddmmyyyy(day)}</span>
           </div>
           {byBranch.length === 0 ? <p className="empty">No se crearon encomiendas este día.</p> : (
+            <div className="table-wrap">
             <table className="tbl ag-tbl">
-              <thead><tr><th>Agencia</th><th className="r">Encomiendas</th><th className="r">Monto</th></tr></thead>
+              <thead><tr><th>Agencia</th><th className="r">Encomiendas</th>{dayTypes.map((p) => <th key={p} className="r">{p}</th>)}<th className="r">Monto total</th></tr></thead>
               <tbody>{byBranch.map((b) => (
-                <tr key={b.id}><td><b>{b.name}</b></td><td className="r">{b.n}</td><td className="r">{money(b.paid + b.porPagar)}</td></tr>
+                <tr key={b.id}><td><b>{b.name}</b></td><td className="r">{b.n}</td>{dayTypes.map((p) => <td key={p} className="r">{money(b.byType[p])}</td>)}<td className="r"><b>{money(b.amount)}</b></td></tr>
               ))}</tbody>
-              <tfoot><tr><td>Total</td><td className="r">{dayTotal.n}</td><td className="r">{money(dayTotal.paid + dayTotal.porPagar)}</td></tr></tfoot>
+              <tfoot><tr><td>Total</td><td className="r">{sumDay((b) => b.n)}</td>{dayTypes.map((p) => <td key={p} className="r">{money(sumDay((b) => b.byType[p]))}</td>)}<td className="r">{money(sumDay((b) => b.amount))}</td></tr></tfoot>
             </table>
+            </div>
           )}
           {!seeAll && <p className="muted ag-note">Solo ves tu agencia. Para ver todas se necesita el privilegio «Can See Other Branch Shipments».</p>}
         </section>

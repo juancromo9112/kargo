@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useStore, setState, getState, fmtDate, branchName } from '../data/store.js'
 import { Card, DataTable, Field, Badge, Modal, PageHeader, toast } from '../components/ui.jsx'
-import { ManifestDetail } from './NewManifest.jsx'
 import ManifestPrint from '../components/ManifestPrint.jsx'
 
 const CHECK = 'm5 12.5 4.5 4.5L19 7.5'
@@ -15,7 +14,6 @@ export default function ReceiptManifest() {
   const [applied, setApplied] = useState('')
   const [open, setOpen] = useState(null)
   const [checked, setChecked] = useState([])
-  const [detail, setDetail] = useState(null)
   const [printing, setPrinting] = useState(null)
   const city = (id) => s.cities.find((c) => c.id === id)?.name
 
@@ -63,7 +61,7 @@ export default function ReceiptManifest() {
       </Card>
       <Card className="tbl-plain">
         <DataTable rows={rows} columns={[
-          { label: 'Codigo', render: (m) => <button className="link" onClick={() => setDetail(m)}>{m.code}</button> },
+          { label: 'Codigo', key: 'code' },
           { label: 'Sucursal De Origen', render: (m) => branchName(s, m.originBranchId) },
           { label: 'Origen', render: (m) => city(m.originCityId) },
           { label: 'Fecha De Emisión', render: (m) => fmtDate(m.date) },
@@ -142,7 +140,6 @@ export default function ReceiptManifest() {
           </Modal>
         )
       })()}
-      {detail && <ManifestDetail manifest={detail} onClose={() => setDetail(null)} />}
       {printing && <ManifestPrint manifest={printing} onClose={() => setPrinting(null)} />}
     </>
   )

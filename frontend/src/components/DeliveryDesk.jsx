@@ -171,13 +171,14 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
           ...(allBranches ? [{ label: 'Destino', render: (x) => branchName(s, x.destBranchId) }] : []),
           { label: 'Descripción', render: describe },
           // Migración muestra el documento del destinatario en lugar del remitente, y quien entregó en lugar de la recepción
-          ...(rowActions ? [] : [{ label: 'Sucursal de Origen', render: originName }, { label: 'Remitente', render: (x) => x.sender.name }]),
+          { label: 'Sucursal de Origen', render: originName },
+          ...(rowActions ? [] : [{ label: 'Remitente', render: (x) => x.sender.name }]),
           { label: 'Destinatario', render: (x) => x.receiver.name },
           ...(rowActions ? [{ label: 'Doc. destinatario', render: (x) => <span className="nowrap">{x.receiver.doc ? `${x.receiver.idType || 'Doc.'} ${x.receiver.doc}` : '-'}</span> }] : []),
           { label: 'Pago', render: (x) => x.paid
             ? <span className="pay-pill paid">{x.collectedAt ? 'PAGADO' : x.paymentType.toUpperCase()}</span>
             : <button className="pay-pill due" onClick={() => openPay(x)}>POR PAGAR</button> },
-          { label: 'Precio', render: (x) => money(x.total) },
+          { label: 'Precio', render: (x) => <span className="nowrap">{money(x.total)}</span> },
           { label: 'Usuario', render: (x) => x.deliveredBy || '-' }, // quien entregó (Depósito y Migración)
           { label: 'Fecha De Entrega', render: (x) => x.deliveredAt ? fmtDate(x.deliveredAt) : 'Pending' },
           ...(rowActions && tab === 'Por entregar' ? [{ label: 'Acciones', render: (x) => x.paid

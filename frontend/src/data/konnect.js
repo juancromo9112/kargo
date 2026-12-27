@@ -251,6 +251,15 @@ export const serves = (sv, originCityId, destCityId) => {
   return a >= 0 && b > a
 }
 
+/**
+ * ¿Ya salió el manifiesto de esta salida para el tramo origen → destino? Se mira por tramo: si el de A → D ya se
+ * generó (En ruta o recibido), ese tramo se cierra, pero B → D sigue abierto hasta que B genere el suyo.
+ * Un manifiesto «Creado» aún admite encomiendas y uno anulado no cuenta.
+ */
+export const manifestSent = (s, sv, originCityId, destCityId) => !!sv && s.manifests.some((m) =>
+  ['En ruta', 'Recibido parcial', 'Recibido'].includes(m.status) && String(m.serviceId) === String(sv.id) && m.travelDate === sv.date &&
+  m.originCityId === originCityId && m.destCityId === destCityId)
+
 /** Destinos a los que hay servicio konnect saliendo de una ciudad (cualquier día). */
 export function konnectDestinations(s, originCityId) {
   const cityByName = (n) => s.cities.find((c) => norm(c.name) === norm(n))?.id

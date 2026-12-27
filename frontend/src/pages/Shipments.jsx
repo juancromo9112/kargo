@@ -4,7 +4,7 @@ import { ID_TYPES } from '../data/seed.js'
 import { Card, Field, Select, Modal, toast, DateInput, cleanDoc } from '../components/ui.jsx'
 import { ACCOUNT_DEFAULTS } from './Admin.jsx'
 import { Qr } from '../components/ManifestPrint.jsx'
-import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
+import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel, serviceMissing, serviceMissingMsg, manifestSent } from '../data/konnect.js'
 
 /*
   Nuevo envío: mismo flujo que la lección «Crear encomiendas» de la Librería.
@@ -332,6 +332,7 @@ function PersonRow({ p, onChange, lockIdType, idTypes = ID_TYPES, nameLabel = 'N
    Con konnect: salidas reales del día que pasan por el origen y luego por el destino,
    con el bus y los conductores de su despacho. Si konnect aún no despachó la salida,
    el bus se elige aquí entre los buses de konnect. */
+const SENT_MSG = 'El manifiesto de este servicio para esa ruta ya fue generado y está en ruta: elige otro servicio.'
 function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConfirm, onClose }) {
   const s = useStore()
   const linked = konnectOn(s)
@@ -359,7 +360,10 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
     .filter((sv) => traveling || date !== localYmd() || String(sv.time) >= new Date().toTimeString().slice(0, 5) || sv.id === current?.id)
     .sort((x, y) => String(x.time).localeCompare(String(y.time)))
   // Bus y tripulación vienen del despacho de konnect; «Skip bus plate» / «Skip crew» saltan cada validación
-  const ready = (sv) => serviceMissing(s, sv).length === 0
+  // Con el manifiesto de este tramo ya generado, la salida se ve «En ruta» y no admite más encomiendas
+  const sent = (sv) => manifestSent(s, sv, originCityId, destCityId)
+  const ready = (sv) => !sent(sv) && serviceMissing(s, sv).length === 0
+  const whyNot = (sv) => ready(sv) ? undefined : sent(sv) ? SENT_MSG : serviceMissingMsg(serviceMissing(s, sv))
   const chosen = list.find((x) => x.id === picked && ready(x))
   const pick = (sv) => ready(sv) && setPicked(sv.id)
 
@@ -380,16 +384,17 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
       {list.length > 0 && (
         <div className="table-wrap">
           <table className="tbl">
-            <thead><tr><th>Servicio</th><th>Ruta</th><th>Hora</th><th>Tipo</th><th>Bus</th><th>Conductores</th><th /></tr></thead>
+            <thead><tr><th>Servicio</th><th>Ruta</th><th>Hora</th><th>Tipo</th><th>Bus</th><th>Conductores</th><th>Estado</th><th /></tr></thead>
             <tbody>
               {list.map((sv) => (
-                <tr key={sv.id} className={`${picked === sv.id ? 'row-on' : ''} ${ready(sv) ? '' : 'row-off'}`} onClick={() => pick(sv)} style={{ cursor: ready(sv) ? 'pointer' : 'not-allowed' }} title={ready(sv) ? undefined : serviceMissingMsg(serviceMissing(s, sv))}>
+                <tr key={sv.id} className={`${picked === sv.id ? 'row-on' : ''} ${ready(sv) ? '' : 'row-off'}`} onClick={() => pick(sv)} style={{ cursor: ready(sv) ? 'pointer' : 'not-allowed' }} title={whyNot(sv)}>
                   <td>{serviceLabel(s, sv)}{sv.source === 'konnect' && <span className="konnect-tag">konnect</span>}</td>
                   <td title={`Recorrido del bus: ${(sv.stopCityIds || []).map((c) => s.cities.find((x) => x.id === c)?.name).join(' → ')}`}>{s.cities.find((x) => x.id === originCityId)?.name} → {s.cities.find((x) => x.id === destCityId)?.name}</td>
                   <td>{sv.time}{sv.delay ? <small className="muted"> ({sv.delay > 0 ? '+' : ''}{sv.delay} min)</small> : ''}</td>
                   <td>{s.serviceTypes.find((t) => t.id === sv.serviceTypeId)?.name || '-'}</td>
                   <td>{sv.plate ? <>{sv.bus} <small className="muted">({sv.plate})</small></> : <span className="muted small">Sin despacho en konnect</span>}</td>
                   <td className="small">{sv.crew?.length ? sv.crew.join(', ') : '-'}</td>
+                  <td>{sent(sv) ? <span className="badge b-blue">EN RUTA</span> : ready(sv) ? <span className="badge b-green">Disponible</span> : '-'}</td>
                   <td><label className="check"><input type="radio" name="svc" disabled={!ready(sv)} checked={picked === sv.id} onChange={() => pick(sv)} /> {picked === sv.id ? 'Selected' : 'Select'}</label></td>
                 </tr>
               ))}
@@ -497,6 +502,8 @@ export default function Shipments() {
     if (v) { setErrors(v.bad); toast(v.msg, 'err'); return }
     // Con servicio se genera la GRT y se crea (o usa) el manifiesto: sin sus series no se crea el envío
     if (withGrt) {
+      // Pudo generarse mientras se llenaba el formulario
+      if (manifestSent(getState(), f.service, myBranch.cityId, f.destCityId)) { setErrors({ serviceId: true }); toast(SENT_MSG, 'err'); return }
       const miss = grtSeriesMissing(getState(), f.service)
       if (miss) { toast(miss, 'err'); return }
     }

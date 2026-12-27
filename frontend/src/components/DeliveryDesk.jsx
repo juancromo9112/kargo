@@ -261,7 +261,6 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
                 )}
               </div>
               {error && <p className="form-error" role="alert">{error}</p>}
-              {d.securityCode && !d.legacy && !omit && <p className="muted small">Práctica: el código de seguridad de los envíos de ejemplo es <code>1234</code>.</p>}
             </>
           )}
         </Modal>
@@ -305,7 +304,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
                 <span>Tipo de pago</span>
                 {payTypes.map((x) => <label key={x}><input type="radio" name="paytype" checked={pay.payType === x} onChange={() => setP({ payType: x })} /> {x}</label>)}
               </div>
-              <p className="muted small">Entrega a: <b>{pay.picked.name}</b>.{p.securityCode && !p.legacy && <> Práctica: el código de seguridad de los envíos de ejemplo es <code>1234</code>.</>}</p>
+              <p className="muted small">Entrega a: <b>{pay.picked.name}</b>.</p>
             </>
           )}
           {error && <p className="form-error" role="alert">{error}</p>}

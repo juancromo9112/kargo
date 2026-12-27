@@ -171,7 +171,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
           ...(allBranches ? [{ label: 'Destino', render: (x) => branchName(s, x.destBranchId) }] : []),
           { label: 'Descripción', render: describe },
           // Migración muestra el documento del destinatario en lugar del remitente, y quien entregó en lugar de la recepción
-          ...(rowActions ? [] : [{ label: 'Remitente', render: (x) => x.sender.name }]),
+          ...(rowActions ? [] : [{ label: 'Sucursal de Origen', render: originName }, { label: 'Remitente', render: (x) => x.sender.name }]),
           { label: 'Destinatario', render: (x) => x.receiver.name },
           ...(rowActions ? [{ label: 'Doc. destinatario', render: (x) => <span className="nowrap">{x.receiver.doc ? `${x.receiver.idType || 'Doc.'} ${x.receiver.doc}` : '-'}</span> }] : []),
           { label: 'Pago', render: (x) => x.paid

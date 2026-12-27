@@ -292,7 +292,9 @@ export function GrtDoc({ shipment, onClose }) {
 }
 
 /* ---------- Fila de persona (Tipo ID, documento, nombre, teléfono) ---------- */
-function PersonRow({ p, onChange, lockIdType, nameLabel = 'Nombre completo', bad = {}, onAdd, onRemove }) {
+// Con Boleta el remitente no puede identificarse con RUC (eso es Factura)
+const NO_RUC = ID_TYPES.filter((x) => x !== 'RUC')
+function PersonRow({ p, onChange, lockIdType, idTypes = ID_TYPES, nameLabel = 'Nombre completo', bad = {}, onAdd, onRemove }) {
   const len = DOC_LEN[p.idType]
   const set = (patch) => onChange({ ...p, ...patch })
   // Si el documento ya está en Clientes, se completan nombre, teléfono (y dirección del remitente)
@@ -306,7 +308,7 @@ function PersonRow({ p, onChange, lockIdType, nameLabel = 'Nombre completo', bad
   return (
     <div className="grid4">
       <Field label="Tipo ID" required>
-        <Select value={p.idType} disabled={lockIdType} onChange={(v) => set({ idType: v, doc: '' })} options={ID_TYPES} placeholder={null} />
+        <Select value={p.idType} disabled={lockIdType} onChange={(v) => set({ idType: v, doc: '' })} options={idTypes} placeholder={null} />
       </Field>
       <Field label="N° Documento" required>
         <input className={bad.doc ? 'invalid' : ''} inputMode={len ? 'numeric' : 'text'} maxLength={len || 12} value={p.doc}
@@ -606,7 +608,7 @@ export default function Shipments() {
         </Card>
 
         <Card title="Datos Remitente" icon={<SecIcon name="sender" />}>
-          <PersonRow p={f.sender} onChange={(p) => set({ sender: p })} lockIdType={invoice} nameLabel={invoice ? 'Razón social' : 'Nombre completo'} bad={bad('s')} />
+          <PersonRow p={f.sender} onChange={(p) => set({ sender: p })} lockIdType={invoice} idTypes={invoice ? ID_TYPES : NO_RUC} nameLabel={invoice ? 'Razón social' : 'Nombre completo'} bad={bad('s')} />
           <Field label="Dirección" required><input className={err('s.address')} value={f.sender.address} onChange={(e) => set({ sender: { ...f.sender, address: e.target.value } })} /></Field>
           <div className="grid2">
             <Field label="Código de Seguridad" required><input className={err('code')} type="password" maxLength={6} value={f.code} onChange={(e) => set({ code: e.target.value })} placeholder="Mínimo 4 caracteres" /></Field>

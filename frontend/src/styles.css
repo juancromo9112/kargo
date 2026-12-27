@@ -1428,3 +1428,5 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .service-info > span { min-width: 0; overflow-wrap: anywhere; }
 .service-info b { display: block; }
 @media (max-width: 600px) { .service-info { grid-template-columns: 1fr; gap: 6px; } }
+/* Nuevo envío: borde de los campos con el mismo gris de reservas en konnect (.form-control) */
+.ship-grid input:not(:focus), .ship-grid .dd-trigger:not(.open):not(:focus-visible) { border-color: #ced4da; }

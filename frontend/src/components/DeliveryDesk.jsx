@@ -207,9 +207,9 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
             <div>
               <p><b>Dimensiones:</b> {weightOf(d).toFixed(1)} (0 x 0 x 0) cm</p>
               <p><b>Fecha recepcionado:</b> {d.receivedAt ? fmtDateTime(d.receivedAt) : 'N/A'}</p>
+              <p><b>Código de Envío:</b> {d.code}</p>
+              <p><b>Estado de pago:</b> <span className={d.paid ? '' : 'txt-red'}>{d.paid ? 'Pagado' : 'Por pagar'}</span></p>
             </div>
-            <div><p><b>Código de Envío:</b> {d.code}</p></div>
-            <div><p><b>Estado de pago:</b> <span className={d.paid ? '' : 'txt-red'}>{d.paid ? 'Pagado' : 'Por pagar'}</span></p></div>
             <div>
               <h4 className="art2-t">Remitente</h4>
               <p><b>Nombre:</b> {d.sender.name}</p>

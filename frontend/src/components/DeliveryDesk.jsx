@@ -67,7 +67,9 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
   const branchAddress = (branchId) => s.branches.find((b) => b.id === branchId)?.address || ''
   const weightOf = (x) => x.items.reduce((a, i) => a + (+i.weight || 0) * (+i.qty || 1), 0)
   // «Entregar encomienda» se habilita cuando hay código (o documento, si no existe) o si se omite
-  const ready = (x) => (x.securityCode ? omit || !!secret.trim() : !!pickupDoc.trim())
+  // Las migradas se pueden omitir aunque no traigan código: en ese caso se omite el documento de quien recoge
+  const canOmit = (x) => !!x.securityCode || !!x.legacy
+  const ready = (x) => (canOmit(x) && omit) || (x.securityCode ? !!secret.trim() : !!pickupDoc.trim())
   const openDetail = (x) => { setError(''); setSecret(''); setPickupDoc(''); setOmit(false); setShowSecret(false); setPayFor(null); setDetail(x) }
   const openPay = (x) => {
     if (x.status === 'Entregado') { toast(`${x.code} ya fue entregada`); return }
@@ -92,7 +94,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
     // Con código: recoge el destinatario. Sin código: quien recoge es la persona
     // registrada (destinatario o autorizado) cuyo documento se escribió.
     let picked = x.receiver
-    const skipped = !!x.securityCode && omit
+    const skipped = canOmit(x) && omit
     if (skipped) {
       // Omitido: se entrega al destinatario sin más datos
     } else if (x.securityCode) {
@@ -238,7 +240,7 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
           ) : (
             <>
               <div className="art2-sec">
-                {d.securityCode ? !omit && (
+                {!(canOmit(d) && omit) && (d.securityCode ? (
                   <Field label="Código de Seguridad">
                     <div className="pwd">
                       <input type={showSecret ? 'text' : 'password'} autoComplete="off" value={secret} onChange={(e) => { setSecret(e.target.value); setError('') }} onKeyDown={(e) => e.key === 'Enter' && ready(d) && deliverPaid()} />
@@ -249,8 +251,8 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
                   <Field label="N° de documento de quien recoge">
                     <input autoComplete="off" maxLength={12} value={pickupDoc} onChange={(e) => { setPickupDoc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setError('') }} onKeyDown={(e) => e.key === 'Enter' && ready(d) && deliverPaid()} />
                   </Field>
-                )}
-                {d.securityCode && (
+                ))}
+                {canOmit(d) && (
                   <label className="art2-omit">
                     <input type="checkbox" checked={omit} onChange={(e) => { setOmit(e.target.checked); setSecret(''); setPickupDoc(''); setError('') }} />
                     Omitir Código de Seguridad

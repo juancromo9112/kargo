@@ -73,6 +73,6 @@ export function commitDelivery({ collection = 'shipments', module, by, x, picked
   }
   const updated = { ...x, ...patch, status: 'Entregado', deliveredAt: new Date().toISOString(), deliveredBy: by, deliveredTo: picked.name }
   setState({ series, accounting, [collection]: (st[collection] || []).map((y) => y.code === x.code ? updated : y) },
-    { module, action: 'Encomienda entregada', record: `Shipment(${x.code})`, before: 'Destino', after: charge ? `Entregado, cobrado ${money(x.total)} (${charge.payType})` : skipped ? 'Entregado, código de seguridad omitido' : 'Entregado' })
+    { module, action: 'Encomienda entregada', record: `Shipment(${x.code})`, before: 'Destino', after: charge ? `Entregado, cobrado ${money(x.total)} (${charge.payType})` : skipped ? `Entregado, ${x.securityCode ? 'código de seguridad' : 'documento de quien recoge'} omitido` : 'Entregado' })
   return updated
 }

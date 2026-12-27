@@ -1436,3 +1436,5 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .ship-box .card { border: 1px solid #ececf0; border-radius: 10px; box-shadow: none; }
 .ship-box .ship-grid > div:first-child > .card:last-child { margin-bottom: 0; }
 @media (max-width: 600px) { .ship-box { padding: 10px; } }
+/* Boleta / Factura: el fondo gris mide lo que miden los dos botones juntos */
+.ship-grid .seg { align-self: flex-start; justify-self: start; width: fit-content; }

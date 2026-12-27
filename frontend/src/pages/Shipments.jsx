@@ -580,15 +580,15 @@ export default function Shipments() {
   const err = (k) => errors[k] ? 'invalid' : ''
 
   return (
-    <>
-      <div className="page-head">
-        <div><h1>Nuevo envío</h1></div>
-        <span className="chip"><SecIcon name="pin" size={14} /> {myBranch.name}</span>
-      </div>
-    {/* Contenedor global del formulario, como las tarjetas de konnect */}
+    // Contenedor global del formulario, como las tarjetas de konnect
     <div className="ship-box">
     <div className="ship-grid">
       <div>
+        <div className="page-head">
+          <div><h1>Nuevo envío</h1></div>
+          <span className="chip"><SecIcon name="pin" size={14} /> {myBranch.name}</span>
+        </div>
+
         <Card title="Pago" icon={<SecIcon name="card" />}>
           <div className="grid2">
             <Field label="Tipo de pago" required>
@@ -730,6 +730,5 @@ export default function Shipments() {
       {stage === 'grt' && result && <GrtDoc shipment={result} onClose={reset} />}
     </div>
     </div>
-    </>
   )
 }

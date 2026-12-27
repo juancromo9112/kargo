@@ -3,8 +3,9 @@
   LearningEssentials › kargo › Entregar encomiendas. La usan Depósito (envíos de kargo)
   y Migración (encomiendas importadas del sistema anterior de un operador).
   - Pagada: clic en el código → detalle → código de seguridad (o «Omitir», que entrega sin pedir más datos y queda en el historial) → «Entregar encomienda».
-  El detalle se abre con el enlace del código; imprimir desde su cabecera. Con rowActions (Migración) cada fila
+  El detalle se abre con el enlace del código; imprimir desde su cabecera. Cada fila
   por entregar lleva además su acción: «Cobrar» si es por pagar, «Entregar» si ya se cobró en origen.
+  Con recipientDoc (Migración) se ve el documento del destinatario en lugar del remitente.
   - Por pagar: «POR PAGAR» → 1) validar el documento de quien retira, 2) importe, Boleta/Factura,
     datos del cliente, código de seguridad y tipo de pago → se cobra, se emite el comprobante y se entrega.
   Con allBranches (Migración, quien importa) se ven las de todas las agencias, con su destino y un filtro,
@@ -36,7 +37,7 @@ export const describe = (x) => x.items.map((i) => `${i.qty} ${i.desc}`).join(', 
 // Código del artículo: los de kargo llevan «-01»; las migradas conservan su código anterior
 export const articleCode = (x) => (x.legacy ? x.code : `${x.code}-01`)
 
-export default function DeliveryDesk({ collection = 'shipments', module = 'Depósito', title = 'Artículos almacenados', extraColumns = [], placeholder = 'Código o DNI del consignado', searchActions = null, rowActions = false, allBranches = false }) {
+export default function DeliveryDesk({ collection = 'shipments', module = 'Depósito', title = 'Artículos almacenados', extraColumns = [], placeholder = 'Código o DNI del consignado', searchActions = null, recipientDoc = false, allBranches = false }) {
   const s = useStore()
   const me = s.session
   const list = s[collection] || []
@@ -167,23 +168,23 @@ export default function DeliveryDesk({ collection = 'shipments', module = 'Depó
       <Card title={title} className="ct-list dd-stored" actions={
         <div className="pill-tabs">{['Por entregar', 'Entregados'].map((x) => <button key={x} type="button" className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{x}</button>)}</div>
       }>
-        <div className={rowActions && tab === 'Por entregar' ? 'tbl-acts' : undefined}><DataTable rows={rows} columns={[
+        <div className={tab === 'Por entregar' ? 'tbl-acts' : undefined}><DataTable rows={rows} columns={[
           { label: 'Codigo', render: (x) => <button className="link" onClick={() => openDetail(x)}>{articleCode(x)}</button> },
           ...extraColumns,
           ...(allBranches ? [{ label: 'Destino', render: (x) => branchName(s, x.destBranchId) }] : []),
           { label: 'Descripción', render: describe },
           // Migración muestra el documento del destinatario en lugar del remitente, y quien entregó en lugar de la recepción
           { label: 'Sucursal de Origen', render: originName },
-          ...(rowActions ? [] : [{ label: 'Remitente', render: (x) => x.sender.name }]),
+          ...(recipientDoc ? [] : [{ label: 'Remitente', render: (x) => x.sender.name }]),
           { label: 'Destinatario', render: (x) => x.receiver.name },
-          ...(rowActions ? [{ label: 'Doc. destinatario', render: (x) => <span className="nowrap">{x.receiver.doc ? `${x.receiver.idType || 'Doc.'} ${x.receiver.doc}` : '-'}</span> }] : []),
+          ...(recipientDoc ? [{ label: 'Doc. destinatario', render: (x) => <span className="nowrap">{x.receiver.doc ? `${x.receiver.idType || 'Doc.'} ${x.receiver.doc}` : '-'}</span> }] : []),
           { label: 'Pago', render: (x) => x.paid
             ? <span className="pay-pill paid">{x.collectedAt ? 'PAGADO' : x.paymentType.toUpperCase()}</span>
             : <button className="pay-pill due" onClick={() => openPay(x)}>POR PAGAR</button> },
           { label: 'Precio', render: (x) => <span className="nowrap">{money(x.total)}</span> },
           { label: 'Usuario', render: (x) => x.deliveredBy || '-' }, // quien entregó (Depósito y Migración)
           { label: 'Fecha De Entrega', render: (x) => x.deliveredAt ? fmtDate(x.deliveredAt) : 'Pending' },
-          ...(rowActions && tab === 'Por entregar' ? [{ label: 'Acciones', render: (x) => x.paid
+          ...(tab === 'Por entregar' ? [{ label: 'Acciones', render: (x) => x.paid
             ? <button type="button" className="btn orange xs dd-act" aria-label={`Entregar ${x.code}`} title="Entregar" onClick={() => openDetail(x)}><DdIco d={ICO_HANDOVER} size={18} /></button>
             : <button type="button" className="btn red xs dd-act" aria-label={`Cobrar ${x.code}`} title="Cobrar" onClick={() => openPay(x)}><DdIco d={ICO_CASH} size={18} /></button> }] : [])
         ]} /></div>

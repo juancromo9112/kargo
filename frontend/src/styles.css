@@ -1031,7 +1031,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 }
 /* Detalles del manifiesto: más aire a los lados y un poco más alto */
 .modal:has(.md-info) { max-height: 94vh; }
-.modal:has(.md-info) .modal-h { padding: 18px 32px; }
+.modal:has(.md-info) .modal-h { padding: 4px 32px; }
 .modal:has(.md-info) .modal-b { padding: 24px 32px 28px; }
 .modal:has(.md-info) .modal-f { padding: 16px 32px; }
 .modal:has(.md-info) .md-items .tbl td:first-child, .modal:has(.md-info) .md-items .tbl th:first-child { padding-left: 18px; }

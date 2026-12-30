@@ -28,6 +28,10 @@ function Steps({ now, onPrev, onNext }) {
 const EMPTY_TRIP = { time: '', driver1: '', driver2: '', plate: '' }
 const EMPTY_CAR = { plate: '', permit: '', driverDoc: '', driverName: '', driverLicense: '', driverLast: '' }
 const TypeIcon = ({ d }) => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>
+// Íconos de acción de la tabla de manifiestos
+const ActIcon = ({ d }) => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+const EYE_ICON = 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'
+const BAN_ICON = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM5.6 5.6l12.8 12.8'
 const BUS_ICON = 'M4 16c0 .88.39 1.67 1 2.22V20a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h8v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10Zm3.5 1a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm9 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3ZM18 11H6V6h12v5Z'
 const TRUCK_ICON = 'M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2a3 3 0 0 0 6 0h6a3 3 0 0 0 6 0h2v-5l-3-4ZM6 18.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm13.5-9 1.96 2.5H17V9.5h2.5ZM18 18.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z'
 const CAR_ICON = 'M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8l-2.08-5.99ZM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3ZM5 11l1.5-4.5h11L19 11H5Z'
@@ -490,10 +494,10 @@ export default function NewManifest() {
           { label: 'Estado', render: (m) => <Badge>{m.status}</Badge> },
           { label: 'Artículos', render: (m) => m.shipmentCodes.length },
           { label: 'Acciones', render: (m) => (
-            <div className="row gap-s">
-              {m.status === 'Creado' && <button className="btn ghost xs danger" onClick={() => cancelManifest(m)}>Anular</button>}
-              <button className="btn ghost xs" onClick={() => setDetail(m)}>Ver</button>
-            </div>
+            <span className="row-actions filled">
+              <button type="button" className="icon-action edit" title="Ver" aria-label={`Ver ${m.code}`} onClick={() => setDetail(m)}><ActIcon d={EYE_ICON} /></button>
+              {m.status === 'Creado' && <button type="button" className="icon-action delete" title="Anular" aria-label={`Anular ${m.code}`} onClick={() => cancelManifest(m)}><ActIcon d={BAN_ICON} /></button>}
+            </span>
           ) }
         ]} />
       </Card>

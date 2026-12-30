@@ -40,7 +40,7 @@ export default function Reports() {
         (!f.status || x.status === f.status) && (!f.payment || x.paymentType === f.payment))
       columns = [
         { label: 'Código', key: 'code' },
-        { label: 'Comprobante', render: (x) => x.docNumber ? `${x.docType} ${x.docNumber}` : '-', csv: (x) => x.docNumber || '' },
+        { label: 'Comprobante', render: (x) => x.docNumber || '-', csv: (x) => x.docNumber || '' },
         { label: 'Origen', render: (x) => branchName(s, x.originBranchId), csv: (x) => branchName(s, x.originBranchId) },
         { label: 'Destino', render: (x) => branchName(s, x.destBranchId), csv: (x) => branchName(s, x.destBranchId) },
         { label: 'Remitente', render: (x) => x.sender.name, csv: (x) => x.sender.name },
@@ -61,7 +61,7 @@ export default function Reports() {
         (!f.status || x.status === f.status) && (!f.payment || x.paymentType === f.payment))
       columns = [
         { label: 'Código', key: 'code' },
-        { label: 'Comprobante', render: (x) => x.docNumber ? `${x.docType} ${x.docNumber}` : '-', csv: (x) => x.docNumber || '' },
+        { label: 'Comprobante', render: (x) => x.docNumber || '-', csv: (x) => x.docNumber || '' },
         { label: 'Origen', render: origin, csv: origin },
         { label: 'Destino', render: (x) => branchName(s, x.destBranchId), csv: (x) => branchName(s, x.destBranchId) },
         { label: 'Remitente', render: (x) => x.sender.name, csv: (x) => x.sender.name },

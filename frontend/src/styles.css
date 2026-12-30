@@ -735,6 +735,7 @@ textarea { resize: vertical; margin-bottom: 12px; }
 .tbl tr.sv-row:hover:not(.off) .sv-radio { border-color: var(--orange); }
 .tbl tr.sv-row.on .sv-radio { border-color: var(--orange); box-shadow: inset 0 0 0 3px #fff; background: var(--orange); }
 .tbl tr.sv-ship { cursor: pointer; }
+.tbl tr.sv-ship td { padding-top: 12.5px; padding-bottom: 12.5px; }
 .tbl tr.sv-ship:hover td { background: #fff4ea; }
 
 /* Configuración › Clientes */
@@ -1472,6 +1473,8 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .wiz-box { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .wiz-box > :first-child { margin-top: 0; }
 .wiz-box > :last-child { margin-bottom: 0; }
+.trip-box { margin-bottom: 14px; }
+.trip-box .field { margin-bottom: 0; }
 
 /* Aviso en el detalle del manifiesto: falta conductor o placa */
 .md-miss { margin: 14px 0; padding: 10px 14px; border-radius: 8px; background: var(--red-soft); color: #a32036; font-size: 13.5px; }

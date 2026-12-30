@@ -540,6 +540,7 @@ export default function NewManifest() {
         </>}>
           {!pick.kind && <Steps now={2} onPrev={() => setPick(null)} />}
           {pick.kind === CARGO && (
+            <div className="wiz-box trip-box">
             <div className="grid4 cargo-trip">
               <Field label="Hora de salida" required><input type="time" value={trip.time} onChange={(e) => setTrip({ ...trip, time: e.target.value })} /></Field>
               <Field label="Conductor 1" required>{kOn
@@ -552,10 +553,11 @@ export default function NewManifest() {
                 ? <Select value={trip.plate} onChange={(v) => setTrip({ ...trip, plate: v })} options={busOpts} />
                 : <input value={trip.plate} maxLength={10} onChange={(e) => setTrip({ ...trip, plate: e.target.value.toUpperCase() })} />}</Field>
             </div>
+            {kOn && fleet.loading && (!drivers.length || !busOpts.length) && <p className="muted small">Cargando conductores y placas de konnect…</p>}
+            {kOn && fleet.error && <p className="muted small">No se pudo actualizar la lista de konnect: {fleet.error}. <button type="button" className="link coral" onClick={loadFleet}>Reintentar</button></p>}
+            </div>
           )}
-          {pick.kind === CARGO && kOn && fleet.loading && (!drivers.length || !busOpts.length) && <p className="muted small">Cargando conductores y placas de konnect…</p>}
-          {pick.kind === CARGO && kOn && fleet.error && <p className="muted small">No se pudo actualizar la lista de konnect: {fleet.error}. <button type="button" className="link coral" onClick={loadFleet}>Reintentar</button></p>}
-          <div className={pick.kind ? undefined : 'wiz-box'}>
+          <div className="wiz-box">
           {eligible.length > 0 && <h4 className="pick-h">Seleccione las encomiendas a asignar</h4>}
           {eligible.length === 0 ? <p className="empty">No existen encomiendas para ese destino</p> : (
             <table className="tbl">

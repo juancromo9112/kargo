@@ -188,7 +188,7 @@ export function seed() {
     paymentByRole: Object.fromEntries(roles.map((r) => [r.id, r.name === 'Comisionista' ? ['Efectivo', 'Por pagar'] : [...PAYMENT_TYPES]])),
     rates: { minWeight: 1, freePrice: true, routes: [{ id: 'rt1', originCityId: 'c2', destCityId: 'c1', perKg: 2.5 }, { id: 'rt2', originCityId: 'c1', destCityId: 'c2', perKg: 2.5 }] },
     config: {
-      newManifestFlow: true, skipGrt: false, printerGroup: false, starsoftPush: false,
+      newManifestFlow: true, skipGrt: false, assignServiceType: true, printerGroup: false, starsoftPush: false,
       printOnDelivery: false, homeDelivery: false, accountingPush: true, autoCloseCounters: false, validateToBePaid: false
     },
     terms: { text: 'El remitente declara que el contenido del envío no es ilícito ni peligroso. La empresa no se responsabiliza por objetos de valor no declarados. Las encomiendas no recogidas en 30 días podrán ser rematadas.', qr: true },

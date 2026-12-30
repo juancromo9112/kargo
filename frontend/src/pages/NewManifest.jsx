@@ -5,7 +5,7 @@ import ManifestPrint from '../components/ManifestPrint.jsx'
 import ShipmentDetail from '../components/ShipmentDetail.jsx'
 import { GrtDoc } from './Shipments.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, refreshFleet, refreshManifestService, manifestMissing, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
-import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, issueGrts, newFlowOn } from '../data/grt.js'
+import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, issueGrts, newFlowOn, serviceTypeOn } from '../data/grt.js'
 import { allDrivers, allVehicles } from '../data/fleet.js'
 
 const CAR = 'Vehículo Particular'
@@ -39,10 +39,10 @@ const CAR_ICON = 'M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 
 
 // Encomiendas que pueden ir en un manifiesto, sin importar cuándo se crearon: de la agencia, en origen, sin manifiesto y hacia
 // esa ciudad (y agencia, si se indica). Con el nuevo flujo, solo las del mismo tipo (Buses o Carguero); las que no tienen
-// tipo (creadas antes del flujo) sirven para los dos
+// tipo (creadas antes del flujo) sirven para los dos. Sin «Allow to assign service type…» no se separa por tipo: van todas
 const eligibleFor = (st, branchId, destCityId, type, destBranchId) => st.shipments.filter((x) => x.status === 'Origen' && !x.manifestCode && x.originBranchId === branchId &&
   (!destBranchId || x.destBranchId === destBranchId) && st.branches.find((b) => b.id === x.destBranchId)?.cityId === destCityId &&
-  (!x.transport || !(newFlowOn(st) || type === CARGO) || x.transport === (type === CARGO ? CARGO : BUS)))
+  (!st.config.assignServiceType || !x.transport || !(newFlowOn(st) || type === CARGO) || x.transport === (type === CARGO ? CARGO : BUS)))
 
 // Hora «22:00» → «10:00 PM», como en el detalle del sistema real
 const hour12 = (t) => {
@@ -414,7 +414,7 @@ export default function NewManifest() {
     setState({
       series, invoiceQueue,
       manifests: [m, ...st.manifests],
-      shipments: st.shipments.map((x) => selected.includes(x.code) ? { ...x, manifestCode: number, ...(flow && sv.kind !== CAR ? { transport: cargo ? CARGO : BUS } : {}) } : x)
+      shipments: st.shipments.map((x) => selected.includes(x.code) ? { ...x, manifestCode: number, ...((serviceTypeOn(st) || (flow && x.transport)) && sv.kind !== CAR ? { transport: cargo ? CARGO : BUS } : {}) } : x)
     }, { module: 'Manifiesto', action: 'Manifiesto creado', record: `Manifest(${number})`, after: `${sv.kind ? `${sv.kind.toLowerCase()} ${cargo ? t.plate : sv.plate}` : `servicio: ${sv.id}`}, encomiendas: ${selected.length}` })
     toast(`Manifiesto ${number} creado${cargo ? ': sus GRT se están generando' : ''}`)
     if (cargo) setDetail(m) // Carguero sigue directo hasta imprimir; en Bus el detalle se abre desde el N° de manifiesto

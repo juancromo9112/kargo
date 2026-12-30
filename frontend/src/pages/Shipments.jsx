@@ -5,7 +5,7 @@ import { Card, Field, Select, Modal, toast, DateInput, cleanDoc } from '../compo
 import { ACCOUNT_DEFAULTS } from './Admin.jsx'
 import { Qr } from '../components/ManifestPrint.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel, serviceMissing, serviceMissingMsg, manifestSent } from '../data/konnect.js'
-import { BUS, CARGO, newFlowOn } from '../data/grt.js'
+import { BUS, CARGO, newFlowOn, serviceTypeOn } from '../data/grt.js'
 
 /*
   Nuevo envío: mismo flujo que la lección «Crear encomiendas» de la Librería.
@@ -429,6 +429,7 @@ export default function Shipments() {
 
   const withGrt = !!s.config.newManifestFlow
   const flow = newFlowOn(s)
+  const typed = serviceTypeOn(s) // sin el permiso, el envío se crea genérico: sin Bus ni Carguero
   const myBranch = s.branches.find((b) => b.id === me.branchId)
   const payTypes = s.paymentByRole[me.roleId] || ['Efectivo']
   // Con konnect solo se vende hacia ciudades con servicio desde la ciudad de esta agencia
@@ -486,7 +487,7 @@ export default function Shipments() {
       if (!f.homeAddress.trim()) return fail('Ingresa la dirección de entrega a domicilio.', 'homeAddress')
       if (!(+f.homeCharge > 0)) return fail('Ingresa el precio adicional de la entrega a domicilio.', 'homeCharge')
     }
-    if (flow) return f.transport ? null : fail('Elige el tipo de servicio: Buses o Carguero.', 'transport')
+    if (flow) return !typed || f.transport ? null : fail('Elige el tipo de servicio: Buses o Carguero.', 'transport')
     if (!f.serviceTypeId) return fail('Selecciona el tipo de servicio.', 'serviceTypeId')
     if (withGrt && !f.service) return fail('Asigna el servicio con el botón del bus.', 'serviceId')
     return null
@@ -545,7 +546,7 @@ export default function Shipments() {
       originBranchId: me.branchId, destBranchId: f.destBranchId,
       items: items.map((i) => ({ ...i, qty: +i.qty, weight: +i.weight || 0, price: +i.price })),
       serviceTypeId: f.serviceTypeId, serviceId: withGrt ? f.service.id : null, service: withGrt ? f.service : null, grtNumber: null,
-      transport: flow ? f.transport : null,
+      transport: typed ? f.transport : null,
       total, status: 'Origen', manifestCode: null,
       createdAt: new Date().toISOString(), createdBy: me.name, receivedAt: null, deliveredAt: null
     }
@@ -708,8 +709,8 @@ export default function Shipments() {
           )}
         </Card>
         <Card>
-          <div className="totals">
-            {flow ? (
+          <div className={`totals ${flow && !typed ? 'three' : ''}`}>
+            {flow ? typed && (
               <div className="field">
                 <span>Tipo de servicio <b className="req">*</b></span>
                 <div className={`tr-pick ${err('transport')}`} role="radiogroup" aria-label="Tipo de servicio">

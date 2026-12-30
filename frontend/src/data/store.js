@@ -71,6 +71,8 @@ function migrate(s) {
   }
   // El nuevo flujo de envíos ya no tiene interruptor propio (ver newFlowOn en data/grt.js)
   if (s.config && 'shipmentFlow' in s.config) { const { shipmentFlow, ...config } = s.config; s.config = config }
+  // Elegir Bus o Carguero al crear el envío: habilitado mientras no se decida lo contrario
+  if (s.config && s.config.assignServiceType === undefined) s.config = { ...s.config, assignServiceType: true }
   // Conductores y Vehículos Cargueros (una sola vez): el Admin recibe sus privilegios
   s.drivers ||= []
   s.cargoVehicles ||= []

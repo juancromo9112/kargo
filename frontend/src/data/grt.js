@@ -17,6 +17,8 @@ const STEPS = 5 // cada manifiesto se procesa en unas 5 tandas: con servidor, ca
 
 /** El flujo no tiene permiso propio: es lo que queda con los dos permisos de manifiesto y GRT deshabilitados. */
 export const newFlowOn = (s) => !s.config.newManifestFlow && !s.config.skipGrt
+/** «Allow to assign service type during shipment registration»: con el nuevo flujo, el envío se clasifica como Bus o Carguero al crearlo. */
+export const serviceTypeOn = (s) => newFlowOn(s) && !!s.config.assignServiceType
 
 const withoutGrt = (st, m) => st.shipments.filter((x) => m.shipmentCodes.includes(x.code) && !x.grtNumber)
 const batchOf = (m) => Math.max(1, Math.ceil((m?.shipmentCodes.length || 1) / STEPS))

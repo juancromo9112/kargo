@@ -19,7 +19,7 @@ export function allDrivers(s, all = false) {
 /** Vehículos cargueros activos de kargo y, después, los buses de konnect. */
 export function allVehicles(s) {
   const own = (s.cargoVehicles || []).filter((v) => v.status === 'Active').sort((a, b) => a.plate.localeCompare(b.plate))
-    .map((v) => ({ id: v.id, plate: v.plate, label: [v.plate, [v.brand, v.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '), brand: v.brand || '', number: '', busId: null, permit: v.permit || '' }))
+    .map((v) => ({ id: v.id, plate: v.plate, label: [v.plate, v.brand].filter(Boolean).join(' · '), brand: v.brand || '', number: '', busId: null, permit: v.permit || '' }))
   const used = new Set((s.cargoVehicles || []).map((v) => plateKey(v.plate)))
   const buses = (konnectOn(s) ? s.konnect?.buses || [] : []).filter((b) => b.patente && !used.has(plateKey(b.patente)))
     .map((b) => ({ id: `k-${b.id}`, plate: b.patente, label: `${b.patente}${b.numeracion && b.numeracion !== b.patente ? ` · Bus ${b.numeracion}` : ''}`, brand: b.marca || '', number: b.numeracion || '', busId: b.id, permit: '' }))

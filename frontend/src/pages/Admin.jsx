@@ -39,7 +39,7 @@ function ResetPasswordModal({ user, onClose }) {
 }
 
 // Formulario genérico de alta/edición. fields: [{ key, label, type, options, required }]
-export function EditModal({ title, fields, value, onSave, onClose, en = false }) {
+export function EditModal({ title, fields, value, onSave, onClose, en = false, width }) {
   const [v, setV] = useState(value)
   const save = () => {
     const missing = fields.find((f) => f.required && !String(v[f.key] ?? '').trim())
@@ -47,7 +47,7 @@ export function EditModal({ title, fields, value, onSave, onClose, en = false })
     onSave(v)
   }
   return (
-    <Modal title={title} onClose={onClose} footer={<>
+    <Modal title={title} width={width} onClose={onClose} footer={<>
       <button className="btn ghost" onClick={onClose}>{en ? 'Cancel' : 'Cancelar'}</button>
       <button className="btn red" onClick={save}>{en ? 'Save' : 'Guardar'}</button>
     </>}>
@@ -436,6 +436,7 @@ export function KonnectCard() {
 const CONFIG_TEXT = [
   ['newManifestFlow', 'Allow new Manifest creation flow while creating shipment', 'The shipment is assigned to a service, put on the manifest of that service and the GRT of its items is generated as the shipment is created'],
   ['skipGrt', 'Allow to skip GRT Generation', 'The manifest is generated and received without the GRT of its items. Applies only while the new Manifest creation flow above is off'],
+  ['assignServiceType', 'Allow to assign service type during shipment registration', 'The shipment creation shows the Bus and Carguero buttons and each manifest only offers the shipments of its type. Off, shipments are created without a service type and any of them can be assigned to a Bus or a Carguero manifest. Applies only while the two options above are off'],
   ['printerGroup', 'Allow to use printer group for CE/CP', 'Allow configuring internal series and sequence numbers for CE and CP documents.'],
   ['starsoftPush', 'Is enabled Starsoft entry push to Konnect', 'The Starsoft vouchers of the fiscal documents are recorded with the accounts of Settings > Starsoft Account Config and pushed to Konnect, every hour and from Manage > StarSoft Report Sync. Off, no voucher is recorded for the account.'],
   ['printOnDelivery', 'Print shipment details on every Delivery', 'The shipment details are printed on every delivery at the warehouse - cash, card and every other payment type - not only on the To be paid shipments.'],

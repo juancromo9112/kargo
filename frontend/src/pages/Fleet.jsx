@@ -86,44 +86,40 @@ export function Drivers() {
 export function CargoVehicles() {
   const s = useStore()
   const [q, setQ] = useState('')
-  const [branch, setBranch] = useState('')
   const { edit, setEdit, save } = useCrud('cargoVehicles', 'Vehículos Cargueros', 'Vehículo')
   const { toggle, remove } = useRowActions('cargoVehicles', 'Vehículos Cargueros', 'Vehículo')
   const rows = [...s.cargoVehicles].sort((a, b) => a.plate.localeCompare(b.plate))
-    .filter((v) => (!branch || v.branchId === branch) && (!q || plateKey(v.plate).includes(plateKey(q)) || [v.brand, v.model].some((x) => norm(x).includes(norm(q)))))
+    .filter((v) => !q || plateKey(v.plate).includes(plateKey(q)) || norm(v.brand).includes(norm(q)))
   const submit = (v) => {
     const plate = v.plate.trim().toUpperCase()
     if (!/^[A-Z0-9]{2,4}-?[A-Z0-9]{2,4}$/.test(plate) || plateKey(plate).length < 6) { toast('La placa no es válida (ejemplo: ABC-123)', 'err'); return }
     if (getState().cargoVehicles.some((x) => x.id !== v.id && plateKey(x.plate) === plateKey(plate))) { toast('Ya existe un vehículo con esa placa', 'err'); return }
     if (v.capacity !== '' && !(Number(v.capacity) > 0)) { toast('La capacidad debe ser mayor que 0', 'err'); return }
-    save({ ...v, plate, name: plate, brand: v.brand.trim().toUpperCase(), model: v.model.trim().toUpperCase(), permit: v.permit.trim().toUpperCase() })
+    save({ ...v, plate, name: plate, brand: v.brand.trim().toUpperCase(), permit: v.permit.trim().toUpperCase() })
   }
   return (
     <>
       <h1 className="h-page">Vehículos Cargueros</h1>
       <Card>
         <div className="filters">
-          <Field label="Buscar"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Placa, marca o modelo" /></Field>
-          <Field label="Agencia"><Select value={branch} onChange={setBranch} options={branchOpts(s)} placeholder="Todas" /></Field>
+          <Field label="Buscar"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Placa o marca" /></Field>
           <div className="filters-actions">
-            <button className="btn red" onClick={() => setEdit({ plate: '', brand: '', model: '', capacity: '', permit: '', branchId: '', status: 'Active' })}>Crear nuevo vehículo</button>
+            <button className="btn red" onClick={() => setEdit({ plate: '', brand: '', capacity: '', permit: '', status: 'Active' })}>Crear nuevo vehículo</button>
           </div>
         </div>
       </Card>
       <Card>
         <DataTable rows={rows} rowKey={(v) => v.id} empty="No hay vehículos cargueros" columns={[
-          { label: 'Placa', key: 'plate' }, { label: 'Marca', render: (v) => v.brand || '-' }, { label: 'Modelo', render: (v) => v.model || '-' },
+          { label: 'Placa', key: 'plate' }, { label: 'Marca', render: (v) => v.brand || '-' },
           { label: 'Capacidad (kg)', render: (v) => v.capacity ? Number(v.capacity).toLocaleString('es-PE') : '-' },
           { label: 'Permiso de circulación', render: (v) => v.permit || '-' },
-          { label: 'Agencia', render: (v) => branchName(s, v.branchId) || '-' },
           { label: 'Estado', render: (v) => <StatusSwitch row={v} onChange={() => toggle(v)} /> },
           { label: 'Acciones', render: (v) => <span className="row-actions filled"><EditButton onClick={() => setEdit(v)} /><DeleteButton onClick={() => remove(v)} /></span> }
         ]} />
       </Card>
-      {edit && <EditModal title={edit.id ? 'Editar vehículo carguero' : 'Crear nuevo vehículo carguero'} value={edit} onClose={() => setEdit(null)} onSave={submit} fields={[
-        { key: 'plate', label: 'Placa', required: true }, { key: 'brand', label: 'Marca', required: true }, { key: 'model', label: 'Modelo' },
-        { key: 'capacity', label: 'Capacidad (kg)', type: 'number' }, { key: 'permit', label: 'Permiso de circulación' },
-        { key: 'branchId', label: 'Agencia', options: branchOpts(s, edit.branchId), required: true }, STATUS
+      {edit && <EditModal width={760} title={edit.id ? 'Editar vehículo carguero' : 'Crear nuevo vehículo carguero'} value={edit} onClose={() => setEdit(null)} onSave={submit} fields={[
+        { key: 'plate', label: 'Placa', required: true }, { key: 'brand', label: 'Marca', required: true },
+        { key: 'capacity', label: 'Capacidad (kg)', type: 'number' }, { key: 'permit', label: 'Permiso de circulación' }, STATUS
       ]} />}
     </>
   )

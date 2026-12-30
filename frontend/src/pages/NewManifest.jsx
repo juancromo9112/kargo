@@ -4,9 +4,9 @@ import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, toast, DateIn
 import ManifestPrint from '../components/ManifestPrint.jsx'
 import ShipmentDetail from '../components/ShipmentDetail.jsx'
 import { GrtDoc } from './Shipments.jsx'
-import { konnectOn, konnectDestinations, servicesOn, loadDepartures, refreshFleet, refreshManifestService, manifestMissing, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
+import { konnectOn, konnectDestinations, servicesOn, loadDepartures, refreshManifestService, manifestMissing, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
 import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, issueGrts, newFlowOn, serviceTypeOn } from '../data/grt.js'
-import { allDrivers, allVehicles } from '../data/fleet.js'
+import { activeDrivers, activeVehicles } from '../data/fleet.js'
 
 const CAR = 'Vehículo Particular'
 const SHOW_CAR = false   // oculto a pedido; en true vuelve el botón. Los manifiestos ya creados se siguen viendo
@@ -285,21 +285,14 @@ export default function NewManifest() {
   const [carDate, setCarDate] = useState(localYmd())
   const [carBranch, setCarBranch] = useState('')    // Carguero: agencia de destino
   const [trip, setTrip] = useState(EMPTY_TRIP)      // Carguero: hora, conductores y placa (modal). Si se eligen de lista, conductores y placa guardan su id
-  const [fleet, setFleet] = useState({ loading: false, error: '' })
-  const kOn = konnectOn(s)
-  const loadFleet = async () => {
-    if (!konnectOn(getState())) return
-    setFleet({ loading: true, error: '' })
-    try { await refreshFleet(); setFleet({ loading: false, error: '' }) } catch (e) { setFleet({ loading: false, error: e.message }) }
-  }
-  // Conductores y placas de kargo (Administrar) y de konnect. Sin ninguno registrado ni konnect, se escriben a mano
-  const drivers = allDrivers(s)
-  const vehicles = allVehicles(s)
-  const pickDriver = kOn || drivers.length > 0
-  const pickPlate = kOn || vehicles.length > 0
+  // Conductores y placas registrados en kargo (los de konnect son de Buses). Sin ninguno registrado, se escriben a mano
+  const drivers = activeDrivers(s)
+  const vehicles = activeVehicles(s)
+  const pickDriver = drivers.length > 0
+  const pickPlate = vehicles.length > 0
   const driverOpts = (except) => drivers.filter((d) => d.id !== except)
     .map((d) => ({ value: d.id, label: `${d.name}${d.license ? '' : ' (sin licencia)'}` }))
-  const busOpts = vehicles.map((v) => ({ value: v.id, label: v.label }))
+  const busOpts = vehicles.map((v) => ({ value: v.id, label: [v.plate, v.brand].filter(Boolean).join(' · ') }))
   const [car, setCar] = useState(EMPTY_CAR)
   const linked = konnectOn(s)
   const flow = newFlowOn(s)
@@ -357,7 +350,7 @@ export default function NewManifest() {
     if (!carDest) { toast('Selecciona la ciudad de destino', 'err'); return }
     if (!carBranch) { toast('Selecciona la agencia de destino', 'err'); return }
     if (!carDate) { toast('Indica la fecha', 'err'); return }
-    setTrip(EMPTY_TRIP); setSelected([]); loadFleet()
+    setTrip(EMPTY_TRIP); setSelected([])
     setPick({ kind: CARGO, originCityId: myCity, destCityId: carDest, destBranchId: carBranch, date: carDate })
   }
 
@@ -380,10 +373,10 @@ export default function NewManifest() {
     const sv = pick
     const cargo = sv.kind === CARGO
     // De las listas se toma el conductor (y su licencia) y el vehículo elegidos
-    const byId = (id) => allDrivers(getState()).find((d) => d.id === id)
+    const byId = (id) => activeDrivers(getState()).find((d) => d.id === id)
     const d1 = pickDriver ? byId(trip.driver1) : null
     const d2 = pickDriver ? byId(trip.driver2) : null
-    const bus = pickPlate ? allVehicles(getState()).find((v) => v.id === trip.plate) : null
+    const bus = pickPlate ? activeVehicles(getState()).find((v) => v.id === trip.plate) : null
     const clean = (v) => String(v || '').trim().toUpperCase()
     const t = { time: trip.time, driver1: clean(pickDriver ? d1?.name : trip.driver1), driver2: clean(pickDriver ? d2?.name : trip.driver2), plate: clean(pickPlate ? bus?.plate : trip.plate) }
     if (cargo) {
@@ -401,7 +394,7 @@ export default function NewManifest() {
       shipmentCodes: selected, status: 'Creado', receivedAt: null, receivedCodes: [] }
     const m = cargo
       ? { ...base, type: CARGO, grtAuto: true, grtBy: me.id, destBranchId: sv.destBranchId, serviceId: null, service: null, travelDate: sv.date, departTime: t.time,
-          vehicle: t.plate, busId: bus?.busId ?? null, busNumber: bus?.number || '', busBrand: bus?.brand || '', ...(bus?.permit ? { permit: bus.permit } : {}),
+          vehicle: t.plate, busBrand: bus?.brand || '', ...(bus?.permit ? { permit: bus.permit } : {}),
           driver1: t.driver1, driver2: t.driver2 || '-', driverLicense: d1?.license || '', driver2License: d2?.license || '' }
       : sv.kind
       ? { ...base, type: sv.kind, serviceId: null, service: null, travelDate: sv.date, vehicle: sv.plate, permit: sv.permit,
@@ -556,8 +549,6 @@ export default function NewManifest() {
                 ? <Select value={trip.plate} onChange={(v) => setTrip({ ...trip, plate: v })} options={busOpts} />
                 : <input value={trip.plate} maxLength={10} onChange={(e) => setTrip({ ...trip, plate: e.target.value.toUpperCase() })} />}</Field>
             </div>
-            {kOn && fleet.loading && (!drivers.length || !busOpts.length) && <p className="muted small">Cargando conductores y placas de konnect…</p>}
-            {kOn && fleet.error && <p className="muted small">No se pudo actualizar la lista de konnect: {fleet.error}. <button type="button" className="link coral" onClick={loadFleet}>Reintentar</button></p>}
             </div>
           )}
           <div className="wiz-box">

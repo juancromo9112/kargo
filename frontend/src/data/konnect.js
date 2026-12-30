@@ -127,16 +127,6 @@ export async function syncKonnectDrivers() {
   return drivers
 }
 
-/** Conductores (con su licencia) y buses (placas) al día para el manifiesto Carguero. Solo guarda si algo cambió. */
-export async function refreshFleet() {
-  const [emp, bus] = await Promise.all([get('/api/regular-empleados?tipo=conductor'), get('/api/kolectivo/buses')])
-  const s = getState()
-  const drivers = driversFrom(s, emp)
-  const buses = bus.buses || []
-  if (JSON.stringify(drivers) !== JSON.stringify(s.konnectDrivers || [])) setState({ konnectDrivers: drivers, konnectDriversAt: new Date().toISOString() })
-  if (JSON.stringify(buses) !== JSON.stringify(s.konnect?.buses || [])) setState((st) => ({ konnect: { ...st.konnect, buses } }))
-}
-
 export const routeCities = (svc) => {
   const fromStages = (svc.ciudadesEtapas || []).map((c) => c.ciudad).filter(Boolean)
   const list = fromStages.length ? fromStages : [svc.origen, ...(svc.intermedios || []), svc.destino]

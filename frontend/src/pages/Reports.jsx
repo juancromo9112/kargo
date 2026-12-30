@@ -69,7 +69,6 @@ export default function Reports() {
         { label: 'Estado', render: (x) => <Badge>{x.status}</Badge>, csv: (x) => x.status },
         { label: 'Tipo de pago', key: 'paymentType' },
         { label: 'Total', render: (x) => money(x.total), csv: (x) => x.total },
-        { label: 'Emitido', render: (x) => fmtDateTime(x.createdAt), csv: (x) => x.createdAt },
         { label: 'Migrado', render: (x) => fmtDateTime(x.receivedAt), csv: (x) => x.receivedAt },
         { label: 'Entregado', render: (x) => x.deliveredAt ? fmtDateTime(x.deliveredAt) : '-', csv: (x) => x.deliveredAt || '' },
         { label: 'Usuario', render: (x) => x.deliveredBy || '-', csv: (x) => x.deliveredBy || '' }

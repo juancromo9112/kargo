@@ -417,7 +417,6 @@ export default function NewManifest() {
       shipments: st.shipments.map((x) => selected.includes(x.code) ? { ...x, manifestCode: number, ...((serviceTypeOn(st) || (flow && x.transport)) && sv.kind !== CAR ? { transport: cargo ? CARGO : BUS } : {}) } : x)
     }, { module: 'Manifiesto', action: 'Manifiesto creado', record: `Manifest(${number})`, after: `${sv.kind ? `${sv.kind.toLowerCase()} ${cargo ? t.plate : sv.plate}` : `servicio: ${sv.id}`}, encomiendas: ${selected.length}` })
     toast(`Manifiesto ${number} creado${cargo ? ': sus GRT se están generando' : ''}`)
-    if (cargo) setDetail(m) // Carguero sigue directo hasta imprimir; en Bus el detalle se abre desde el N° de manifiesto
     if (sv.kind) { setCar(EMPTY_CAR); setCarDest(''); setCarBranch('') }
     closeWizard()
   }

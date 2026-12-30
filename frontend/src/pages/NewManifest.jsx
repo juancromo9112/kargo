@@ -9,20 +9,19 @@ import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, iss
 
 const CAR = 'Vehículo Particular'
 const SHOW_CAR = false   // oculto a pedido; en true vuelve el botón. Los manifiestos ya creados se siguen viendo
-// Pasos del wizard de Bus, arriba de cada modal. El paso ya hecho permite volver
-function Steps({ now, service, onBack }) {
-  const step = (n, label, detail) => (
-    <li className={n === now ? 'on' : n < now ? 'done' : ''} aria-current={n === now ? 'step' : undefined}>
-      {n < now
-        ? <button type="button" onClick={onBack} title="Volver a este paso"><i>✓</i><span><b>{label}</b><small>{detail}</small></span></button>
-        : <div><i>{n}</i><span><b>{label}</b><small>{detail}</small></span></div>}
-    </li>
+// Pasos del wizard de Bus, con la misma barra de «Crear nuevo servicio» de konnect. Sin onPrev / onNext, ese botón va deshabilitado
+function Steps({ now, onPrev, onNext }) {
+  const step = (n, label, go) => (
+    <button type="button" className={n === now ? 'on' : ''} aria-current={n === now ? 'step' : undefined} disabled={n !== now && !go} onClick={n === now ? undefined : go}>{n}.&nbsp;&nbsp;&nbsp;{label}</button>
   )
   return (
-    <ol className="wiz" aria-label="Pasos para crear el manifiesto">
-      {step(1, 'Servicio', service || 'Elige la salida del bus')}
-      {step(2, 'Encomiendas', 'Selecciona lo que viaja')}
-    </ol>
+    <div className="wiz">
+      <nav aria-label="Pasos para crear el manifiesto">{step(1, 'Servicio', onPrev)}{step(2, 'Encomiendas', onNext)}</nav>
+      <div className="wiz-nav">
+        <button type="button" disabled={!onPrev} onClick={onPrev}>Anterior</button>
+        <button type="button" disabled={!onNext} onClick={onNext}>Siguiente</button>
+      </div>
+    </div>
   )
 }
 
@@ -502,9 +501,9 @@ export default function NewManifest() {
       {results && !pick && (
         <Modal wide width={1250} footerCenter title={`Nuevo manifiesto · ${cityName(origin)} → ${cityName(dest)} · ${date.split('-').reverse().join('/')}`} onClose={closeWizard} footer={<>
           <button className="btn ghost" onClick={closeWizard}>Cancelar</button>
-          <button className="btn orange" disabled={!next} title={next ? undefined : 'Elige un servicio'} onClick={() => openPick(next)}>Continuar</button>
         </>}>
-            <Steps now={1} service={next && serviceLabel(s, next)} />
+            <Steps now={1} onNext={next ? () => openPick(next) : undefined} />
+            <div className="wiz-box">
             <div className="sv-bar sv-modal">
               {can(s, 'Allow to show in journey services') && <button type="button" className="link coral" onClick={() => setTraveling(!traveling)}>{traveling ? 'Ocultar servicios en viaje' : 'Mostrar servicios en viaje'}</button>}
               <label className="sv-day">{loading ? 'Consultando konnect…' : 'Fecha'}
@@ -522,7 +521,7 @@ export default function NewManifest() {
               { label: 'Placa', render: (x) => x.plate || '-' },
               { label: '', render: (x) => <span className="sv-radio" title={serviceMissing(s, x).length ? serviceMissingMsg(serviceMissing(s, x)) : 'Elegir este servicio'} /> }
             ]} />
-    
+            </div>
         </Modal>
       )}
       {pick && (
@@ -531,12 +530,10 @@ export default function NewManifest() {
           : pick.kind
           ? `Nuevo manifiesto · ${pick.kind} ${pick.plate} (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.date.split('-').reverse().join('/')})`
           : `Nuevo manifiesto · Servicio ${serviceLabel(s, pick)} (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.time})`} onClose={closeWizard} footer={<>
-          {pick.kind
-            ? <button className="btn ghost" onClick={closeWizard}>Cancelar</button>
-            : <button className="btn ghost" onClick={() => setPick(null)}>Atrás</button>}
+          <button className="btn ghost" onClick={closeWizard}>Cancelar</button>
           <button className="btn orange" disabled={!selected.length} onClick={create}>{pick.kind === CARGO ? 'Crear' : flow ? 'Crear Manifiesto' : 'Aceptar'} ({selected.length})</button>
         </>}>
-          {!pick.kind && <Steps now={2} service={serviceLabel(s, pick)} onBack={() => setPick(null)} />}
+          {!pick.kind && <Steps now={2} onPrev={() => setPick(null)} />}
           {pick.kind === CARGO && (
             <div className="grid4 cargo-trip">
               <Field label="Hora de salida" required><input type="time" value={trip.time} onChange={(e) => setTrip({ ...trip, time: e.target.value })} /></Field>
@@ -553,6 +550,7 @@ export default function NewManifest() {
           )}
           {pick.kind === CARGO && kOn && fleet.loading && (!drivers.length || !busOpts.length) && <p className="muted small">Cargando conductores y placas de konnect…</p>}
           {pick.kind === CARGO && kOn && fleet.error && <p className="muted small">No se pudo actualizar la lista de konnect: {fleet.error}. <button type="button" className="link coral" onClick={loadFleet}>Reintentar</button></p>}
+          <div className={pick.kind ? undefined : 'wiz-box'}>
           <p className="muted">Encomiendas{flow ? ` de ${pick.kind === CARGO ? 'Carguero' : 'Buses'}` : ''} en origen de tu agencia que van a {pick.destBranchId ? branchName(s, pick.destBranchId) : cityName(pick.destCityId)} y aún no están en un manifiesto.{pick.kind === CARGO && ' Al crearlo, sus GRT se generan y se envían al facturador por detrás.'}</p>
           {eligible.length === 0 ? <p className="empty">No hay encomiendas pendientes para este destino.</p> : (
             <table className="tbl">
@@ -569,6 +567,7 @@ export default function NewManifest() {
               ))}</tbody>
             </table>
           )}
+          </div>
         </Modal>
       )}
       {detail && <ManifestDetail manifest={detail} onClose={() => setDetail(null)} />}

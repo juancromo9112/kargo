@@ -512,11 +512,11 @@ export default function NewManifest() {
             </div>
             <p className="muted sv-hint">Elige un servicio para seleccionar las encomiendas del manifiesto.</p>
             <DataTable rowClass={(x) => `sv-row ${serviceMissing(s, x).length ? 'off' : ''} ${next?.id === x.id ? 'on' : ''}`} onRowClick={(x) => openPick(x)} rows={shown} empty={traveling || date !== localYmd() ? 'No hay salidas para esta ruta y fecha' : 'No hay servicios por salir. Pulsa «Mostrar servicios en viaje» para ver los que ya partieron.'} columns={[
-              { label: 'ID Del Servicio', render: (x) => <>{serviceLabel(s, x)}{x.source === 'konnect' && <span className="konnect-tag">konnect</span>}</> },
+              { label: 'ID Del Servicio', render: (x) => serviceLabel(s, x) },
               { label: 'Ruta', render: (x) => <span title={`Recorrido del bus: ${(x.stopCityIds || []).map(cityName).join(' → ')}`}>{cityName(x.originCityId)} → {cityName(x.destCityId)}</span> },
               { label: 'Tipo De Servico', render: (x) => s.serviceTypes.find((t) => t.id === x.serviceTypeId)?.name },
               { label: 'Tiempo', key: 'time' },
-              { label: 'Tripulantes', render: (x) => (x.crew || []).filter((c) => c !== '-').join(', ') || (x.source === 'konnect' ? 'Sin despacho en konnect' : '-') },
+              { label: 'Tripulantes', render: (x) => (x.crew || []).filter((c) => c !== '-').join(', ') || (x.source === 'konnect' ? 'Sin despacho' : '-') },
               { label: 'N° De Bus', render: (x) => x.bus || '-' },
               { label: 'Placa', render: (x) => x.plate || '-' },
               { label: '', render: (x) => <span className="sv-radio" title={serviceMissing(s, x).length ? serviceMissingMsg(serviceMissing(s, x)) : 'Elegir este servicio'} /> }

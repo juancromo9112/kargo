@@ -397,11 +397,11 @@ function ServiceModal({ originCityId, destCityId, serviceTypeId, current, onConf
             <tbody>
               {list.map((sv) => (
                 <tr key={sv.id} className={`${picked === sv.id ? 'row-on' : ''} ${ready(sv) ? '' : 'row-off'}`} onClick={() => pick(sv)} style={{ cursor: ready(sv) ? 'pointer' : 'not-allowed' }} title={whyNot(sv)}>
-                  <td>{serviceLabel(s, sv)}{sv.source === 'konnect' && <span className="konnect-tag">konnect</span>}</td>
+                  <td>{serviceLabel(s, sv)}</td>
                   <td title={`Recorrido del bus: ${(sv.stopCityIds || []).map((c) => s.cities.find((x) => x.id === c)?.name).join(' → ')}`}>{s.cities.find((x) => x.id === originCityId)?.name} → {s.cities.find((x) => x.id === destCityId)?.name}</td>
                   <td>{sv.time}{sv.delay ? <small className="muted"> ({sv.delay > 0 ? '+' : ''}{sv.delay} min)</small> : ''}</td>
                   <td>{s.serviceTypes.find((t) => t.id === sv.serviceTypeId)?.name || '-'}</td>
-                  <td>{sv.plate ? <>{sv.bus} <small className="muted">({sv.plate})</small></> : <span className="muted small">Sin despacho en konnect</span>}</td>
+                  <td>{sv.plate ? <>{sv.bus} <small className="muted">({sv.plate})</small></> : <span className="muted small">Sin despacho</span>}</td>
                   <td className="small">{sv.crew?.length ? sv.crew.join(', ') : '-'}</td>
                   <td>{sent(sv) ? <span className="badge b-blue">EN RUTA</span> : ready(sv) ? <span className="badge b-green">Disponible</span> : '-'}</td>
                   <td><label className="check"><input type="radio" name="svc" disabled={!ready(sv)} checked={picked === sv.id} onChange={() => pick(sv)} /> {picked === sv.id ? 'Selected' : 'Select'}</label></td>

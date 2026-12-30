@@ -16,8 +16,6 @@ const STEPS = 5 // cada manifiesto se procesa en unas 5 tandas: con servidor, ca
 
 /** El flujo solo funciona con los otros dos permisos de manifiesto y GRT deshabilitados. */
 export const newFlowOn = (s) => !!s.config.shipmentFlow && !s.config.newManifestFlow && !s.config.skipGrt
-/** Los envíos anteriores al flujo no tienen tipo: van por bus. */
-export const transportOf = (x) => x.transport || BUS
 
 const withoutGrt = (st, m) => st.shipments.filter((x) => m.shipmentCodes.includes(x.code) && !x.grtNumber)
 const batchOf = (m) => Math.max(1, Math.ceil((m?.shipmentCodes.length || 1) / STEPS))

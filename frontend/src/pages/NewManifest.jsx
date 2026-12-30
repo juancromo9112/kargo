@@ -5,7 +5,7 @@ import ManifestPrint from '../components/ManifestPrint.jsx'
 import ShipmentDetail from '../components/ShipmentDetail.jsx'
 import { GrtDoc } from './Shipments.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, refreshFleet, refreshManifestService, manifestMissing, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
-import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, issueGrts, newFlowOn, transportOf } from '../data/grt.js'
+import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, issueGrts, newFlowOn } from '../data/grt.js'
 
 const CAR = 'Vehículo Particular'
 const SHOW_CAR = false   // oculto a pedido; en true vuelve el botón. Los manifiestos ya creados se siguen viendo
@@ -32,11 +32,13 @@ const BUS_ICON = 'M4 16c0 .88.39 1.67 1 2.22V20a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1
 const TRUCK_ICON = 'M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2a3 3 0 0 0 6 0h6a3 3 0 0 0 6 0h2v-5l-3-4ZM6 18.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm13.5-9 1.96 2.5H17V9.5h2.5ZM18 18.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z'
 const CAR_ICON = 'M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8l-2.08-5.99ZM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3ZM5 11l1.5-4.5h11L19 11H5Z'
 
-// Encomiendas que pueden ir en un manifiesto: en origen, sin manifiesto, de la agencia y con destino en esa ciudad.
-// Con el nuevo flujo de envíos, además del mismo tipo de servicio (Buses o Carguero). Carguero va a una sola agencia
-const eligibleFor = (st, branchId, destCityId, type, destBranchId) => st.shipments.filter((x) => (!destBranchId || x.destBranchId === destBranchId) && x.status === 'Origen' && !x.manifestCode && x.originBranchId === branchId &&
-  st.branches.find((b) => b.id === x.destBranchId)?.cityId === destCityId &&
-  (!(newFlowOn(st) || type === CARGO) || transportOf(x) === (type === CARGO ? CARGO : BUS)))
+// Encomiendas de la agencia, en origen, hacia una ciudad (y agencia, si se indica), sin importar cuándo se crearon
+const inOrigin = (st, branchId, destCityId, destBranchId) => st.shipments.filter((x) => x.status === 'Origen' && x.originBranchId === branchId &&
+  (!destBranchId || x.destBranchId === destBranchId) && st.branches.find((b) => b.id === x.destBranchId)?.cityId === destCityId)
+// Las que pueden ir en un manifiesto: sin manifiesto y, con el nuevo flujo, del mismo tipo (Buses o Carguero).
+// Las que no tienen tipo (creadas antes del flujo) sirven para los dos. Con anyType entran también las del otro tipo
+const eligibleFor = (st, branchId, destCityId, type, destBranchId, anyType) => inOrigin(st, branchId, destCityId, destBranchId).filter((x) => !x.manifestCode &&
+  (anyType || !x.transport || !(newFlowOn(st) || type === CARGO) || x.transport === (type === CARGO ? CARGO : BUS)))
 
 // Hora «22:00» → «10:00 PM», como en el detalle del sistema real
 const hour12 = (t) => {
@@ -271,7 +273,8 @@ export default function NewManifest() {
   const [pickHeight, setPickHeight] = useState(0)  // alto del modal de servicios, para que el de encomiendas mida igual
   const [selected, setSelected] = useState([])
   const [chosen, setChosen] = useState(null)      // servicio elegido en el paso 1, para volver sin perderlo
-  const closeWizard = () => { setPick(null); setResults(null); setChosen(null); setSelected([]) }
+  const [anyType, setAnyType] = useState(false)    // mostrar también las marcadas con el otro tipo de servicio
+  const closeWizard = () => { setAnyType(false); setPick(null); setResults(null); setChosen(null); setSelected([]) }
   const [detail, setDetail] = useState(null)
   const [loading, setLoading] = useState(false)
   const [picked, setType] = useState(BUS)         // BUS | CARGO | CAR
@@ -319,7 +322,10 @@ export default function NewManifest() {
       .map((sv) => ({ ...sv, originCityId: origin, finalDestCityId: sv.destCityId, destCityId: dest })))
   }
 
-  const eligible = pick ? eligibleFor(s, me.branchId, pick.destCityId, pick.kind || BUS, pick.destBranchId) : []
+  const eligible = pick ? eligibleFor(s, me.branchId, pick.destCityId, pick.kind || BUS, pick.destBranchId, anyType) : []
+  // Por qué no sale una encomienda que sí está en el inventario: es del otro tipo o ya está en un manifiesto
+  const otherType = pick && !anyType ? eligibleFor(s, me.branchId, pick.destCityId, pick.kind || BUS, pick.destBranchId, true).length - eligible.length : 0
+  const taken = pick ? inOrigin(s, me.branchId, pick.destCityId, pick.destBranchId).filter((x) => x.manifestCode) : []
 
   // Salidas visibles en el popup: si la fecha es hoy, las que ya partieron solo con «Mostrar servicios en viaje»
   const nowHm = new Date().toTimeString().slice(0, 5)
@@ -331,7 +337,7 @@ export default function NewManifest() {
     if (miss.length) { toast(serviceMissingMsg(miss), 'err'); return }
     setPickHeight(document.querySelector('.sv-modal')?.closest('.modal')?.offsetHeight || 0)
     // Al volver al paso 1 y avanzar otra vez se conserva lo marcado que siga disponible
-    const free = eligibleFor(getState(), me.branchId, sv.destCityId, BUS).map((x) => x.code)
+    const free = eligibleFor(getState(), me.branchId, sv.destCityId, BUS, undefined, anyType).map((x) => x.code)
     setSelected((list) => list.filter((c) => free.includes(c)))
     setChosen(sv)
     setPick(sv)
@@ -405,7 +411,7 @@ export default function NewManifest() {
     setState({
       series, invoiceQueue,
       manifests: [m, ...st.manifests],
-      shipments: st.shipments.map((x) => selected.includes(x.code) ? { ...x, manifestCode: number } : x)
+      shipments: st.shipments.map((x) => selected.includes(x.code) ? { ...x, manifestCode: number, ...(flow && sv.kind !== CAR ? { transport: cargo ? CARGO : BUS } : {}) } : x)
     }, { module: 'Manifiesto', action: 'Manifiesto creado', record: `Manifest(${number})`, after: `${sv.kind ? `${sv.kind.toLowerCase()} ${cargo ? t.plate : sv.plate}` : `servicio: ${sv.id}`}, encomiendas: ${selected.length}` })
     toast(`Manifiesto ${number} creado${cargo ? ': sus GRT se están generando' : ''}`)
     if (cargo) setDetail(m) // Carguero sigue directo hasta imprimir; en Bus el detalle se abre desde el N° de manifiesto
@@ -552,6 +558,8 @@ export default function NewManifest() {
           {pick.kind === CARGO && kOn && fleet.error && <p className="muted small">No se pudo actualizar la lista de konnect: {fleet.error}. <button type="button" className="link coral" onClick={loadFleet}>Reintentar</button></p>}
           <div className={pick.kind ? undefined : 'wiz-box'}>
           <p className="muted">Encomiendas{flow ? ` de ${pick.kind === CARGO ? 'Carguero' : 'Buses'}` : ''} en origen de tu agencia que van a {pick.destBranchId ? branchName(s, pick.destBranchId) : cityName(pick.destCityId)} y aún no están en un manifiesto.{pick.kind === CARGO && ' Al crearlo, sus GRT se generan y se envían al facturador por detrás.'}</p>
+          {otherType > 0 && <p className="small pick-note">Hay {otherType} más hacia este destino marcada{otherType > 1 ? 's' : ''} como {pick.kind === CARGO ? 'Buses' : 'Carguero'}. <button type="button" className="link coral" onClick={() => setAnyType(true)}>Mostrarla{otherType > 1 ? 's' : ''} también</button></p>}
+          {taken.length > 0 && <p className="small pick-note">{taken.length} ya está{taken.length > 1 ? 'n' : ''} en un manifiesto sin generar: {[...new Set(taken.map((x) => x.manifestCode))].join(', ')}.</p>}
           {eligible.length === 0 ? <p className="empty">No hay encomiendas pendientes para este destino.</p> : (
             <table className="tbl">
               <thead><tr>

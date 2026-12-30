@@ -246,7 +246,7 @@ export function ManifestDetail({ manifest, onClose }) {
           {addable.length === 0 ? <p className="empty">No hay encomiendas pendientes para este destino.</p> : (
             <table className="tbl">
               <thead><tr><th className="ck-col"><input type="checkbox" className="md-check" aria-label="Seleccionar todo" checked={addSel.length === addable.length} onChange={(e) => setAddSel(e.target.checked ? addable.map((x) => x.code) : [])} /></th>
-                <th>Código</th><th>Descripción</th><th>Comentarios</th><th>Destinatario</th><th>Sucursal destino</th></tr></thead>
+                <th>Código</th><th>Descripción</th><th>Comentarios</th><th>Destinatario</th><th>Agencia destino</th></tr></thead>
               <tbody>{addable.map((x) => (
                 <tr key={x.code}>
                   <td className="ck-col"><input type="checkbox" className="md-check" aria-label={`Seleccionar ${x.code}`} checked={addSel.includes(x.code)} onChange={(e) => setAddSel(e.target.checked ? [...addSel, x.code] : addSel.filter((c) => c !== x.code))} /></td>
@@ -283,7 +283,6 @@ export default function NewManifest() {
   const [picked, setType] = useState(BUS)         // BUS | CARGO | CAR
   const [carDest, setCarDest] = useState('')
   const [carDate, setCarDate] = useState(localYmd())
-  const [carBranch, setCarBranch] = useState('')    // Carguero: agencia de destino
   const [trip, setTrip] = useState(EMPTY_TRIP)      // Carguero: hora, conductores y placa (modal). Si se eligen de lista, conductores y placa guardan su id
   // Conductores y placas registrados en kargo (los de konnect son de Buses). Sin ninguno registrado, se escriben a mano
   const drivers = activeDrivers(s)
@@ -321,7 +320,7 @@ export default function NewManifest() {
       .map((sv) => ({ ...sv, originCityId: origin, finalDestCityId: sv.destCityId, destCityId: dest })))
   }
 
-  const eligible = pick ? eligibleFor(s, me.branchId, pick.destCityId, pick.kind || BUS, pick.destBranchId) : []
+  const eligible = pick ? eligibleFor(s, me.branchId, pick.destCityId, pick.kind || BUS) : []
 
   // Salidas visibles en el popup: si la fecha es hoy, las que ya partieron solo con «Mostrar servicios en viaje»
   const nowHm = new Date().toTimeString().slice(0, 5)
@@ -339,19 +338,13 @@ export default function NewManifest() {
     setPick(sv)
   }
 
-  // Carguero: con el destino y la agencia se abre el modal de los datos del viaje y sus encomiendas
-  const cargoBranches = s.branches.filter((b) => b.status === 'Active' && b.cityId === carDest)
-  const changeCarDest = (v) => {
-    const list = s.branches.filter((b) => b.status === 'Active' && b.cityId === v)
-    setCarDest(v); setCarBranch(list.length === 1 ? list[0].id : '')
-  }
+  // Carguero: con el destino se abre el modal de los datos del viaje y sus encomiendas
   const openCargo = (e) => {
     e.preventDefault()
     if (!carDest) { toast('Selecciona la ciudad de destino', 'err'); return }
-    if (!carBranch) { toast('Selecciona la agencia de destino', 'err'); return }
     if (!carDate) { toast('Indica la fecha', 'err'); return }
     setTrip(EMPTY_TRIP); setSelected([])
-    setPick({ kind: CARGO, originCityId: myCity, destCityId: carDest, destBranchId: carBranch, date: carDate })
+    setPick({ kind: CARGO, originCityId: myCity, destCityId: carDest, date: carDate })
   }
 
   // Vehículo particular: valida los datos del vehículo y del conductor y abre la selección de encomiendas
@@ -393,7 +386,7 @@ export default function NewManifest() {
     const base = { code: number, createdBy: me.name, originBranchId: me.branchId, originCityId: sv.originCityId, destCityId: sv.destCityId, date: new Date().toISOString(),
       shipmentCodes: selected, status: 'Creado', receivedAt: null, receivedCodes: [] }
     const m = cargo
-      ? { ...base, type: CARGO, grtAuto: true, grtBy: me.id, destBranchId: sv.destBranchId, serviceId: null, service: null, travelDate: sv.date, departTime: t.time,
+      ? { ...base, type: CARGO, grtAuto: true, grtBy: me.id, serviceId: null, service: null, travelDate: sv.date, departTime: t.time,
           vehicle: t.plate, busBrand: bus?.brand || '', ...(bus?.permit ? { permit: bus.permit } : {}),
           driver1: t.driver1, driver2: t.driver2 || '-', driverLicense: d1?.license || '', driver2License: d2?.license || '' }
       : sv.kind
@@ -410,7 +403,7 @@ export default function NewManifest() {
       shipments: st.shipments.map((x) => selected.includes(x.code) ? { ...x, manifestCode: number, ...((serviceTypeOn(st) || (flow && x.transport)) && sv.kind !== CAR ? { transport: cargo ? CARGO : BUS } : {}) } : x)
     }, { module: 'Manifiesto', action: 'Manifiesto creado', record: `Manifest(${number})`, after: `${sv.kind ? `${sv.kind.toLowerCase()} ${cargo ? t.plate : sv.plate}` : `servicio: ${sv.id}`}, encomiendas: ${selected.length}` })
     toast(`Manifiesto ${number} creado${cargo ? ': sus GRT se están generando' : ''}`)
-    if (sv.kind) { setCar(EMPTY_CAR); setCarDest(''); setCarBranch('') }
+    if (sv.kind) { setCar(EMPTY_CAR); setCarDest('') }
     closeWizard()
   }
 
@@ -451,8 +444,7 @@ export default function NewManifest() {
         </div>}
       {type === CARGO ? (
         <form className="filters mtype-form" onSubmit={openCargo}>
-          <Field label="Ciudad de Destino" required><Select value={carDest} onChange={changeCarDest} options={cities.filter((c) => c.value !== myCity)} /></Field>
-          <Field label="Agencia destino" required><Select value={carBranch} disabled={!carDest} onChange={setCarBranch} options={cargoBranches.map((b) => ({ value: b.id, label: b.name }))} /></Field>
+          <Field label="Ciudad de Destino" required><Select value={carDest} onChange={setCarDest} options={cities.filter((c) => c.value !== myCity)} /></Field>
           <Field label="Fecha"><DateInput clearable={false} value={carDate} onChange={(e) => setCarDate(e.target.value)} /></Field>
           <button className="btn orange" type="submit">Buscar</button>
         </form>
@@ -527,7 +519,7 @@ export default function NewManifest() {
       )}
       {pick && (
         <Modal wide width={1250} height={pick.kind ? undefined : pickHeight || undefined} footerCenter title={pick.kind === CARGO
-          ? `Nuevo manifiesto · Carguero (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${branchName(s, pick.destBranchId)}, ${pick.date.split('-').reverse().join('/')})`
+          ? `Nuevo manifiesto · Carguero (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.date.split('-').reverse().join('/')})`
           : pick.kind
           ? `Nuevo manifiesto · ${pick.kind} ${pick.plate} (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.date.split('-').reverse().join('/')})`
           : `Nuevo manifiesto · Servicio ${serviceLabel(s, pick)} (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.time})`} onClose={closeWizard} footer={<>
@@ -537,6 +529,7 @@ export default function NewManifest() {
           {!pick.kind && <Steps now={2} onPrev={() => setPick(null)} />}
           {pick.kind === CARGO && (
             <div className="wiz-box trip-box">
+            <h4 className="pick-h">Establezca los datos del servicio</h4>
             <div className="grid4 cargo-trip">
               <Field label="Hora de salida" required><input type="time" value={trip.time} onChange={(e) => setTrip({ ...trip, time: e.target.value })} /></Field>
               <Field label="Conductor 1" required>{pickDriver
@@ -557,7 +550,7 @@ export default function NewManifest() {
             <table className="tbl">
               <thead><tr>
                 <th className="ck-col"><input type="checkbox" className="md-check" aria-label="Seleccionar todo" checked={eligible.length > 0 && selected.length === eligible.length} onChange={(e) => setSelected(e.target.checked ? eligible.map((x) => x.code) : [])} /></th>
-                <th>Código</th><th>Descripción</th><th>Comentarios</th><th>Destinatario</th><th>Sucursal destino</th><th>Artículos</th><th>Pago</th>
+                <th>Código</th><th>Descripción</th><th>Comentarios</th><th>Destinatario</th><th>Agencia destino</th><th>Artículos</th><th>Pago</th>
               </tr></thead>
               <tbody>{eligible.map((x) => (
                 <tr key={x.code} className="sv-ship" onClick={(e) => { if (e.target.tagName !== 'INPUT') setSelected(selected.includes(x.code) ? selected.filter((c) => c !== x.code) : [...selected, x.code]) }}>

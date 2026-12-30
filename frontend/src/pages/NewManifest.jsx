@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore, setState, getState, takeCorrelative, fmtDateTime, branchName, uid, localYmd, can } from '../data/store.js'
 import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, toast, DateInput } from '../components/ui.jsx'
 import ManifestPrint from '../components/ManifestPrint.jsx'
 import ShipmentDetail from '../components/ShipmentDetail.jsx'
 import { GrtDoc } from './Shipments.jsx'
-import { konnectOn, konnectDestinations, servicesOn, loadDepartures, refreshFleet, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
+import { konnectOn, konnectDestinations, servicesOn, loadDepartures, refreshFleet, refreshManifestService, manifestMissing, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
 import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, issueGrts, newFlowOn, transportOf } from '../data/grt.js'
 
 const CAR = 'Vehículo Particular'
@@ -104,9 +104,28 @@ export function ManifestDetail({ manifest, onClose }) {
     toast('Artículos eliminados del manifiesto')
     setSel([])
   }
+  // Bus y conductores se asignan en konnect muchas veces después de crear el manifiesto: se traen al abrirlo
+  const missing = manifestMissing(m)
+  const [checking, setChecking] = useState(false)
+  useEffect(() => {
+    if (m.status !== 'Creado' && !(generated && missing.length)) return
+    refreshManifestService(m.code).catch(() => {})
+  }, [m.code])
+
   // Generar Manifiesto: si aún está «Creado», queda despachado (En ruta) con sus encomiendas y se abre la impresión
-  const generate = () => {
+  const generate = async () => {
     if (m.status === 'Creado') {
+      setChecking(true)
+      let offline = ''
+      try { await refreshManifestService(m.code) } catch (e) { offline = e.message }
+      setChecking(false)
+      const now = getState().manifests.find((x) => x.code === m.code)
+      if (now?.status !== 'Creado') return
+      const miss = manifestMissing(now)
+      if (miss.length) {
+        toast(`No se puede generar el manifiesto: falta ${miss.join(' y ')}. ${offline ? `No se pudo consultar konnect (${offline}).` : 'Asígnalo en konnect y vuelve a intentarlo.'}`, 'err')
+        return
+      }
       // Carguero: la hoja lleva el número de cada guía, así que se completan las que falten (el envío sigue por detrás)
       if (!issueGrts(m.code)) { toast(GRT_SERIES_MSG, 'err'); return }
       setState((st) => ({
@@ -167,12 +186,15 @@ export function ManifestDetail({ manifest, onClose }) {
             {canEdit && <button className="btn red" disabled={!sel.length} onClick={removeItems}>Eliminar Artículos</button>}
             {canDelete && <button className="btn red" onClick={removeManifest}>Eliminar manifiesto</button>}
           </div>
-          {m.status === 'Creado' && <button className="btn orange" onClick={generate} disabled={!m.shipmentCodes.length} title="Genera el manifiesto y lo pone En ruta">Generar Manifiesto</button>}
+          {m.status === 'Creado' && <button className="btn orange" onClick={generate} disabled={checking || !m.shipmentCodes.length} title="Genera el manifiesto y lo pone En ruta">{checking ? 'Consultando konnect…' : 'Generar Manifiesto'}</button>}
         </div>
       }>
         <div className="md-info">
           {cols.map((c, i) => <div key={i}>{c.map(([k, v]) => <p key={k}><b>{k}:</b> {v}</p>)}</div>)}
         </div>
+        {m.status === 'Creado' && missing.length > 0 && (
+          <p className="md-miss" role="status">Falta {missing.join(' y ')}. Asígnalo en konnect para poder generar el manifiesto.</p>
+        )}
         <section className="md-items">
           <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d={BOX_ICON} /></svg> Artículos</h3>
           {grt && grt.total > 0 && (
@@ -219,11 +241,11 @@ export function ManifestDetail({ manifest, onClose }) {
           {addable.length === 0 ? <p className="empty">No hay encomiendas pendientes para este destino.</p> : (
             <table className="tbl">
               <thead><tr><th className="ck-col"><input type="checkbox" className="md-check" aria-label="Seleccionar todo" checked={addSel.length === addable.length} onChange={(e) => setAddSel(e.target.checked ? addable.map((x) => x.code) : [])} /></th>
-                <th>Código</th><th>Descripción</th><th>Destinatario</th><th>Sucursal destino</th></tr></thead>
+                <th>Código</th><th>Descripción</th><th>Comentarios</th><th>Destinatario</th><th>Sucursal destino</th></tr></thead>
               <tbody>{addable.map((x) => (
                 <tr key={x.code}>
                   <td className="ck-col"><input type="checkbox" className="md-check" aria-label={`Seleccionar ${x.code}`} checked={addSel.includes(x.code)} onChange={(e) => setAddSel(e.target.checked ? [...addSel, x.code] : addSel.filter((c) => c !== x.code))} /></td>
-                  <td>{x.code}</td><td>{x.items.map((i) => `${i.qty} ${i.desc}`).join(', ')}</td><td>{x.receiver.name}</td><td>{branchName(s, x.destBranchId)}</td>
+                  <td>{x.code}</td><td>{x.items.map((i) => `${i.qty} ${i.desc}`).join(', ').toUpperCase()}</td><td>{x.items.map((i) => i.comment).filter(Boolean).join(', ').toUpperCase() || '-'}</td><td>{x.receiver.name}</td><td>{branchName(s, x.destBranchId)}</td>
                 </tr>
               ))}</tbody>
             </table>
@@ -536,12 +558,12 @@ export default function NewManifest() {
             <table className="tbl">
               <thead><tr>
                 <th className="ck-col"><input type="checkbox" className="md-check" aria-label="Seleccionar todo" checked={eligible.length > 0 && selected.length === eligible.length} onChange={(e) => setSelected(e.target.checked ? eligible.map((x) => x.code) : [])} /></th>
-                <th>Código</th><th>Destinatario</th><th>Sucursal destino</th><th>Artículos</th><th>Pago</th>
+                <th>Código</th><th>Descripción</th><th>Comentarios</th><th>Destinatario</th><th>Sucursal destino</th><th>Artículos</th><th>Pago</th>
               </tr></thead>
               <tbody>{eligible.map((x) => (
                 <tr key={x.code} className="sv-ship" onClick={(e) => { if (e.target.tagName !== 'INPUT') setSelected(selected.includes(x.code) ? selected.filter((c) => c !== x.code) : [...selected, x.code]) }}>
                   <td className="ck-col"><input type="checkbox" className="md-check" aria-label={`Seleccionar ${x.code}`} checked={selected.includes(x.code)} onChange={(e) => setSelected(e.target.checked ? [...selected, x.code] : selected.filter((c) => c !== x.code))} /></td>
-                  <td>{x.code}</td><td>{x.receiver.name}</td><td>{branchName(s, x.destBranchId)}</td>
+                  <td>{x.code}</td><td>{x.items.map((i) => `${i.qty} ${i.desc}`).join(', ').toUpperCase()}</td><td>{x.items.map((i) => i.comment).filter(Boolean).join(', ').toUpperCase() || '-'}</td><td>{x.receiver.name}</td><td>{branchName(s, x.destBranchId)}</td>
                   <td>{x.items.reduce((a, i) => a + i.qty, 0)}</td><td>{x.paid ? 'Pagado' : 'Por pagar'}</td>
                 </tr>
               ))}</tbody>

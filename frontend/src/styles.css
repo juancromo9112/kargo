@@ -1470,3 +1470,6 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .wiz b { display: block; font-size: 14px; font-weight: 600; }
 .wiz small { display: block; font-size: 12px; }
 .wiz li.on b, .wiz li.done b { color: #333; }
+
+/* Aviso en el detalle del manifiesto: falta conductor o placa */
+.md-miss { margin: 14px 0; padding: 10px 14px; border-radius: 8px; background: var(--red-soft); color: #a32036; font-size: 13.5px; }

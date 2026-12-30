@@ -230,6 +230,36 @@ export function servicesOn(s, fecha) {
 }
 
 /**
+ * Trae de konnect el bus y los conductores de la salida de un manifiesto de Bus: suelen asignarse
+ * después de crearlo. Un dato que konnect no devuelve no borra el que ya tenía. Solo guarda si algo cambió.
+ */
+export async function refreshManifestService(code) {
+  const find = () => getState().manifests.find((x) => x.code === code)
+  const m = find()
+  if (!konnectOn(getState()) || !m?.service || m.service.source !== 'konnect') return
+  const fecha = m.service.date || m.travelDate
+  const [dep, disp] = await Promise.all([
+    get(`/api/scheduled-bus-services/departures?fecha=${fecha}`), get(`/api/service-dispatch?fecha=${fecha}&list=1`)
+  ])
+  const s = getState()
+  const day = { departures: dep.departures || [], dispatch: disp.records || {} }
+  const now = servicesOn({ ...s, konnect: { ...s.konnect, byDate: { [fecha]: day } } }, fecha).find((x) => String(x.id) === String(m.serviceId))
+  const cur = find()
+  if (!now || !cur || cur.status === 'Anulado') return
+  const service = { ...cur.service }
+  if (now.plate) Object.assign(service, { busId: now.busId, bus: now.bus, plate: now.plate })
+  if (now.crew.length) Object.assign(service, { crew: now.crew, driverLicense: now.driverLicense })
+  if (now.aux) service.aux = now.aux
+  const patch = { service, vehicle: service.plate || '-', driver1: service.crew?.[0] || '-', driver2: service.crew?.[1] || '-' }
+  if (Object.keys(patch).every((k) => JSON.stringify(patch[k]) === JSON.stringify(cur[k]))) return
+  setState((st) => ({ manifests: st.manifests.map((x) => x.code === code ? { ...x, ...patch } : x) }),
+    { module: 'Manifiesto', action: 'Bus y conductores actualizados desde konnect', record: `Manifest(${code})`, after: `${patch.vehicle} · ${patch.driver1}` })
+}
+
+/** Lo que falta para generar un manifiesto: conductor y/o placa del bus. */
+export const manifestMissing = (m) => [(!m.driver1 || m.driver1 === '-') && 'conductor', (!m.vehicle || m.vehicle === '-') && 'placa del bus'].filter(Boolean)
+
+/**
  * Qué le falta a una salida de konnect para asignarle encomiendas: bus (placa) y/o tripulación.
  * «Skip bus plate» y «Skip crew» (Configuración de cuenta) saltan cada validación.
  * Devuelve [] si se puede asignar.

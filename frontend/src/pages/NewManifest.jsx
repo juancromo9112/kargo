@@ -8,6 +8,7 @@ import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, ser
 import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, issueGrts, newFlowOn, transportOf } from '../data/grt.js'
 
 const CAR = 'Vehículo Particular'
+const EMPTY_TRIP = { time: '', driver1: '', driver2: '', plate: '' }
 const EMPTY_CAR = { plate: '', permit: '', driverDoc: '', driverName: '', driverLicense: '', driverLast: '' }
 const TypeIcon = ({ d }) => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>
 const BUS_ICON = 'M4 16c0 .88.39 1.67 1 2.22V20a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h8v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10Zm3.5 1a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm9 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3ZM18 11H6V6h12v5Z'
@@ -15,8 +16,8 @@ const TRUCK_ICON = 'M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2a3 3 0 0 0 6 0h6a3 3 0 0 0 
 const CAR_ICON = 'M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8l-2.08-5.99ZM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3ZM5 11l1.5-4.5h11L19 11H5Z'
 
 // Encomiendas que pueden ir en un manifiesto: en origen, sin manifiesto, de la agencia y con destino en esa ciudad.
-// Con el nuevo flujo de envíos, además del mismo tipo de servicio (Buses o Carguero)
-const eligibleFor = (st, branchId, destCityId, type) => st.shipments.filter((x) => x.status === 'Origen' && !x.manifestCode && x.originBranchId === branchId &&
+// Con el nuevo flujo de envíos, además del mismo tipo de servicio (Buses o Carguero). Carguero va a una sola agencia
+const eligibleFor = (st, branchId, destCityId, type, destBranchId) => st.shipments.filter((x) => (!destBranchId || x.destBranchId === destBranchId) && x.status === 'Origen' && !x.manifestCode && x.originBranchId === branchId &&
   st.branches.find((b) => b.id === x.destBranchId)?.cityId === destCityId &&
   (!(newFlowOn(st) || type === CARGO) || transportOf(x) === (type === CARGO ? CARGO : BUS)))
 
@@ -57,7 +58,7 @@ export function ManifestDetail({ manifest, onClose }) {
   const [grtOf, setGrtOf] = useState(null)      // encomienda cuya GRT se muestra (ícono PDF)
 
   // Encomiendas que se pueden sumar: en origen, sin manifiesto, de la agencia y con destino en la ciudad del manifiesto
-  const addable = eligibleFor(s, m.originBranchId, m.destCityId, m.type)
+  const addable = eligibleFor(s, m.originBranchId, m.destCityId, m.type, m.destBranchId)
 
   const addItems = () => {
     if (!addSel.length) { toast('Selecciona al menos una encomienda', 'err'); return }
@@ -127,9 +128,9 @@ export function ManifestDetail({ manifest, onClose }) {
     ['Licencia del conductor', m.driverLicense || sv.driverLicense || '-']
   ], [
     ['Origen', [city(m.originCityId), originBranch?.address].filter(Boolean).join(', ')],
-    ['Destino', city(m.destCityId)],
+    ['Destino', [city(m.destCityId), m.destBranchId && branchName(s, m.destBranchId)].filter(Boolean).join(', ')],
     ['Fecha de salida', travelDate],
-    ['Hora de salida', isCar ? '-' : hour12(sv.time)]
+    ['Hora de salida', hour12(isCar ? m.departTime : sv.time)]
   ]]
   const allSel = ships.length > 0 && sel.length === ships.length
 
@@ -196,14 +197,14 @@ export function ManifestDetail({ manifest, onClose }) {
           <button className="btn ghost" onClick={() => setAdding(false)}>Cancelar</button>
           <button className="btn red" onClick={addItems}>Agregar ({addSel.length})</button>
         </>}>
-          <p className="muted">Encomiendas en origen de {branchName(s, m.originBranchId)} que van a {city(m.destCityId)} y aún no están en un manifiesto.</p>
+          <p className="muted">Encomiendas en origen de {branchName(s, m.originBranchId)} que van a {m.destBranchId ? branchName(s, m.destBranchId) : city(m.destCityId)} y aún no están en un manifiesto.</p>
           {addable.length === 0 ? <p className="empty">No hay encomiendas pendientes para este destino.</p> : (
             <table className="tbl">
-              <thead><tr><th><input type="checkbox" aria-label="Seleccionar todo" checked={addSel.length === addable.length} onChange={(e) => setAddSel(e.target.checked ? addable.map((x) => x.code) : [])} /></th>
+              <thead><tr><th className="ck-col"><input type="checkbox" className="md-check" aria-label="Seleccionar todo" checked={addSel.length === addable.length} onChange={(e) => setAddSel(e.target.checked ? addable.map((x) => x.code) : [])} /></th>
                 <th>Código</th><th>Descripción</th><th>Destinatario</th><th>Sucursal destino</th></tr></thead>
               <tbody>{addable.map((x) => (
                 <tr key={x.code}>
-                  <td><input type="checkbox" checked={addSel.includes(x.code)} onChange={(e) => setAddSel(e.target.checked ? [...addSel, x.code] : addSel.filter((c) => c !== x.code))} /></td>
+                  <td className="ck-col"><input type="checkbox" className="md-check" aria-label={`Seleccionar ${x.code}`} checked={addSel.includes(x.code)} onChange={(e) => setAddSel(e.target.checked ? [...addSel, x.code] : addSel.filter((c) => c !== x.code))} /></td>
                   <td>{x.code}</td><td>{x.items.map((i) => `${i.qty} ${i.desc}`).join(', ')}</td><td>{x.receiver.name}</td><td>{branchName(s, x.destBranchId)}</td>
                 </tr>
               ))}</tbody>
@@ -228,12 +229,15 @@ export default function NewManifest() {
   const [traveling, setTraveling] = useState(false)
   const [results, setResults] = useState(null)
   const [pick, setPick] = useState(null)
+  const [pickHeight, setPickHeight] = useState(0)  // alto del modal de servicios, para que el de encomiendas mida igual
   const [selected, setSelected] = useState([])
   const [detail, setDetail] = useState(null)
   const [loading, setLoading] = useState(false)
   const [picked, setType] = useState(BUS)         // BUS | CARGO | CAR
   const [carDest, setCarDest] = useState('')
   const [carDate, setCarDate] = useState(localYmd())
+  const [carBranch, setCarBranch] = useState('')    // Carguero: agencia de destino
+  const [trip, setTrip] = useState(EMPTY_TRIP)      // Carguero: hora, conductores y placa (modal)
   const [car, setCar] = useState(EMPTY_CAR)
   const linked = konnectOn(s)
   const flow = newFlowOn(s)
@@ -262,7 +266,7 @@ export default function NewManifest() {
       .map((sv) => ({ ...sv, originCityId: origin, finalDestCityId: sv.destCityId, destCityId: dest })))
   }
 
-  const eligible = pick ? eligibleFor(s, me.branchId, pick.destCityId, pick.kind || BUS) : []
+  const eligible = pick ? eligibleFor(s, me.branchId, pick.destCityId, pick.kind || BUS, pick.destBranchId) : []
 
   // Salidas visibles en el popup: si la fecha es hoy, las que ya partieron solo con «Mostrar servicios en viaje»
   const nowHm = new Date().toTimeString().slice(0, 5)
@@ -272,11 +276,27 @@ export default function NewManifest() {
   const openPick = (sv) => {
     const miss = serviceMissing(s, sv)   // «Skip bus plate» / «Skip crew» saltan cada validación
     if (miss.length) { toast(serviceMissingMsg(miss), 'err'); return }
+    setPickHeight(document.querySelector('.sv-modal')?.closest('.modal')?.offsetHeight || 0)
     setPick(sv)
     setSelected([])
   }
 
-  // Carguero o vehículo particular: valida los datos del vehículo y del conductor y abre la selección de encomiendas
+  // Carguero: con el destino y la agencia se abre el modal de los datos del viaje y sus encomiendas
+  const cargoBranches = s.branches.filter((b) => b.status === 'Active' && b.cityId === carDest)
+  const changeCarDest = (v) => {
+    const list = s.branches.filter((b) => b.status === 'Active' && b.cityId === v)
+    setCarDest(v); setCarBranch(list.length === 1 ? list[0].id : '')
+  }
+  const openCargo = (e) => {
+    e.preventDefault()
+    if (!carDest) { toast('Selecciona la ciudad de destino', 'err'); return }
+    if (!carBranch) { toast('Selecciona la agencia de destino', 'err'); return }
+    if (!carDate) { toast('Indica la fecha', 'err'); return }
+    setTrip(EMPTY_TRIP); setSelected([])
+    setPick({ kind: CARGO, originCityId: myCity, destCityId: carDest, destBranchId: carBranch, date: carDate })
+  }
+
+  // Vehículo particular: valida los datos del vehículo y del conductor y abre la selección de encomiendas
   const openCar = (e) => {
     e.preventDefault()
     const c = Object.fromEntries(Object.entries(car).map(([k, v]) => [k, v.trim()]))
@@ -292,17 +312,27 @@ export default function NewManifest() {
   }
 
   const create = () => {
-    if (!selected.length) { toast('Selecciona al menos una encomienda', 'err'); return }
     const sv = pick
-    const st = getState()
     const cargo = sv.kind === CARGO
+    const t = { time: trip.time, driver1: trip.driver1.trim().toUpperCase(), driver2: trip.driver2.trim().toUpperCase(), plate: trip.plate.trim().toUpperCase() }
+    if (cargo) {
+      if (!t.time) { toast('Ingresa la hora de salida', 'err'); return }
+      if (!t.driver1) { toast('Ingresa el Conductor 1', 'err'); return }
+      if (t.driver1 === t.driver2) { toast('El Conductor 2 debe ser distinto del Conductor 1', 'err'); return }
+      if (!t.plate) { toast('Ingresa la placa del bus', 'err'); return }
+    }
+    if (!selected.length) { toast('Selecciona al menos una encomienda', 'err'); return }
+    const st = getState()
     if (cargo && !grtSeriesEnough(st, me.branchId, selected.length)) { toast(GRT_SERIES_MSG, 'err'); return }
     const { series, number } = takeCorrelative(st, me.branchId, 'Manifiesto')
     if (!number) { toast('La agencia no tiene serie de manifiesto activa (Series y Correlativos)', 'err'); return }
     const base = { code: number, createdBy: me.name, originBranchId: me.branchId, originCityId: sv.originCityId, destCityId: sv.destCityId, date: new Date().toISOString(),
       shipmentCodes: selected, status: 'Creado', receivedAt: null, receivedCodes: [] }
-    const m = sv.kind
-      ? { ...base, type: sv.kind, ...(cargo ? { grtAuto: true, grtBy: me.id } : {}), serviceId: null, service: null, travelDate: sv.date, vehicle: sv.plate, permit: sv.permit,
+    const m = cargo
+      ? { ...base, type: CARGO, grtAuto: true, grtBy: me.id, destBranchId: sv.destBranchId, serviceId: null, service: null, travelDate: sv.date, departTime: t.time,
+          vehicle: t.plate, driver1: t.driver1, driver2: t.driver2 || '-' }
+      : sv.kind
+      ? { ...base, type: sv.kind, serviceId: null, service: null, travelDate: sv.date, vehicle: sv.plate, permit: sv.permit,
           driver1: `${sv.driverName} ${sv.driverLast}`.toUpperCase(), driver2: '-', driverDoc: sv.driverDoc, driverLicense: sv.driverLicense }
       : { ...base, type: 'Bus', serviceId: sv.id, service: sv, travelDate: sv.date,
           driver1: sv.crew?.[0] || '-', driver2: sv.crew?.[1] || '-', vehicle: sv.plate || '-' }
@@ -313,10 +343,10 @@ export default function NewManifest() {
       series, invoiceQueue,
       manifests: [m, ...st.manifests],
       shipments: st.shipments.map((x) => selected.includes(x.code) ? { ...x, manifestCode: number } : x)
-    }, { module: 'Manifiesto', action: 'Manifiesto creado', record: `Manifest(${number})`, after: `${sv.kind ? `${sv.kind.toLowerCase()} ${sv.plate}` : `servicio: ${sv.id}`}, encomiendas: ${selected.length}` })
+    }, { module: 'Manifiesto', action: 'Manifiesto creado', record: `Manifest(${number})`, after: `${sv.kind ? `${sv.kind.toLowerCase()} ${cargo ? t.plate : sv.plate}` : `servicio: ${sv.id}`}, encomiendas: ${selected.length}` })
     toast(`Manifiesto ${number} creado${cargo ? ': sus GRT se están generando' : ''}`)
     if (flow) setDetail(m) // se sigue directo con el manifiesto hasta imprimirlo
-    if (sv.kind) { setCar(EMPTY_CAR); setCarDest('') }
+    if (sv.kind) { setCar(EMPTY_CAR); setCarDest(''); setCarBranch('') }
     setPick(null)
     setResults(null)
   }
@@ -354,7 +384,14 @@ export default function NewManifest() {
             </button>
           </div>
         </div>
-      {type !== BUS ? (
+      {type === CARGO ? (
+        <form className="filters mtype-form" onSubmit={openCargo}>
+          <Field label="Ciudad de Destino" required><Select value={carDest} onChange={changeCarDest} options={cities.filter((c) => c.value !== myCity)} /></Field>
+          <Field label="Agencia destino" required><Select value={carBranch} disabled={!carDest} onChange={setCarBranch} options={cargoBranches.map((b) => ({ value: b.id, label: b.name }))} /></Field>
+          <Field label="Fecha"><DateInput clearable={false} value={carDate} onChange={(e) => setCarDate(e.target.value)} /></Field>
+          <button className="btn orange" type="submit">Buscar</button>
+        </form>
+      ) : type === CAR ? (
         <form className="mtype-form" onSubmit={openCar}>
             <div className="grid3">
               <Field label="Ciudad de Origen"><Select value={myCity} onChange={() => {}} options={cities} placeholder={null} disabled /></Field>
@@ -367,7 +404,7 @@ export default function NewManifest() {
               <Field label="Nombre del Conductor"><input value={car.driverName} onChange={(e) => setCar({ ...car, driverName: e.target.value })} /></Field>
               <Field label="Apellido del conductor"><input value={car.driverLast} onChange={(e) => setCar({ ...car, driverLast: e.target.value })} /></Field>
             </div>
-            <div className="mtype-submit"><button className="btn red" type="submit">{type === CARGO ? 'Seleccionar encomiendas' : 'Creación de Manifiesto de Buses'}</button></div>
+            <div className="mtype-submit"><button className="btn red" type="submit">Creación de Manifiesto de Buses</button></div>
         </form>
       ) : (
         <form className="filters mtype-form" onSubmit={search}>
@@ -397,9 +434,10 @@ export default function NewManifest() {
         ]} />
       </Card>
 
-      {results && (
-        <Modal wide width={1250} title={`Servicios · ${cityName(origin)} → ${cityName(dest)} · ${date.split('-').reverse().join('/')}`} onClose={() => { if (!pick) setResults(null) }} footer={<button className="btn ghost" onClick={() => setResults(null)}>Cerrar</button>}>
-            <div className="sv-bar">
+      {/* Mientras se eligen las encomiendas, el de servicios se oculta; al cancelar vuelve a aparecer */}
+      {results && !pick && (
+        <Modal wide width={1250} title={`Servicios · ${cityName(origin)} → ${cityName(dest)} · ${date.split('-').reverse().join('/')}`} onClose={() => setResults(null)} footer={<button className="btn ghost" onClick={() => setResults(null)}>Cerrar</button>}>
+            <div className="sv-bar sv-modal">
               {can(s, 'Allow to show in journey services') && <button type="button" className="link coral" onClick={() => setTraveling(!traveling)}>{traveling ? 'Ocultar servicios en viaje' : 'Mostrar servicios en viaje'}</button>}
               <label className="sv-day">{loading ? 'Consultando konnect…' : 'Fecha'}
                 <DateInput clearable={false} value={date} disabled={loading} onChange={(e) => { const d = e.target.value; if (!d) return; setDate(d); runSearch(d) }} />
@@ -420,22 +458,32 @@ export default function NewManifest() {
         </Modal>
       )}
       {pick && (
-        <Modal wide footerCenter title={pick.kind
+        <Modal wide width={1250} height={pick.kind ? undefined : pickHeight || undefined} footerCenter title={pick.kind === CARGO
+          ? `Nuevo manifiesto · Carguero (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${branchName(s, pick.destBranchId)}, ${pick.date.split('-').reverse().join('/')})`
+          : pick.kind
           ? `Nuevo manifiesto · ${pick.kind} ${pick.plate} (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.date.split('-').reverse().join('/')})`
           : `Nuevo manifiesto · Servicio ${serviceLabel(s, pick)} (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.time})`} onClose={() => setPick(null)} footer={<>
           <button className="btn ghost" onClick={() => setPick(null)}>Cancelar</button>
-          <button className="btn orange" disabled={!selected.length} onClick={create}>{flow ? 'Crear Manifiesto' : 'Aceptar'} ({selected.length})</button>
+          <button className="btn orange" disabled={!selected.length} onClick={create}>{pick.kind === CARGO ? 'Crear' : flow ? 'Crear Manifiesto' : 'Aceptar'} ({selected.length})</button>
         </>}>
-          <p className="muted">Encomiendas{flow ? ` de ${pick.kind === CARGO ? 'Carguero' : 'Buses'}` : ''} en origen de tu agencia que van a {cityName(pick.destCityId)} y aún no están en un manifiesto.{pick.kind === CARGO && ' Al crearlo, sus GRT se generan y se envían al facturador por detrás.'}</p>
+          {pick.kind === CARGO && (
+            <div className="grid4 cargo-trip">
+              <Field label="Hora de salida" required><input type="time" value={trip.time} onChange={(e) => setTrip({ ...trip, time: e.target.value })} /></Field>
+              <Field label="Conductor 1" required><input value={trip.driver1} onChange={(e) => setTrip({ ...trip, driver1: e.target.value })} /></Field>
+              <Field label="Conductor 2"><input value={trip.driver2} onChange={(e) => setTrip({ ...trip, driver2: e.target.value })} /></Field>
+              <Field label="Placa del Bus" required><input value={trip.plate} maxLength={10} onChange={(e) => setTrip({ ...trip, plate: e.target.value.toUpperCase() })} /></Field>
+            </div>
+          )}
+          <p className="muted">Encomiendas{flow ? ` de ${pick.kind === CARGO ? 'Carguero' : 'Buses'}` : ''} en origen de tu agencia que van a {pick.destBranchId ? branchName(s, pick.destBranchId) : cityName(pick.destCityId)} y aún no están en un manifiesto.{pick.kind === CARGO && ' Al crearlo, sus GRT se generan y se envían al facturador por detrás.'}</p>
           {eligible.length === 0 ? <p className="empty">No hay encomiendas pendientes para este destino.</p> : (
             <table className="tbl">
               <thead><tr>
-                <th><input type="checkbox" aria-label="Seleccionar todo" checked={eligible.length > 0 && selected.length === eligible.length} onChange={(e) => setSelected(e.target.checked ? eligible.map((x) => x.code) : [])} /></th>
+                <th className="ck-col"><input type="checkbox" className="md-check" aria-label="Seleccionar todo" checked={eligible.length > 0 && selected.length === eligible.length} onChange={(e) => setSelected(e.target.checked ? eligible.map((x) => x.code) : [])} /></th>
                 <th>Código</th><th>Destinatario</th><th>Sucursal destino</th><th>Artículos</th><th>Pago</th>
               </tr></thead>
               <tbody>{eligible.map((x) => (
                 <tr key={x.code} className="sv-ship" onClick={(e) => { if (e.target.tagName !== 'INPUT') setSelected(selected.includes(x.code) ? selected.filter((c) => c !== x.code) : [...selected, x.code]) }}>
-                  <td><input type="checkbox" checked={selected.includes(x.code)} onChange={(e) => setSelected(e.target.checked ? [...selected, x.code] : selected.filter((c) => c !== x.code))} /></td>
+                  <td className="ck-col"><input type="checkbox" className="md-check" aria-label={`Seleccionar ${x.code}`} checked={selected.includes(x.code)} onChange={(e) => setSelected(e.target.checked ? [...selected, x.code] : selected.filter((c) => c !== x.code))} /></td>
                   <td>{x.code}</td><td>{x.receiver.name}</td><td>{branchName(s, x.destBranchId)}</td>
                   <td>{x.items.reduce((a, i) => a + i.qty, 0)}</td><td>{x.paid ? 'Pagado' : 'Por pagar'}</td>
                 </tr>

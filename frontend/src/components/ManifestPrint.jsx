@@ -31,7 +31,7 @@ export default function ManifestPrint({ manifest: m, onClose }) {
   const company = { ...ACCOUNT_DEFAULTS, ...s.company }
   const city = (id) => s.cities.find((c) => c.id === id)?.name || '-'
   const sv = m.service || s.services.find((v) => String(v.id) === String(m.serviceId))
-  const time = sv?.time || ''
+  const time = sv?.time || m.departTime || ''
   const travel = m.travelDate || (m.date || '').slice(0, 10)
   const isCar = m.type !== 'Bus'
   const issuer = m.createdBy || s.session?.name || '-'  // quien creó el manifiesto entrega la carga al piloto

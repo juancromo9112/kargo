@@ -229,7 +229,7 @@ export function DateInput({ value, onChange, min, max, disabled, className = '',
   )
 }
 
-export function Modal({ title, onClose, children, footer, wide, width, footerCenter, headerExtra }) {
+export function Modal({ title, onClose, children, footer, wide, width, height, footerCenter, headerExtra }) {
   const tx = useUiText()
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose()
@@ -238,12 +238,12 @@ export function Modal({ title, onClose, children, footer, wide, width, footerCen
   }, [onClose])
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'wide' : ''}`} style={width ? { width: `min(${width}px, 100%)` } : undefined} role="dialog" aria-label={title}>
+      <div className={`modal ${wide ? 'wide' : ''}`} style={width || height ? { ...(width ? { width: `min(${width}px, 100%)` } : {}), ...(height ? { height } : {}) } : undefined} role="dialog" aria-label={title}>
         <header className="modal-h">
           <div className="modal-title"><h3>{title}</h3>{headerExtra}</div>
           <button className="icon-btn" onClick={onClose} aria-label={tx.close}>✕</button>
         </header>
-        <div className="modal-b">{children}</div>
+        <div className="modal-b" style={height ? { flex: 1 } : undefined}>{children}</div>
         {footer && <footer className={`modal-f ${footerCenter ? 'center' : ''}`}>{footer}</footer>}
       </div>
     </div>

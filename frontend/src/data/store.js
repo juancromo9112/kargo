@@ -69,6 +69,15 @@ function migrate(s) {
     s.roles = (s.roles || []).map((r) => r.id === 'r1' ? { ...r, privileges: [...new Set([...r.privileges, 'Show kargo app Tab'])] } : r)
     s.flags = { ...(s.flags || {}), kargoApp: true }
   }
+  // El nuevo flujo de envíos ya no tiene interruptor propio (ver newFlowOn en data/grt.js)
+  if (s.config && 'shipmentFlow' in s.config) { const { shipmentFlow, ...config } = s.config; s.config = config }
+  // Conductores y Vehículos Cargueros (una sola vez): el Admin recibe sus privilegios
+  s.drivers ||= []
+  s.cargoVehicles ||= []
+  if (!(s.flags || {}).fleet) {
+    s.roles = (s.roles || []).map((r) => r.id === 'r1' ? { ...r, privileges: [...new Set([...r.privileges, 'Show Drivers Tab', 'Show Cargo Vehicles Tab'])] } : r)
+    s.flags = { ...(s.flags || {}), fleet: true }
+  }
   // Rol por defecto «Kargo Officer»: solo la sección kargo app (una sola vez, por si se borra después)
   if (!(s.flags || {}).kargoOfficer) {
     if (!s.roles.some((r) => r.name === 'Kargo Officer')) {

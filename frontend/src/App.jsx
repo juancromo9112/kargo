@@ -17,6 +17,7 @@ import Series from './pages/Series.jsx'
 import Invoicing from './pages/Invoicing.jsx'
 import * as Admin from './pages/Admin.jsx'
 import * as Config from './pages/Config.jsx'
+import * as Fleet from './pages/Fleet.jsx'
 import Customers from './pages/Customers.jsx'
 import KargoApp from './pages/KargoApp.jsx'
 
@@ -55,6 +56,8 @@ export default function App() {
           <Route path="/users" element={<Admin.Users />} />
           <Route path="/manage/branch" element={<Admin.Branches />} />
           <Route path="/manage/destination" element={<Admin.Destinations />} />
+          <Route path="/manage/drivers" element={<Fleet.Drivers />} />
+          <Route path="/manage/cargo-vehicles" element={<Fleet.CargoVehicles />} />
           <Route path="/reports" element={<Reports />} />
           <Route element={<Config.ConfigShell />}>
             <Route path="/account-configuration" element={<Admin.Accounts />} />

@@ -39,7 +39,7 @@ function ResetPasswordModal({ user, onClose }) {
 }
 
 // Formulario genérico de alta/edición. fields: [{ key, label, type, options, required }]
-function EditModal({ title, fields, value, onSave, onClose, en = false }) {
+export function EditModal({ title, fields, value, onSave, onClose, en = false }) {
   const [v, setV] = useState(value)
   const save = () => {
     const missing = fields.find((f) => f.required && !String(v[f.key] ?? '').trim())
@@ -69,7 +69,7 @@ function EditModal({ title, fields, value, onSave, onClose, en = false }) {
 // Estados guardados en español; en las páginas de Configuración se muestran en inglés
 const statusEn = (st) => ({ Activo: 'Active', Inactivo: 'Inactive', Pendiente: 'Pending', Enviado: 'Sent', Error: 'Error' }[st] || st)
 
-function useCrud(collection, module, label, savedMsg) {
+export function useCrud(collection, module, label, savedMsg) {
   const [edit, setEdit] = useState(null)
   const save = (row) => {
     const isNew = !row.id
@@ -436,7 +436,6 @@ export function KonnectCard() {
 const CONFIG_TEXT = [
   ['newManifestFlow', 'Allow new Manifest creation flow while creating shipment', 'The shipment is assigned to a service, put on the manifest of that service and the GRT of its items is generated as the shipment is created'],
   ['skipGrt', 'Allow to skip GRT Generation', 'The manifest is generated and received without the GRT of its items. Applies only while the new Manifest creation flow above is off'],
-  ['shipmentFlow', 'Allow to use new Shipments generation flow', 'The shipment is created for a type of service, Buses or Carguero, without service or GRT. Buses: the service is assigned from New Manifest and no GRT is generated. Carguero: the GRTs are generated and sent to the invoicing provider in the background once the manifest is created. Works only with the two options above disabled: enabling it disables them'],
   ['printerGroup', 'Allow to use printer group for CE/CP', 'Allow configuring internal series and sequence numbers for CE and CP documents.'],
   ['starsoftPush', 'Is enabled Starsoft entry push to Konnect', 'The Starsoft vouchers of the fiscal documents are recorded with the accounts of Settings > Starsoft Account Config and pushed to Konnect, every hour and from Manage > StarSoft Report Sync. Off, no voucher is recorded for the account.'],
   ['printOnDelivery', 'Print shipment details on every Delivery', 'The shipment details are printed on every delivery at the warehouse - cash, card and every other payment type - not only on the To be paid shipments.'],
@@ -447,13 +446,9 @@ const CONFIG_TEXT = [
 ]
 
 // Contenedor «Configuración del Sistema»: interruptor a la izquierda, título y descripción debajo (como en kargo)
-// «new Shipments generation flow» no convive con estos dos: al habilitarlo se deshabilitan y quedan bloqueados
-const FLOW_OFF = ['newManifestFlow', 'skipGrt']
 export function SystemConfigCard() {
   const s = useStore()
-  const locked = (k) => !!s.config.shipmentFlow && FLOW_OFF.includes(k) && !s.config[k]
   const toggle = (k, v) => {
-    if (k === 'shipmentFlow' && v) FLOW_OFF.filter((x) => s.config[x]).forEach((x) => toggle(x, false))
     setState((st) => ({ config: { ...st.config, [k]: v } }), { module: 'Configuración del Sistema', action: 'Configuración cambiada', record: k, before: String(!v), after: String(v) })
     toast(`${CONFIG_TEXT.find((c) => c[0] === k)[1]}: ${v ? 'enabled' : 'disabled'}`)
   }
@@ -462,9 +457,8 @@ export function SystemConfigCard() {
       <ul className="sys-config">
         {CONFIG_TEXT.map(([k, t, d]) => (
           <li key={k}>
-            <Switch checked={!!s.config[k]} disabled={locked(k)} onChange={(v) => toggle(k, v)} label={<strong>{t}</strong>} />
+            <Switch checked={!!s.config[k]} onChange={(v) => toggle(k, v)} label={<strong>{t}</strong>} />
             <p className="muted">{d}</p>
-            {locked(k) && <p className="sys-lock">Disabled while «Allow to use new Shipments generation flow» is on.</p>}
           </li>
         ))}
       </ul>

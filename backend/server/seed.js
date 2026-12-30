@@ -16,7 +16,7 @@ export const MIGRATION_PRIVILEGES = ['Show Migration Tab', 'Can Import Migration
 // Privilegios tal como aparecen en kargo › Roles › Asignar Privilegios (5 grupos + Migración)
 export const PRIVILEGE_GROUPS = [
   { name: 'Gestionar', items: [
-    'Show User Tab', 'Show Role Tab', 'Show Destination Tab', 'Show Branch Tab', 'Show Sync Destinations From Konnect',
+    'Show User Tab', 'Show Role Tab', 'Show Destination Tab', 'Show Branch Tab', 'Show Drivers Tab', 'Show Cargo Vehicles Tab', 'Show Sync Destinations From Konnect',
     'Show Sync Users From Konnect', 'Show User Reset Password Link', 'Activate Counter Module', 'Force Counter Login',
     'Log Counter Account Activity', 'Can See Manage Payment Type', 'Allow Bypass Shippment', 'Allow User to Cancel the Shipment',
     'Can Access System Config', 'Allow Courtesy Shipment', 'Can Access Audit History', 'Allow User to access Electronic Invoicing Control', 'Show kargo app Tab',
@@ -171,7 +171,7 @@ export function seed() {
     konnect: { enabled: true, baseUrl: (import.meta.env || {}).VITE_KONNECT_URL || 'https://konnect-u7gv.onrender.com', syncedAt: null, schedules: [], buses: [], byDate: {} },
     transactions: [],
     // Migración: encomiendas importadas del sistema anterior de un operador, y sus lotes
-    migrated: [], migrationBatches: [],
+    migrated: [], migrationBatches: [], drivers: [], cargoVehicles: [],
     expenseCategories: [
       { id: 'e1', kind: 'Gasto', name: 'Movilidad', description: 'Taxis y traslados', status: 'Active', createdAt: iso(30) },
       { id: 'e2', kind: 'Gasto', name: 'Útiles de oficina', description: 'Papel, cinta, etiquetas', status: 'Active', createdAt: iso(30) },
@@ -180,6 +180,10 @@ export function seed() {
     counters: [
       { id: 'k1', name: 'Caja Admin', branchId: 'b1', userId: 'u1', pos: 'POS Lima 1', status: 'Activo' },
       { id: 'k2', name: 'Caja Vendedor', branchId: 'b2', userId: 'u2', pos: 'POS Chimbote 1', status: 'Activo' }
+    ],
+    posList: [
+      { id: 'pos-1', name: 'POS Lima 1', branchId: 'b1', status: 'Activo' },
+      { id: 'pos-2', name: 'POS Chimbote 1', branchId: 'b2', status: 'Activo' }
     ],
     paymentByRole: Object.fromEntries(roles.map((r) => [r.id, r.name === 'Comisionista' ? ['Efectivo', 'Por pagar'] : [...PAYMENT_TYPES]])),
     rates: { minWeight: 1, freePrice: true, routes: [{ id: 'rt1', originCityId: 'c2', destCityId: 'c1', perKg: 2.5 }, { id: 'rt2', originCityId: 'c1', destCityId: 'c2', perKg: 2.5 }] },

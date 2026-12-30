@@ -21,7 +21,9 @@ export const MENU = [
     label: 'Administrar', icon: 'gear', children: [
       { label: 'Usuarios', to: '/users', priv: 'Show User Tab' },
       { label: 'Agencia', to: '/manage/branch', priv: 'Show Branch Tab' },
-      { label: 'Destino', to: '/manage/destination', priv: 'Show Destination Tab' }
+      { label: 'Destino', to: '/manage/destination', priv: 'Show Destination Tab' },
+      { label: 'Conductores', to: '/manage/drivers', priv: 'Show Drivers Tab' },
+      { label: 'Vehículos Cargueros', to: '/manage/cargo-vehicles', priv: 'Show Cargo Vehicles Tab' }
     ]
   },
   { label: 'Informes', to: '/reports', icon: 'chart', priv: 'Show Report Tab' },

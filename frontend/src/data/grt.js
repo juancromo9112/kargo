@@ -1,5 +1,6 @@
 /*
-  Nuevo flujo de generación de envíos (System Configuration › «Allow to use new Shipments generation flow»).
+  Nuevo flujo de generación de envíos. Funciona si, y solo si, están deshabilitados los dos permisos de System Configuration:
+  «Allow new Manifest creation flow while creating shipment» y «Allow to skip GRT Generation».
   Cada envío se crea para un tipo de servicio:
   - Bus: sin GRT. El servicio se asigna después, en Nuevo Manifiesto.
   - Carguero: la GRT tampoco se crea con el comprobante. Al crear el manifiesto, sus GRT se generan por detrás,
@@ -14,8 +15,8 @@ const MAX_ATTEMPTS = 3
 const TICK_MS = 1500
 const STEPS = 5 // cada manifiesto se procesa en unas 5 tandas: con servidor, cada tanda es un guardado del estado
 
-/** El flujo solo funciona con los otros dos permisos de manifiesto y GRT deshabilitados. */
-export const newFlowOn = (s) => !!s.config.shipmentFlow && !s.config.newManifestFlow && !s.config.skipGrt
+/** El flujo no tiene permiso propio: es lo que queda con los dos permisos de manifiesto y GRT deshabilitados. */
+export const newFlowOn = (s) => !s.config.newManifestFlow && !s.config.skipGrt
 
 const withoutGrt = (st, m) => st.shipments.filter((x) => m.shipmentCodes.includes(x.code) && !x.grtNumber)
 const batchOf = (m) => Math.max(1, Math.ceil((m?.shipmentCodes.length || 1) / STEPS))

@@ -3,8 +3,8 @@
   «Allow new Manifest creation flow while creating shipment» y «Allow to skip GRT Generation».
   Cada envío se crea para un tipo de servicio:
   - Bus: sin GRT. El servicio se asigna después, en Nuevo Manifiesto.
-  - Carguero: la GRT tampoco se crea con el comprobante. Al crear el manifiesto, sus GRT se generan por detrás,
-    de a pocas, y se van enviando al facturador mientras se sigue trabajando.
+  - Carguero: la GRT tampoco se crea con el comprobante. Al dar clic en «Generar Manifiesto», sus GRT se generan de a
+    pocas y se van enviando al facturador; con todas generadas, el manifiesto queda En ruta.
   Lo pendiente se lee siempre de los datos guardados: si se recarga la página, continúa donde quedó.
 */
 import { getState, setState, takeCorrelative, uid } from './store.js'
@@ -12,7 +12,7 @@ import { getState, setState, takeCorrelative, uid } from './store.js'
 export const BUS = 'Bus'
 export const CARGO = 'Carguero'
 const MAX_ATTEMPTS = 3
-const TICK_MS = 1500
+const TICK_MS = 1000
 const STEPS = 5 // cada manifiesto se procesa en unas 5 tandas: con servidor, cada tanda es un guardado del estado
 
 /** El flujo no tiene permiso propio: es lo que queda con los dos permisos de manifiesto y GRT deshabilitados. */
@@ -55,11 +55,31 @@ export function issueGrts(code, limit = Infinity) {
   const failed = done.length < todo.length
   setState({
     series,
-    manifests: st.manifests.map((x) => x.code === code ? { ...x, grtError: failed } : x),
+    manifests: st.manifests.map((x) => x.code === code ? { ...x, grtError: failed, ...(failed ? { grtRun: false } : {}) } : x),
     shipments: st.shipments.map((x) => numbers[x.code] ? { ...x, grtNumber: numbers[x.code], grtAt: at } : x),
     invoiceQueue: [...done.map((x) => ({ id: uid(), type: 'GRT', ref: numbers[x.code], client: x.sender.name, status: 'Pendiente', attempts: 0, at, manifest: code, by: m.grtBy })), ...st.invoiceQueue]
   }, done.length ? { module: 'Manifiesto', action: 'GRT generadas', record: `Manifest(${code})`, after: done.map((x) => numbers[x.code]).join(', ') } : undefined)
   return !failed
+}
+
+/** Despacha el manifiesto: queda En ruta con sus encomiendas. */
+export function dispatchManifest(code) {
+  setState((st) => {
+    const m = st.manifests.find((x) => x.code === code)
+    return {
+      manifests: st.manifests.map((x) => x.code === code ? { ...x, status: 'En ruta', dispatchedAt: new Date().toISOString() } : x),
+      shipments: st.shipments.map((x) => m.shipmentCodes.includes(x.code) ? { ...x, status: 'En ruta' } : x)
+    }
+  }, { module: 'Manifiesto', action: 'Manifiesto generado y despachado', record: `Manifest(${code})`, before: 'Creado', after: 'En ruta' })
+}
+
+/** «Generar Manifiesto» en Carguero: arranca sus GRT, que trabaja el equipo de quien dio el clic. false si no alcanza la serie. */
+export function startGrts(code) {
+  const st = getState()
+  const m = st.manifests.find((x) => x.code === code)
+  if (!grtSeriesEnough(st, m.originBranchId, withoutGrt(st, m).length)) return false
+  setState({ manifests: st.manifests.map((x) => x.code === code ? { ...x, grtRun: true, grtBy: st.session.id, grtError: false } : x) })
+  return true
 }
 
 /** Encomiendas que salen de un manifiesto Carguero: su GRT (vehículo y conductor de ese viaje) ya no vale. */
@@ -104,9 +124,11 @@ function tick() {
   const me = st.session
   if (!me || (st.remote && st.remote.status !== 'ready')) return
   sendBatch(me)
-  // Solo trabaja quien creó el manifiesto, para que dos equipos no generen las mismas guías
-  const m = st.manifests.find((x) => x.grtAuto && !x.grtError && x.grtBy === me.id && x.status !== 'Anulado' && withoutGrt(st, x).length)
-  if (m) issueGrts(m.code, batchOf(m))
+  // Solo trabaja quien lo generó, para que dos equipos no generen las mismas guías. Ya En ruta, sigue con lo que se agregue
+  const m = st.manifests.find((x) => x.grtAuto && !x.grtError && x.grtBy === me.id && x.shipmentCodes.length &&
+    (x.status === 'Creado' ? x.grtRun : x.status !== 'Anulado' && withoutGrt(st, x).length))
+  if (!m) return
+  if (issueGrts(m.code, batchOf(m)) && m.status === 'Creado' && !withoutGrt(getState(), m).length) dispatchManifest(m.code)
 }
 
 /** Arranca el trabajo por detrás; devuelve la función que lo detiene. */

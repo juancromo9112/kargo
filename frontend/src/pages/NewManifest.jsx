@@ -5,7 +5,7 @@ import ManifestPrint from '../components/ManifestPrint.jsx'
 import ShipmentDetail from '../components/ShipmentDetail.jsx'
 import { GrtDoc } from './Shipments.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, refreshManifestService, manifestMissing, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
-import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, issueGrts, newFlowOn, serviceTypeOn } from '../data/grt.js'
+import { BUS, CARGO, GRT_SERIES_MSG, dispatchManifest, dropGrts, grtProgress, grtSeriesEnough, newFlowOn, serviceTypeOn, startGrts } from '../data/grt.js'
 import { activeDrivers, activeVehicles } from '../data/fleet.js'
 
 const CAR = 'Vehículo Particular'
@@ -71,12 +71,15 @@ export function ManifestDetail({ manifest, onClose }) {
   // Se edita mientras está creado o ya generado (En ruta); recibido o anulado ya no
   const generated = m.status === 'En ruta'
   const editable = m.status === 'Creado' || generated
-  const canEdit = editable && can(s, 'Allow to edit Manifest')
-  const canDelete = editable && can(s, 'Allow to Delete Manifest')
+  // Carguero: mientras se generan sus GRT no se cambia (si lo dejó a medias otro usuario, se puede volver a generar)
+  const working = m.status === 'Creado' && !!m.grtRun && m.grtBy === s.session.id
+  const canEdit = editable && !working && can(s, 'Allow to edit Manifest')
+  const canDelete = editable && !working && can(s, 'Allow to Delete Manifest')
   const [sel, setSel] = useState([])
   const [adding, setAdding] = useState(false)
   const [addSel, setAddSel] = useState([])
   const [printing, setPrinting] = useState(false)
+  const [running, setRunning] = useState(false) // se dio clic en Generar: al terminar las GRT se abre la impresión
   const [viewing, setViewing] = useState(null)
   const [grtOf, setGrtOf] = useState(null)      // encomienda cuya GRT se muestra (ícono PDF)
 
@@ -117,6 +120,15 @@ export function ManifestDetail({ manifest, onClose }) {
     refreshManifestService(m.code).catch(() => {})
   }, [m.code])
 
+  const grtDone = !!grt && generated && grt.issued === grt.total && grt.sent + grt.failed === grt.total
+  useEffect(() => {
+    if (!running) return
+    if (m.grtError) { setRunning(false); toast(GRT_SERIES_MSG, 'err'); return }
+    if (!grtDone) return
+    const t = setTimeout(() => { setRunning(false); setPrinting(true); toast(`Manifiesto ${m.code} en ruta`) }, 1200) // deja ver la barra completa
+    return () => clearTimeout(t)
+  }, [running, grtDone, m.grtError])
+
   // Generar Manifiesto: si aún está «Creado», queda despachado (En ruta) con sus encomiendas y se abre la impresión
   const generate = async () => {
     if (m.status === 'Creado') {
@@ -131,12 +143,13 @@ export function ManifestDetail({ manifest, onClose }) {
         toast(`No se puede generar el manifiesto: falta ${miss.join(' y ')}. ${offline ? `No se pudo consultar konnect (${offline}).` : 'Asígnalo en konnect y vuelve a intentarlo.'}`, 'err')
         return
       }
-      // Carguero: la hoja lleva el número de cada guía, así que se completan las que falten (el envío sigue por detrás)
-      if (!issueGrts(m.code)) { toast(GRT_SERIES_MSG, 'err'); return }
-      setState((st) => ({
-        manifests: st.manifests.map((x) => x.code === m.code ? { ...x, status: 'En ruta', dispatchedAt: new Date().toISOString() } : x),
-        shipments: st.shipments.map((x) => m.shipmentCodes.includes(x.code) ? { ...x, status: 'En ruta' } : x)
-      }), { module: 'Manifiesto', action: 'Manifiesto generado y despachado', record: `Manifest(${m.code})`, before: 'Creado', after: 'En ruta' })
+      // Carguero: la hoja lleva el número de cada guía, así que primero se generan (data/grt.js) y la barra muestra el avance
+      if (m.grtAuto) {
+        if (startGrts(m.code)) setRunning(true)
+        else toast(GRT_SERIES_MSG, 'err')
+        return
+      }
+      dispatchManifest(m.code)
       toast(`Manifiesto ${m.code} en ruta`)
     }
     setPrinting(true)
@@ -191,7 +204,7 @@ export function ManifestDetail({ manifest, onClose }) {
             {canEdit && <button className="btn red" disabled={!sel.length} onClick={removeItems}>Eliminar Artículos</button>}
             {canDelete && <button className="btn red" onClick={removeManifest}>Eliminar manifiesto</button>}
           </div>
-          {m.status === 'Creado' && <button className="btn orange" onClick={generate} disabled={checking || !m.shipmentCodes.length} title="Genera el manifiesto y lo pone En ruta">{checking ? 'Consultando konnect…' : 'Generar Manifiesto'}</button>}
+          {m.status === 'Creado' && <button className="btn orange" onClick={generate} disabled={checking || working || !m.shipmentCodes.length} title="Genera el manifiesto y lo pone En ruta">{working ? 'Generando GRT…' : checking ? 'Consultando konnect…' : 'Generar Manifiesto'}</button>}
         </div>
       }>
         <div className="md-info">
@@ -202,10 +215,12 @@ export function ManifestDetail({ manifest, onClose }) {
         )}
         <section className="md-items">
           <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d={BOX_ICON} /></svg> Artículos</h3>
-          {grt && grt.total > 0 && (
+          {grt && grt.total > 0 && (m.grtRun || m.grtError || generated || grt.issued > 0) && (
             <div className="grt-prog" role="status">
               <p><b>GRT:</b> {grt.issued} de {grt.total} generadas · {grt.sent} enviadas al facturador{grt.failed > 0 && <span className="txt-red"> · {grt.failed} con error (reenvíalas en Control de Facturación Electrónica)</span>}</p>
-              <progress max={grt.total * 2} value={grt.issued + grt.sent} aria-label="Avance de las GRT" />
+              <div className={`grt-bar ${grt.issued < grt.total || grt.sent + grt.failed < grt.total ? 'on' : ''}`} role="progressbar" aria-label="Avance de las GRT" aria-valuemin={0} aria-valuemax={grt.total * 2} aria-valuenow={grt.issued + grt.sent + grt.failed}>
+                <i style={{ width: `${(grt.issued + grt.sent + grt.failed) / (grt.total * 2) * 100}%` }} />
+              </div>
               {m.grtError && <p className="txt-red">{GRT_SERIES_MSG}</p>}
             </div>
           )}
@@ -404,7 +419,7 @@ export default function NewManifest() {
       manifests: [m, ...st.manifests],
       shipments: st.shipments.map((x) => selected.includes(x.code) ? { ...x, manifestCode: number, ...((serviceTypeOn(st) || (flow && x.transport)) && sv.kind !== CAR ? { transport: cargo ? CARGO : BUS } : {}) } : x)
     }, { module: 'Manifiesto', action: 'Manifiesto creado', record: `Manifest(${number})`, after: `${sv.kind ? `${sv.kind.toLowerCase()} ${cargo ? t.plate : sv.plate}` : `servicio: ${sv.id}`}, encomiendas: ${selected.length}` })
-    toast(`Manifiesto ${number} creado${cargo ? ': sus GRT se están generando' : ''}`)
+    toast(`Manifiesto ${number} creado`)
     if (sv.kind) { setCar(EMPTY_CAR); setCarDest('') }
     closeWizard()
   }

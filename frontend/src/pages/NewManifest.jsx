@@ -4,7 +4,7 @@ import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, toast, DateIn
 import ManifestPrint from '../components/ManifestPrint.jsx'
 import ShipmentDetail from '../components/ShipmentDetail.jsx'
 import { GrtDoc } from './Shipments.jsx'
-import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
+import { konnectOn, konnectDestinations, servicesOn, loadDepartures, refreshFleet, serves, serviceLabel, serviceMissing, serviceMissingMsg } from '../data/konnect.js'
 import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, issueGrts, newFlowOn, transportOf } from '../data/grt.js'
 
 const CAR = 'Vehículo Particular'
@@ -118,7 +118,7 @@ export function ManifestDetail({ manifest, onClose }) {
   const cols = [[
     ['Codigo del Manifiesto', m.code],
     isCar ? ['Tipo', m.type] : ['Servicio', `${serviceLabel(s, m.service, m.serviceId)}${typeName ? ` (${typeName})` : ''}`],
-    ['N° Bus', isCar ? '-' : sv.bus || '-'],
+    ['N° Bus', (isCar ? m.busNumber : sv.bus) || '-'],
     ['Permiso de Circulación N°', m.permit || '-'],
     ['N° Matrícula', m.vehicle || sv.plate || '-']
   ], [
@@ -237,7 +237,19 @@ export default function NewManifest() {
   const [carDest, setCarDest] = useState('')
   const [carDate, setCarDate] = useState(localYmd())
   const [carBranch, setCarBranch] = useState('')    // Carguero: agencia de destino
-  const [trip, setTrip] = useState(EMPTY_TRIP)      // Carguero: hora, conductores y placa (modal)
+  const [trip, setTrip] = useState(EMPTY_TRIP)      // Carguero: hora, conductores y placa (modal). Con konnect, conductores y placa guardan su id
+  const [fleet, setFleet] = useState({ loading: false, error: '' })
+  const kOn = konnectOn(s)
+  const loadFleet = async () => {
+    if (!konnectOn(getState())) return
+    setFleet({ loading: true, error: '' })
+    try { await refreshFleet(); setFleet({ loading: false, error: '' }) } catch (e) { setFleet({ loading: false, error: e.message }) }
+  }
+  const drivers = [...(s.konnectDrivers || [])].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+  const driverOpts = (except) => drivers.filter((d) => String(d.konnectId) !== except)
+    .map((d) => ({ value: d.konnectId, label: `${d.name}${d.license ? '' : ' (sin licencia)'}` }))
+  const busOpts = (s.konnect?.buses || []).filter((b) => b.patente)
+    .map((b) => ({ value: b.id, label: `${b.patente}${b.numeracion && b.numeracion !== b.patente ? ` · Bus ${b.numeracion}` : ''}` }))
   const [car, setCar] = useState(EMPTY_CAR)
   const linked = konnectOn(s)
   const flow = newFlowOn(s)
@@ -292,7 +304,7 @@ export default function NewManifest() {
     if (!carDest) { toast('Selecciona la ciudad de destino', 'err'); return }
     if (!carBranch) { toast('Selecciona la agencia de destino', 'err'); return }
     if (!carDate) { toast('Indica la fecha', 'err'); return }
-    setTrip(EMPTY_TRIP); setSelected([])
+    setTrip(EMPTY_TRIP); setSelected([]); loadFleet()
     setPick({ kind: CARGO, originCityId: myCity, destCityId: carDest, destBranchId: carBranch, date: carDate })
   }
 
@@ -314,12 +326,18 @@ export default function NewManifest() {
   const create = () => {
     const sv = pick
     const cargo = sv.kind === CARGO
-    const t = { time: trip.time, driver1: trip.driver1.trim().toUpperCase(), driver2: trip.driver2.trim().toUpperCase(), plate: trip.plate.trim().toUpperCase() }
+    // Con konnect se toma el conductor (y su licencia) y el bus elegidos de las listas
+    const byId = (id) => (getState().konnectDrivers || []).find((d) => String(d.konnectId) === id)
+    const d1 = kOn ? byId(trip.driver1) : null
+    const d2 = kOn ? byId(trip.driver2) : null
+    const bus = kOn ? (getState().konnect?.buses || []).find((b) => String(b.id) === trip.plate) : null
+    const clean = (v) => String(v || '').trim().toUpperCase()
+    const t = { time: trip.time, driver1: clean(kOn ? d1?.name : trip.driver1), driver2: clean(kOn ? d2?.name : trip.driver2), plate: clean(kOn ? bus?.patente : trip.plate) }
     if (cargo) {
       if (!t.time) { toast('Ingresa la hora de salida', 'err'); return }
-      if (!t.driver1) { toast('Ingresa el Conductor 1', 'err'); return }
-      if (t.driver1 === t.driver2) { toast('El Conductor 2 debe ser distinto del Conductor 1', 'err'); return }
-      if (!t.plate) { toast('Ingresa la placa del bus', 'err'); return }
+      if (!t.driver1) { toast('Selecciona el Conductor 1', 'err'); return }
+      if (kOn ? trip.driver1 === trip.driver2 : t.driver1 === t.driver2) { toast('El Conductor 2 debe ser distinto del Conductor 1', 'err'); return }
+      if (!t.plate) { toast('Selecciona la placa del bus', 'err'); return }
     }
     if (!selected.length) { toast('Selecciona al menos una encomienda', 'err'); return }
     const st = getState()
@@ -330,7 +348,8 @@ export default function NewManifest() {
       shipmentCodes: selected, status: 'Creado', receivedAt: null, receivedCodes: [] }
     const m = cargo
       ? { ...base, type: CARGO, grtAuto: true, grtBy: me.id, destBranchId: sv.destBranchId, serviceId: null, service: null, travelDate: sv.date, departTime: t.time,
-          vehicle: t.plate, driver1: t.driver1, driver2: t.driver2 || '-' }
+          vehicle: t.plate, busId: bus?.id ?? null, busNumber: bus?.numeracion || '', busBrand: bus?.marca || '',
+          driver1: t.driver1, driver2: t.driver2 || '-', driverLicense: d1?.license || '', driver2License: d2?.license || '' }
       : sv.kind
       ? { ...base, type: sv.kind, serviceId: null, service: null, travelDate: sv.date, vehicle: sv.plate, permit: sv.permit,
           driver1: `${sv.driverName} ${sv.driverLast}`.toUpperCase(), driver2: '-', driverDoc: sv.driverDoc, driverLicense: sv.driverLicense }
@@ -469,11 +488,19 @@ export default function NewManifest() {
           {pick.kind === CARGO && (
             <div className="grid4 cargo-trip">
               <Field label="Hora de salida" required><input type="time" value={trip.time} onChange={(e) => setTrip({ ...trip, time: e.target.value })} /></Field>
-              <Field label="Conductor 1" required><input value={trip.driver1} onChange={(e) => setTrip({ ...trip, driver1: e.target.value })} /></Field>
-              <Field label="Conductor 2"><input value={trip.driver2} onChange={(e) => setTrip({ ...trip, driver2: e.target.value })} /></Field>
-              <Field label="Placa del Bus" required><input value={trip.plate} maxLength={10} onChange={(e) => setTrip({ ...trip, plate: e.target.value.toUpperCase() })} /></Field>
+              <Field label="Conductor 1" required>{kOn
+                ? <Select value={trip.driver1} onChange={(v) => setTrip({ ...trip, driver1: v })} options={driverOpts(trip.driver2)} />
+                : <input value={trip.driver1} onChange={(e) => setTrip({ ...trip, driver1: e.target.value })} />}</Field>
+              <Field label="Conductor 2">{kOn
+                ? <Select value={trip.driver2} onChange={(v) => setTrip({ ...trip, driver2: v })} options={driverOpts(trip.driver1)} />
+                : <input value={trip.driver2} onChange={(e) => setTrip({ ...trip, driver2: e.target.value })} />}</Field>
+              <Field label="Placa del Bus" required>{kOn
+                ? <Select value={trip.plate} onChange={(v) => setTrip({ ...trip, plate: v })} options={busOpts} />
+                : <input value={trip.plate} maxLength={10} onChange={(e) => setTrip({ ...trip, plate: e.target.value.toUpperCase() })} />}</Field>
             </div>
           )}
+          {pick.kind === CARGO && kOn && fleet.loading && (!drivers.length || !busOpts.length) && <p className="muted small">Cargando conductores y placas de konnect…</p>}
+          {pick.kind === CARGO && kOn && fleet.error && <p className="muted small">No se pudo actualizar la lista de konnect: {fleet.error}. <button type="button" className="link coral" onClick={loadFleet}>Reintentar</button></p>}
           <p className="muted">Encomiendas{flow ? ` de ${pick.kind === CARGO ? 'Carguero' : 'Buses'}` : ''} en origen de tu agencia que van a {pick.destBranchId ? branchName(s, pick.destBranchId) : cityName(pick.destCityId)} y aún no están en un manifiesto.{pick.kind === CARGO && ' Al crearlo, sus GRT se generan y se envían al facturador por detrás.'}</p>
           {eligible.length === 0 ? <p className="empty">No hay encomiendas pendientes para este destino.</p> : (
             <table className="tbl">

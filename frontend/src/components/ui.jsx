@@ -56,6 +56,9 @@ export function Field({ label, required, children, className = '' }) {
   Misma API que el <select> anterior: value, onChange(valor), options (texto u {value,label}), placeholder.
   search={false} quita el buscador (p. ej. «Por página»).
 */
+// Sin tildes ni mayúsculas, para que «perez» encuentre «Pérez»
+const plain = (v) => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
 export function Select({ value, onChange, options, placeholder, className = '', disabled, search = true, ...rest }) {
   const tx = useUiText()
   if (placeholder === undefined) placeholder = tx.select
@@ -70,7 +73,7 @@ export function Select({ value, onChange, options, placeholder, className = '', 
   const btn = useRef(null)
   const panel = useRef(null)
   const cur = opts.find((o) => o.value === String(value ?? ''))
-  const list = q ? opts.filter((o) => !o.empty && String(o.label).toLowerCase().includes(q.toLowerCase())) : opts
+  const list = q ? opts.filter((o) => !o.empty && plain(o.label).includes(plain(q.trim()))) : opts
 
   const place = () => {
     const r = btn.current?.getBoundingClientRect()

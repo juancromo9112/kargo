@@ -11,6 +11,7 @@
     GET /api/service-dispatch?fecha=&list=1          despacho por servicio y fecha (bus, conductores)
     GET /api/service-types-config                    tipos de servicio
     GET /api/kolectivo/buses                         buses (patente, numeración)
+    GET /api/regular-empleados?tipo=conductor        conductores y su licencia
 */
 import { getState, setState } from './store.js'
 
@@ -94,19 +95,30 @@ export async function syncKonnectUsers() {
   GET /api/regular-empleados?tipo=conductor (sin usuario, contraseña ni documento). La lista se reemplaza
   en cada sync; los accesos a kargo app se crean aparte (Usuarios → Kargo Officer → Crear acceso).
 */
+const driversFrom = (s, data) => (data.empleados || []).filter((e) => e?.id != null && String(e.nombre || '').trim()).map((e) => ({
+  konnectId: e.id, name: String(e.nombre).trim(), sucursal: e.sucursal || '', branchId: branchForSucursal(s, e.sucursal),
+  license: e.licConducir || '', categoria: e.categoria || ''
+}))
+
 export async function syncKonnectDrivers() {
   let data
   try { data = await get('/api/regular-empleados?tipo=conductor') } catch (e) {
     throw new Error(/404/.test(e.message) ? 'konnect aún no publica la lista de empleados regulares (/api/regular-empleados)' : e.message)
   }
-  const s = getState()
-  const drivers = (data.empleados || []).filter((e) => e?.id != null && String(e.nombre || '').trim()).map((e) => ({
-    konnectId: e.id, name: String(e.nombre).trim(), sucursal: e.sucursal || '', branchId: branchForSucursal(s, e.sucursal),
-    license: e.licConducir || '', categoria: e.categoria || ''
-  }))
+  const drivers = driversFrom(getState(), data)
   setState({ konnectDrivers: drivers, konnectDriversAt: new Date().toISOString() },
     { module: 'Usuarios', action: 'Conductores sincronizados desde konnect', record: 'konnect /api/regular-empleados', after: `${drivers.length} conductores` })
   return drivers
+}
+
+/** Conductores (con su licencia) y buses (placas) al día para el manifiesto Carguero. Solo guarda si algo cambió. */
+export async function refreshFleet() {
+  const [emp, bus] = await Promise.all([get('/api/regular-empleados?tipo=conductor'), get('/api/kolectivo/buses')])
+  const s = getState()
+  const drivers = driversFrom(s, emp)
+  const buses = bus.buses || []
+  if (JSON.stringify(drivers) !== JSON.stringify(s.konnectDrivers || [])) setState({ konnectDrivers: drivers, konnectDriversAt: new Date().toISOString() })
+  if (JSON.stringify(buses) !== JSON.stringify(s.konnect?.buses || [])) setState((st) => ({ konnect: { ...st.konnect, buses } }))
 }
 
 export const routeCities = (svc) => {

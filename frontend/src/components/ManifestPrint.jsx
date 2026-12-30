@@ -87,7 +87,7 @@ export default function ManifestPrint({ manifest: m, onClose }) {
                 <div>
                   <p>{isCar ? <><b>VEHÍCULO:</b> {m.type === 'Carguero' ? m.type : 'Particular'}</> : <><b>BUS:</b> {sv?.bus || '-'}</>} &nbsp;<b>PLACA:</b> {m.vehicle || '-'}</p>
                   <p><b>CERT. HABILIT.:</b> {m.permit || '-'}</p>
-                  <p><b>MARCA:</b> -</p>
+                  <p><b>MARCA:</b> {m.busBrand || '-'}</p>
                 </div>
                 <div>
                   <p><b>ORIGEN:</b> {city(m.originCityId)} &nbsp;<b>DESTINO:</b> {city(m.destCityId)}</p>

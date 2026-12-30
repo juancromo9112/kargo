@@ -1457,3 +1457,16 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 /* Selección de encomiendas del manifiesto: columna de casillas angosta */
 .tbl .ck-col { width: 40px; }
 .tbl .ck-col .md-check { display: block; min-height: 0; margin: 0; padding: 0; cursor: pointer; }
+
+/* Wizard de Bus en Nuevo Manifiesto: 1 Servicio — 2 Encomiendas */
+.wiz { list-style: none; margin: 0 auto 18px; padding: 0; display: flex; max-width: 620px; }
+.wiz li { flex: 1; position: relative; display: flex; justify-content: center; }
+.wiz li + li::before { content: ''; position: absolute; top: 16px; left: -50%; width: 100%; height: 2px; background: var(--line); }
+.wiz li.done + li::before { background: var(--red); }
+.wiz li > * { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 10px; background: none; border: 0; font: inherit; color: #8a8a92; text-align: center; }
+.wiz li > button { cursor: pointer; }
+.wiz i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 2px solid var(--line); box-shadow: 0 0 0 8px #fff; font-style: normal; font-weight: 700; font-size: 14px; }
+.wiz li.on i, .wiz li.done i { background: var(--red); border-color: var(--red); color: #fff; }
+.wiz b { display: block; font-size: 14px; font-weight: 600; }
+.wiz small { display: block; font-size: 12px; }
+.wiz li.on b, .wiz li.done b { color: #333; }

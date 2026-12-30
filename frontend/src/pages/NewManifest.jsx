@@ -9,6 +9,23 @@ import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, iss
 
 const CAR = 'Vehículo Particular'
 const SHOW_CAR = false   // oculto a pedido; en true vuelve el botón. Los manifiestos ya creados se siguen viendo
+// Pasos del wizard de Bus, arriba de cada modal. El paso ya hecho permite volver
+function Steps({ now, service, onBack }) {
+  const step = (n, label, detail) => (
+    <li className={n === now ? 'on' : n < now ? 'done' : ''} aria-current={n === now ? 'step' : undefined}>
+      {n < now
+        ? <button type="button" onClick={onBack} title="Volver a este paso"><i>✓</i><span><b>{label}</b><small>{detail}</small></span></button>
+        : <div><i>{n}</i><span><b>{label}</b><small>{detail}</small></span></div>}
+    </li>
+  )
+  return (
+    <ol className="wiz" aria-label="Pasos para crear el manifiesto">
+      {step(1, 'Servicio', service || 'Elige la salida del bus')}
+      {step(2, 'Encomiendas', 'Selecciona lo que viaja')}
+    </ol>
+  )
+}
+
 const EMPTY_TRIP = { time: '', driver1: '', driver2: '', plate: '' }
 const EMPTY_CAR = { plate: '', permit: '', driverDoc: '', driverName: '', driverLicense: '', driverLast: '' }
 const TypeIcon = ({ d }) => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>
@@ -232,6 +249,8 @@ export default function NewManifest() {
   const [pick, setPick] = useState(null)
   const [pickHeight, setPickHeight] = useState(0)  // alto del modal de servicios, para que el de encomiendas mida igual
   const [selected, setSelected] = useState([])
+  const [chosen, setChosen] = useState(null)      // servicio elegido en el paso 1, para volver sin perderlo
+  const closeWizard = () => { setPick(null); setResults(null); setChosen(null); setSelected([]) }
   const [detail, setDetail] = useState(null)
   const [loading, setLoading] = useState(false)
   const [picked, setType] = useState(BUS)         // BUS | CARGO | CAR
@@ -290,8 +309,11 @@ export default function NewManifest() {
     const miss = serviceMissing(s, sv)   // «Skip bus plate» / «Skip crew» saltan cada validación
     if (miss.length) { toast(serviceMissingMsg(miss), 'err'); return }
     setPickHeight(document.querySelector('.sv-modal')?.closest('.modal')?.offsetHeight || 0)
+    // Al volver al paso 1 y avanzar otra vez se conserva lo marcado que siga disponible
+    const free = eligibleFor(getState(), me.branchId, sv.destCityId, BUS).map((x) => x.code)
+    setSelected((list) => list.filter((c) => free.includes(c)))
+    setChosen(sv)
     setPick(sv)
-    setSelected([])
   }
 
   // Carguero: con el destino y la agencia se abre el modal de los datos del viaje y sus encomiendas
@@ -365,10 +387,9 @@ export default function NewManifest() {
       shipments: st.shipments.map((x) => selected.includes(x.code) ? { ...x, manifestCode: number } : x)
     }, { module: 'Manifiesto', action: 'Manifiesto creado', record: `Manifest(${number})`, after: `${sv.kind ? `${sv.kind.toLowerCase()} ${cargo ? t.plate : sv.plate}` : `servicio: ${sv.id}`}, encomiendas: ${selected.length}` })
     toast(`Manifiesto ${number} creado${cargo ? ': sus GRT se están generando' : ''}`)
-    if (flow) setDetail(m) // se sigue directo con el manifiesto hasta imprimirlo
+    if (cargo) setDetail(m) // Carguero sigue directo hasta imprimir; en Bus el detalle se abre desde el N° de manifiesto
     if (sv.kind) { setCar(EMPTY_CAR); setCarDest(''); setCarBranch('') }
-    setPick(null)
-    setResults(null)
+    closeWizard()
   }
 
   const cancelManifest = (m) => {
@@ -383,6 +404,8 @@ export default function NewManifest() {
     }, { module: 'Manifiesto', action: 'Manifiesto anulado', record: `Manifest(${m.code})`, before: 'Creado', after: 'Anulado' })
   }
 
+  // El elegido solo vale si sigue en la lista (se puede cambiar la fecha en el paso 1)
+  const next = chosen && (results || []).find((x) => x.id === chosen.id)
   const mine = s.manifests.filter((m) => m.originBranchId === me.branchId)
 
   return (
@@ -455,7 +478,11 @@ export default function NewManifest() {
 
       {/* Mientras se eligen las encomiendas, el de servicios se oculta; al cancelar vuelve a aparecer */}
       {results && !pick && (
-        <Modal wide width={1250} title={`Servicios · ${cityName(origin)} → ${cityName(dest)} · ${date.split('-').reverse().join('/')}`} onClose={() => setResults(null)} footer={<button className="btn ghost" onClick={() => setResults(null)}>Cerrar</button>}>
+        <Modal wide width={1250} footerCenter title={`Nuevo manifiesto · ${cityName(origin)} → ${cityName(dest)} · ${date.split('-').reverse().join('/')}`} onClose={closeWizard} footer={<>
+          <button className="btn ghost" onClick={closeWizard}>Cancelar</button>
+          <button className="btn orange" disabled={!next} title={next ? undefined : 'Elige un servicio'} onClick={() => openPick(next)}>Continuar</button>
+        </>}>
+            <Steps now={1} service={next && serviceLabel(s, next)} />
             <div className="sv-bar sv-modal">
               {can(s, 'Allow to show in journey services') && <button type="button" className="link coral" onClick={() => setTraveling(!traveling)}>{traveling ? 'Ocultar servicios en viaje' : 'Mostrar servicios en viaje'}</button>}
               <label className="sv-day">{loading ? 'Consultando konnect…' : 'Fecha'}
@@ -463,7 +490,7 @@ export default function NewManifest() {
               </label>
             </div>
             <p className="muted sv-hint">Elige un servicio para seleccionar las encomiendas del manifiesto.</p>
-            <DataTable rowClass={(x) => `sv-row ${serviceMissing(s, x).length ? 'off' : ''} ${pick?.id === x.id ? 'on' : ''}`} onRowClick={(x) => openPick(x)} rows={shown} empty={traveling || date !== localYmd() ? 'No hay salidas para esta ruta y fecha' : 'No hay servicios por salir. Pulsa «Mostrar servicios en viaje» para ver los que ya partieron.'} columns={[
+            <DataTable rowClass={(x) => `sv-row ${serviceMissing(s, x).length ? 'off' : ''} ${next?.id === x.id ? 'on' : ''}`} onRowClick={(x) => openPick(x)} rows={shown} empty={traveling || date !== localYmd() ? 'No hay salidas para esta ruta y fecha' : 'No hay servicios por salir. Pulsa «Mostrar servicios en viaje» para ver los que ya partieron.'} columns={[
               { label: 'ID Del Servicio', render: (x) => <>{serviceLabel(s, x)}{x.source === 'konnect' && <span className="konnect-tag">konnect</span>}</> },
               { label: 'Ruta', render: (x) => <span title={`Recorrido del bus: ${(x.stopCityIds || []).map(cityName).join(' → ')}`}>{cityName(x.originCityId)} → {cityName(x.destCityId)}</span> },
               { label: 'Tipo De Servico', render: (x) => s.serviceTypes.find((t) => t.id === x.serviceTypeId)?.name },
@@ -481,10 +508,13 @@ export default function NewManifest() {
           ? `Nuevo manifiesto · Carguero (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${branchName(s, pick.destBranchId)}, ${pick.date.split('-').reverse().join('/')})`
           : pick.kind
           ? `Nuevo manifiesto · ${pick.kind} ${pick.plate} (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.date.split('-').reverse().join('/')})`
-          : `Nuevo manifiesto · Servicio ${serviceLabel(s, pick)} (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.time})`} onClose={() => setPick(null)} footer={<>
-          <button className="btn ghost" onClick={() => setPick(null)}>Cancelar</button>
+          : `Nuevo manifiesto · Servicio ${serviceLabel(s, pick)} (${cityName(pick.originCityId)} → ${cityName(pick.destCityId)}, ${pick.time})`} onClose={closeWizard} footer={<>
+          {pick.kind
+            ? <button className="btn ghost" onClick={closeWizard}>Cancelar</button>
+            : <button className="btn ghost" onClick={() => setPick(null)}>Atrás</button>}
           <button className="btn orange" disabled={!selected.length} onClick={create}>{pick.kind === CARGO ? 'Crear' : flow ? 'Crear Manifiesto' : 'Aceptar'} ({selected.length})</button>
         </>}>
+          {!pick.kind && <Steps now={2} service={serviceLabel(s, pick)} onBack={() => setPick(null)} />}
           {pick.kind === CARGO && (
             <div className="grid4 cargo-trip">
               <Field label="Hora de salida" required><input type="time" value={trip.time} onChange={(e) => setTrip({ ...trip, time: e.target.value })} /></Field>

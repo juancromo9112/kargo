@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore, setState, getState, takeCorrelative, fmtDateTime, branchName, uid, localYmd, can } from '../data/store.js'
-import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, toast, DateInput } from '../components/ui.jsx'
+import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, toast, DateInput, TimeInput } from '../components/ui.jsx'
 import ManifestPrint from '../components/ManifestPrint.jsx'
 import ShipmentDetail from '../components/ShipmentDetail.jsx'
 import { GrtDoc } from './Shipments.jsx'
@@ -291,6 +291,8 @@ export default function NewManifest() {
   const pickPlate = vehicles.length > 0
   const driverOpts = (except) => drivers.filter((d) => d.id !== except)
     .map((d) => ({ value: d.id, label: `${d.name}${d.license ? '' : ' (sin licencia)'}` }))
+  // Debajo de cada lista: DNI del conductor elegido y permiso de circulación del vehículo
+  const tripHint = (list, id, label, key) => { const r = list.find((x) => x.id === id); return r ? <small className="trip-hint">{label}: <b>{r[key] || 'Sin registrar'}</b></small> : null }
   const busOpts = vehicles.map((v) => ({ value: v.id, label: [v.plate, v.brand].filter(Boolean).join(' · ') }))
   const [car, setCar] = useState(EMPTY_CAR)
   const linked = konnectOn(s)
@@ -531,16 +533,16 @@ export default function NewManifest() {
             <div className="wiz-box trip-box">
             <h4 className="pick-h">Establezca los datos del servicio</h4>
             <div className="grid4 cargo-trip">
-              <Field label="Hora de salida" required><input type="time" value={trip.time} onChange={(e) => setTrip({ ...trip, time: e.target.value })} /></Field>
+              <Field label="Hora de salida" required><TimeInput value={trip.time} onChange={(time) => setTrip((x) => ({ ...x, time }))} />{trip.time && <small className="trip-hint"><b>{hour12(trip.time)}</b></small>}</Field>
               <Field label="Conductor 1" required>{pickDriver
                 ? <Select value={trip.driver1} onChange={(v) => setTrip({ ...trip, driver1: v })} options={driverOpts(trip.driver2)} />
-                : <input value={trip.driver1} onChange={(e) => setTrip({ ...trip, driver1: e.target.value })} />}</Field>
+                : <input value={trip.driver1} onChange={(e) => setTrip({ ...trip, driver1: e.target.value })} />}{tripHint(drivers, trip.driver1, 'DNI', 'doc')}</Field>
               <Field label="Conductor 2">{pickDriver
                 ? <Select value={trip.driver2} onChange={(v) => setTrip({ ...trip, driver2: v })} options={driverOpts(trip.driver1)} />
-                : <input value={trip.driver2} onChange={(e) => setTrip({ ...trip, driver2: e.target.value })} />}</Field>
+                : <input value={trip.driver2} onChange={(e) => setTrip({ ...trip, driver2: e.target.value })} />}{tripHint(drivers, trip.driver2, 'DNI', 'doc')}</Field>
               <Field label="Placa del Bus" required>{pickPlate
                 ? <Select value={trip.plate} onChange={(v) => setTrip({ ...trip, plate: v })} options={busOpts} />
-                : <input value={trip.plate} maxLength={10} onChange={(e) => setTrip({ ...trip, plate: e.target.value.toUpperCase() })} />}</Field>
+                : <input value={trip.plate} maxLength={10} onChange={(e) => setTrip({ ...trip, plate: e.target.value.toUpperCase() })} />}{tripHint(vehicles, trip.plate, 'Permiso de circulación', 'permit')}</Field>
             </div>
             </div>
           )}
@@ -556,7 +558,7 @@ export default function NewManifest() {
                 <tr key={x.code} className="sv-ship" onClick={(e) => { if (e.target.tagName !== 'INPUT') setSelected(selected.includes(x.code) ? selected.filter((c) => c !== x.code) : [...selected, x.code]) }}>
                   <td className="ck-col"><input type="checkbox" className="md-check" aria-label={`Seleccionar ${x.code}`} checked={selected.includes(x.code)} onChange={(e) => setSelected(e.target.checked ? [...selected, x.code] : selected.filter((c) => c !== x.code))} /></td>
                   <td>{x.code}</td><td>{x.items.map((i) => `${i.qty} ${i.desc}`).join(', ').toUpperCase()}</td><td>{x.items.map((i) => i.comment).filter(Boolean).join(', ').toUpperCase() || '-'}</td><td>{x.receiver.name}</td><td>{branchName(s, x.destBranchId)}</td>
-                  <td>{x.items.reduce((a, i) => a + i.qty, 0)}</td><td>{x.paid ? 'Pagado' : 'Por pagar'}</td>
+                  <td>{x.items.reduce((a, i) => a + i.qty, 0)}</td><td><span className={`badge pay-tag ${x.paid ? 'paid' : 'due'}`}>{x.paid ? 'Pagado' : 'Por pagar'}</span></td>
                 </tr>
               ))}</tbody>
             </table>

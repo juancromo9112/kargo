@@ -41,6 +41,89 @@ export function Card({ title, icon, actions, children, className = '' }) {
 
 export const Badge = ({ children }) => <span className={`badge ${statusClass(children)}`}>{children}</span>
 
+/* Hora de 24 h en una caja: horas y minutos se escriben o se eligen de su lista. Al completar las horas
+   el cursor pasa solo a los minutos. Entrega «HH:MM», o '' mientras falte una de las dos. */
+const upTo = (n) => Array.from({ length: n }, (_, i) => String(i).padStart(2, '0'))
+const TIME_PARTS = { h: { opts: upTo(24), max: 23, hint: 'HH', name: 'Horas' }, m: { opts: upTo(60), max: 59, hint: 'MM', name: 'Minutos' } }
+export function TimeInput({ value, onChange }) {
+  const [t, setT] = useState(() => { const [h = '', m = ''] = String(value || '').split(':'); return { h, m } })
+  const now = useRef(t) // lo último escrito: el salto de casilla dispara onBlur antes de que React repinte
+  const refs = { h: useRef(null), m: useRef(null) }
+  const list = useRef(null)
+  const [open, setOpen] = useState(null) // lista abierta: 'h' | 'm'
+  const [pos, setPos] = useState(null)
+  const put = (next) => { now.current = next; setT(next); onChange(next.h && next.m ? `${next.h.padStart(2, '0')}:${next.m.padStart(2, '0')}` : '') }
+  // Si el primer dígito ya no admite otro (3 a 9 en horas, 6 a 9 en minutos) se completa con cero
+  const fit = (raw, max) => {
+    const d = raw.replace(/\D/g, '').slice(0, 2)
+    if (d.length === 1 && +d > Math.floor(max / 10)) return `0${d}`
+    return +d > max ? d[0] : d
+  }
+  const place = (k) => {
+    const r = refs[k].current?.getBoundingClientRect()
+    if (!r) return
+    const up = window.innerHeight - r.bottom < 220 && r.top > 220
+    setPos({ up, left: r.left + r.width / 2, ...(up ? { bottom: window.innerHeight - r.top + 12 } : { top: r.bottom + 12 }) })
+  }
+  const show = (k) => { place(k); setOpen(k) }
+  const set = (k, v) => {
+    const digits = v.replace(/\D/g, '')
+    const next = { ...now.current, [k]: fit(digits, TIME_PARTS[k].max) }
+    if (k === 'h' && digits.length > 2) next.m = fit(digits.slice(2), 59) // «1030» pegado llena las dos
+    put(next)
+    if (next[k].length < 2) return
+    if (k === 'h') refs.m.current.focus()
+    else setOpen(null)
+  }
+  const blur = (k) => {
+    const x = now.current
+    if (x[k].length === 1) put({ ...x, [k]: `0${x[k]}` })
+    setOpen((o) => o === k ? null : o)
+  }
+  const keys = (k) => (e) => {
+    const { opts } = TIME_PARTS[k]
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const i = t[k] ? opts.indexOf(t[k].padStart(2, '0')) + (e.key === 'ArrowDown' ? 1 : -1) : 0
+      put({ ...t, [k]: opts[(i + opts.length) % opts.length] })
+      if (open !== k) show(k)
+    } else if (e.key === 'Enter') { e.preventDefault(); if (k === 'h' && t.h) refs.m.current.focus(); else setOpen(null) }
+    else if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(null) }
+    else if (k === 'h' && e.key === ':') { e.preventDefault(); if (t.h) refs.m.current.focus() }
+    else if (k === 'm' && e.key === 'Backspace' && !t.m) { e.preventDefault(); refs.h.current.focus() }
+  }
+  useEffect(() => {
+    if (!open) return
+    const move = (e) => { if (!list.current?.contains(e.target)) place(open) }
+    window.addEventListener('scroll', move, true)
+    window.addEventListener('resize', move)
+    return () => { window.removeEventListener('scroll', move, true); window.removeEventListener('resize', move) }
+  }, [open])
+  // La lista se centra en lo elegido (o en lo primero que empieza con lo escrito)
+  useEffect(() => {
+    const ul = list.current
+    if (!ul || !t[open]) return
+    const li = ul.children[TIME_PARTS[open].opts.findIndex((o) => o.startsWith(t[open]))]
+    if (li) ul.scrollTop = li.offsetTop - (ul.clientHeight - li.offsetHeight) / 2
+  }, [open, t])
+  const part = (k) => (
+    <input ref={refs[k]} inputMode="numeric" autoComplete="off" placeholder={TIME_PARTS[k].hint} aria-label={TIME_PARTS[k].name} value={t[k]}
+      onChange={(e) => set(k, e.target.value)} onFocus={(e) => { e.target.select(); show(k) }} onClick={() => show(k)} onBlur={() => blur(k)} onKeyDown={keys(k)} />
+  )
+  return (
+    <div className="time-in" role="group">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>
+      {part('h')}<b aria-hidden="true">:</b>{part('m')}
+      {open && pos && createPortal(
+        <div className={`time-pop ${pos.up ? 'up' : ''}`} style={{ left: pos.left, top: pos.top, bottom: pos.bottom }} onMouseDown={(e) => e.preventDefault()}>
+          <ul ref={list} role="listbox" aria-label={TIME_PARTS[open].name}>
+            {TIME_PARTS[open].opts.map((o) => <li key={o} role="option" aria-selected={o === t[open]} onClick={() => set(open, o)}>{o}</li>)}
+          </ul>
+        </div>, document.body)}
+    </div>
+  )
+}
+
 export function Field({ label, required, children, className = '' }) {
   return (
     <label className={`field ${className}`}>

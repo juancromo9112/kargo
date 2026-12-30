@@ -3,7 +3,8 @@ import { useStore, money, fmtDateTime, branchName, localYmd } from '../data/stor
 import { PAYMENT_TYPES, SHIPMENT_STATES } from '../data/seed.js'
 import { Card, DataTable, Field, Select, Badge, PageHeader, downloadCsv, toast, DateInput } from '../components/ui.jsx'
 
-const TYPES = ['Reporte de Envíos', 'Reporte de Entregas', 'Reporte de Manifiestos', 'Reporte de Gastos e ingresos', 'Reporte de Caja']
+const MIGRATED = 'Reporte de encomiendas migradas'
+const TYPES = ['Reporte de Envíos', 'Reporte de Entregas', MIGRATED, 'Reporte de Manifiestos', 'Reporte de Gastos e ingresos', 'Reporte de Caja']
 const RANGES = ['Hoy', 'Ayer', 'Últimos 7 días', 'Este mes', 'Personalizado']
 
 function rangeDates(r, from, to) {
@@ -22,12 +23,12 @@ export default function Reports() {
   const s = useStore()
   const [f, setF] = useState({ type: TYPES[0], branch: '', user: '', status: '', payment: '', range: 'Hoy', from: '', to: '' })
   const [hidden, setHidden] = useState(false)
-  const [result, setResult] = useState(null)
+  const [ran, setRan] = useState(null) // filtros del reporte ejecutado
   const set = (p) => setF({ ...f, ...p })
   const users = s.users.filter((u) => !f.branch || u.branchId === f.branch)
 
-  const run = (e) => {
-    e.preventDefault()
+  // Se calcula con los datos actuales: si una encomienda cambia de estado, el reporte abierto se actualiza solo
+  const build = (f) => {
     const range = rangeDates(f.range, f.from, f.to)
     const userName = s.users.find((u) => u.id === f.user)?.name
     let rows, columns, total
@@ -49,6 +50,29 @@ export default function Reports() {
         { label: 'Total', render: (x) => money(x.total), csv: (x) => x.total },
         { label: delivered ? 'Entregado' : 'Emitido', render: (x) => fmtDateTime(delivered ? x.deliveredAt : x.createdAt), csv: (x) => delivered ? x.deliveredAt : x.createdAt },
         { label: 'Usuario', render: (x) => delivered ? x.deliveredBy : x.createdBy, csv: (x) => delivered ? x.deliveredBy : x.createdBy }
+      ]
+      total = rows.filter((x) => x.status !== 'Anulado').reduce((a, x) => a + x.total, 0)
+    } else if (f.type === MIGRATED) {
+      // Solo lo importado en Migración. Fechas: día de la importación (la emisión es la del sistema anterior);
+      // agencia: la de destino; usuario: quien entregó
+      const origin = (x) => x.originLabel || branchName(s, x.originBranchId)
+      rows = (s.migrated || []).filter((x) => within(x.receivedAt, range) &&
+        (!f.branch || x.destBranchId === f.branch) && (!userName || x.deliveredBy === userName) &&
+        (!f.status || x.status === f.status) && (!f.payment || x.paymentType === f.payment))
+      columns = [
+        { label: 'Código', key: 'code' },
+        { label: 'Comprobante', render: (x) => x.docNumber ? `${x.docType} ${x.docNumber}` : '-', csv: (x) => x.docNumber || '' },
+        { label: 'Origen', render: origin, csv: origin },
+        { label: 'Destino', render: (x) => branchName(s, x.destBranchId), csv: (x) => branchName(s, x.destBranchId) },
+        { label: 'Remitente', render: (x) => x.sender.name, csv: (x) => x.sender.name },
+        { label: 'Destinatario', render: (x) => x.receiver.name, csv: (x) => x.receiver.name },
+        { label: 'Estado', render: (x) => <Badge>{x.status}</Badge>, csv: (x) => x.status },
+        { label: 'Tipo de pago', key: 'paymentType' },
+        { label: 'Total', render: (x) => money(x.total), csv: (x) => x.total },
+        { label: 'Emitido', render: (x) => fmtDateTime(x.createdAt), csv: (x) => x.createdAt },
+        { label: 'Migrado', render: (x) => fmtDateTime(x.receivedAt), csv: (x) => x.receivedAt },
+        { label: 'Entregado', render: (x) => x.deliveredAt ? fmtDateTime(x.deliveredAt) : '-', csv: (x) => x.deliveredAt || '' },
+        { label: 'Usuario', render: (x) => x.deliveredBy || '-', csv: (x) => x.deliveredBy || '' }
       ]
       total = rows.filter((x) => x.status !== 'Anulado').reduce((a, x) => a + x.total, 0)
     } else if (f.type === 'Reporte de Manifiestos') {
@@ -92,9 +116,10 @@ export default function Reports() {
       ]
       total = rows.reduce((a, r) => a + r.neto, 0)
     }
-    setResult({ rows, columns, total, type: f.type, range })
-    setHidden(true)
+    return { rows, columns, total, type: f.type, range }
   }
+  const run = (e) => { e.preventDefault(); setRan(f); setHidden(true) }
+  const result = ran && build(ran)
 
   return (
     <>

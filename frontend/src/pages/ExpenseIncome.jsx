@@ -3,7 +3,7 @@ import { useStore, setState, getState, money, fmtDate, uid, localYmd } from '../
 import { PAYMENT_TYPES } from '../data/seed.js'
 import { Card, DataTable, Field, Select, Badge, toast, DateInput } from '../components/ui.jsx'
 
-const blank = () => ({ date: localYmd(), kind: 'Gasto', categoryId: '', paymentType: 'Efectivo', voucher: '', amount: '', paidTo: '', notes: '' })
+const blank = () => ({ kind: 'Gasto', categoryId: '', paymentType: 'Efectivo', voucher: '', amount: '', paidTo: '', notes: '' })
 
 export default function ExpenseIncome() {
   const s = useStore()
@@ -19,12 +19,13 @@ export default function ExpenseIncome() {
     e.preventDefault()
     if (!complete) { toast('Completa los campos obligatorios', 'err'); return }
     const st = getState()
+    const today = localYmd() // la transacción queda con la fecha del día en que se crea
     const n = String(st.transactions.length + 1).padStart(7, '0')
-    const tx = { id: uid(), number: `R-${n}`, ...f, amount: +f.amount, user: me.name, branchId: me.branchId, status: 'Activo', createdAt: new Date().toISOString() }
+    const tx = { id: uid(), number: `R-${n}`, ...f, date: today, amount: +f.amount, user: me.name, branchId: me.branchId, status: 'Activo', createdAt: new Date().toISOString() }
     setState({ transactions: [tx, ...st.transactions] }, { module: 'Gastos e ingresos', action: `${f.kind} registrado`, record: `Transaction(${tx.number})`, after: money(tx.amount) })
     toast(`${f.kind} ${tx.number} registrado`)
     setF(blank())
-    setDay(f.date); setShownDay(f.date) // mostrar el día de la transacción recién creada
+    setDay(today); setShownDay(today) // mostrar el día de la transacción recién creada
   }
   const annul = (tx) => {
     if (!confirm(`¿Anular el recibo ${tx.number}?`)) return
@@ -64,7 +65,6 @@ export default function ExpenseIncome() {
       </div>
       <Card className="ei-card">
         <form onSubmit={create} className="form-h ei-form">
-          <Field label="Fecha"><DateInput clearable={false} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
           <Field label="Transacción" required><Select value={f.kind} onChange={(v) => setF({ ...f, kind: v, categoryId: '' })} options={['Gasto', 'Ingreso']} placeholder={null} /></Field>
           <Field label="Transacción para" required><Select value={f.categoryId} onChange={(v) => setF({ ...f, categoryId: v })} options={cats.map((c) => ({ value: c.id, label: c.name }))} placeholder="" /></Field>
           <Field label="Tipo de pago" required><Select value={f.paymentType} onChange={(v) => setF({ ...f, paymentType: v })} options={PAYMENT_TYPES.filter((p) => p !== 'Por pagar')} placeholder={null} /></Field>

@@ -8,6 +8,7 @@ import { konnectOn, konnectDestinations, servicesOn, loadDepartures, refreshFlee
 import { BUS, CARGO, GRT_SERIES_MSG, dropGrts, grtProgress, grtSeriesEnough, issueGrts, newFlowOn, transportOf } from '../data/grt.js'
 
 const CAR = 'Vehículo Particular'
+const SHOW_CAR = false   // oculto a pedido; en true vuelve el botón. Los manifiestos ya creados se siguen viendo
 const EMPTY_TRIP = { time: '', driver1: '', driver2: '', plate: '' }
 const EMPTY_CAR = { plate: '', permit: '', driverDoc: '', driverName: '', driverLicense: '', driverLast: '' }
 const TypeIcon = ({ d }) => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>
@@ -223,7 +224,7 @@ export default function NewManifest() {
   const s = useStore()
   const me = s.session
   const myCity = s.branches.find((b) => b.id === me.branchId).cityId
-  const [origin, setOrigin] = useState(myCity)
+  const origin = myCity   // siempre la ciudad de la agencia del usuario
   const [dest, setDest] = useState('')
   const [date, setDate] = useState(localYmd())
   const [traveling, setTraveling] = useState(false)
@@ -389,20 +390,20 @@ export default function NewManifest() {
       <PageHeader title="Nuevo Manifiesto" />
       <Card>
       <div className="mtype-row">
-        <div className="field">
+        {(flow || SHOW_CAR) && <div className="field">
           <span>Tipo</span>
-          <div className={`mtype compact${flow ? ' three' : ''}`} role="group" aria-label="Tipo de manifiesto">
+          <div className={`mtype compact${flow && SHOW_CAR ? ' three' : ''}`} role="group" aria-label="Tipo de manifiesto">
             <button type="button" className={type === 'Bus' ? 'on' : ''} onClick={() => setType('Bus')} aria-pressed={type === 'Bus'} title="Servicio de Bus">
               <TypeIcon d={BUS_ICON} /><b>Bus</b>
             </button>
             {flow && <button type="button" className={type === CARGO ? 'on' : ''} onClick={() => setType(CARGO)} aria-pressed={type === CARGO}>
               <TypeIcon d={TRUCK_ICON} /><b>{CARGO}</b>
             </button>}
-            <button type="button" className={type === CAR ? 'on' : ''} onClick={() => setType(CAR)} aria-pressed={type === CAR}>
+            {SHOW_CAR && <button type="button" className={type === CAR ? 'on' : ''} onClick={() => setType(CAR)} aria-pressed={type === CAR}>
               <TypeIcon d={CAR_ICON} /><b>{CAR}</b>
-            </button>
+            </button>}
           </div>
-        </div>
+        </div>}
       {type === CARGO ? (
         <form className="filters mtype-form" onSubmit={openCargo}>
           <Field label="Ciudad de Destino" required><Select value={carDest} onChange={changeCarDest} options={cities.filter((c) => c.value !== myCity)} /></Field>
@@ -427,7 +428,6 @@ export default function NewManifest() {
         </form>
       ) : (
         <form className="filters mtype-form" onSubmit={search}>
-          <Field label="Ciudad de Origen"><Select value={origin} onChange={(v) => { setOrigin(v); setDest('') }} options={cities} placeholder={null} /></Field>
           <Field label="Ciudad de Destino"><Select value={dest} onChange={setDest} options={destCities} /></Field>
           <Field label="Fecha"><DateInput clearable={false} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           <button className="btn orange" type="submit" disabled={loading}>{loading ? 'Consultando konnect…' : 'Buscar'}</button>

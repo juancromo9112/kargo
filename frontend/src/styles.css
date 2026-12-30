@@ -265,8 +265,8 @@ code { background: #f1f1f3; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .mtype button svg { flex: none; margin-top: 8px; color: #333; }
 .mtype button b { display: block; font-size: 15px; font-weight: 600; }
 .mtype button small { display: block; margin-top: 6px; font-size: 15px; color: #444; }
-.mtype button.on { background: #ffecee; border-color: var(--red); }
-.mtype button.on b { color: var(--red); }
+.mtype button.on { background: var(--red); border-color: var(--red); }
+.mtype button.on b, .mtype button.on svg { color: #fff; }
 .mtype-submit { display: flex; justify-content: center; margin-top: 6px; }
 select:disabled { color: #999; background: #fafafa; }
 @media (max-width: 760px) { .mtype { grid-template-columns: 1fr; gap: 12px; } }
@@ -1444,7 +1444,7 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 .tr-pick button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 6px; background: #fff; border: 1px solid var(--line); border-radius: 8px; color: #555; cursor: pointer; }
 .tr-pick button b { font-size: 12.5px; font-weight: 600; }
 .tr-pick button:hover { border-color: var(--red); }
-.tr-pick button.on { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+.tr-pick button.on { background: var(--red); border-color: var(--red); color: #fff; }
 .tr-pick.invalid button { border-color: var(--red); background: #fff6f7; }
 .mtype.compact.three { grid-template-columns: repeat(3, auto); }
 @media (max-width: 760px) { .mtype.compact.three { grid-template-columns: 1fr; } }

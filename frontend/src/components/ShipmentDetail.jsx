@@ -91,6 +91,7 @@ export default function ShipmentDetail({ shipment, onClose, onCancel }) {
           <p><b>Documento:</b> {x.docNumber ? `${x.docType} ${x.docNumber}` : ''}</p>
           <p><b>Tipo de pago:</b> <span className={`sd-pay ${x.paid ? 'paid' : 'due'}`}>{x.paid ? x.paymentType : 'Por pagar'}</span></p>
           <p><b>Fecha de emisión:</b> {fmtDateTime(x.createdAt)}</p>
+          {x.transport && <p><b>Tipo de servicio:</b> {x.transport}</p>}
           {x.status === 'Anulado' && <p className="txt-red"><b>Anulada:</b> {x.cancelReason || '-'}</p>}
         </div>
 

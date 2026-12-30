@@ -3,7 +3,7 @@ import { Card, DataTable, Badge, PageHeader, toast } from '../components/ui.jsx'
 
 export default function Invoicing() {
   const s = useStore()
-  const rows = s.invoiceQueue.filter((x) => x.status !== 'Aceptado')
+  const rows = s.invoiceQueue.filter((x) => !['Aceptado', 'Anulada'].includes(x.status))
 
   // Práctica: el reintento se acepta con un 80 % de probabilidad, para ver ambos casos
   const retry = (q) => {

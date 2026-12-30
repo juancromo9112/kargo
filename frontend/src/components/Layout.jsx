@@ -5,6 +5,7 @@ import { syncKonnect } from '../data/konnect.js'
 import { Badge, Modal } from './ui.jsx'
 import { CounterGate, needsCounter, closeStaleCounters, counterInUse, openCounterOf, CounterCloseModal } from './OpenCounter.jsx'
 import { remote } from '../data/store.js'
+import { startGrtWorker } from '../data/grt.js'
 
 // Menú lateral, en el mismo orden que kargo
 export const MENU = [
@@ -147,6 +148,7 @@ export default function Layout() {
   const ready = !remote || s.remote?.status === 'ready'
   const [counterAsked, setCounterAsked] = useState(false)
   useEffect(() => { if (ready) closeStaleCounters(user.id) }, [ready, user.id])
+  useEffect(() => startGrtWorker(), []) // GRT de los manifiestos Carguero, por detrás
   const askCounter = ready && !counterAsked && needsCounter(s)
   const myOpenCounter = openCounterOf(s, user.id)
   const [closing, setClosing] = useState(null) // caja cuyo comprobante de cierre se muestra

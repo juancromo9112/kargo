@@ -85,14 +85,14 @@ export default function ManifestPrint({ manifest: m, onClose }) {
                   <p><b>COPILOTO:</b> {m.driver2 && m.driver2 !== '-' ? m.driver2 : '-'}</p>
                 </div>
                 <div>
-                  <p>{isCar ? <><b>VEHÍCULO:</b> Particular</> : <><b>BUS:</b> {sv?.bus || '-'}</>} &nbsp;<b>PLACA:</b> {m.vehicle || '-'}</p>
+                  <p>{isCar ? <><b>VEHÍCULO:</b> {m.type === 'Carguero' ? m.type : 'Particular'}</> : <><b>BUS:</b> {sv?.bus || '-'}</>} &nbsp;<b>PLACA:</b> {m.vehicle || '-'}</p>
                   <p><b>CERT. HABILIT.:</b> {m.permit || '-'}</p>
                   <p><b>MARCA:</b> -</p>
                 </div>
                 <div>
                   <p><b>ORIGEN:</b> {city(m.originCityId)} &nbsp;<b>DESTINO:</b> {city(m.destCityId)}</p>
                   <p><b>SALIDA:</b> {travel || '-'}{time ? ` ${time}` : ''}</p>
-                  <p><b>SERVICIO:</b> {isCar ? 'Vehículo particular' : serviceLabel(s, sv, m.serviceId)}</p>
+                  <p><b>SERVICIO:</b> {isCar ? (m.type === 'Carguero' ? m.type : 'Vehículo particular') : serviceLabel(s, sv, m.serviceId)}</p>
                 </div>
               </div>
 

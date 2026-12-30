@@ -1438,3 +1438,18 @@ li.ok .ka-det-ico { background: #1e8e3e; border: 0; }
 @media (max-width: 600px) { .ship-box { padding: 10px; } }
 /* Boleta / Factura: el fondo gris mide lo que miden los dos botones juntos */
 .ship-grid .seg { align-self: flex-start; justify-self: start; width: fit-content; }
+
+/* Nuevo flujo de generación de envíos: Buses / Carguero en Artículos, avance de las GRT y permisos bloqueados */
+.tr-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-radius: 8px; }
+.tr-pick button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 6px; background: #fff; border: 1px solid var(--line); border-radius: 8px; color: #555; cursor: pointer; }
+.tr-pick button b { font-size: 12.5px; font-weight: 600; }
+.tr-pick button:hover { border-color: var(--red); }
+.tr-pick button.on { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+.tr-pick.invalid button { border-color: var(--red); background: #fff6f7; }
+.mtype.compact.three { grid-template-columns: repeat(3, auto); }
+@media (max-width: 760px) { .mtype.compact.three { grid-template-columns: 1fr; } }
+.grt-prog { padding: 8px 14px 14px; font-size: 13px; }
+.grt-prog p { margin: 0 0 6px; }
+.grt-prog progress { display: block; width: 100%; height: 6px; accent-color: var(--orange); }
+.sys-config .sys-lock { color: var(--red); }
+.switch input:disabled + .slider { opacity: .45; cursor: not-allowed; }

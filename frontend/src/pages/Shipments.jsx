@@ -5,6 +5,7 @@ import { Card, Field, Select, Modal, toast, DateInput, cleanDoc } from '../compo
 import { ACCOUNT_DEFAULTS } from './Admin.jsx'
 import { Qr } from '../components/ManifestPrint.jsx'
 import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, serviceLabel, serviceMissing, serviceMissingMsg, manifestSent } from '../data/konnect.js'
+import { BUS, CARGO, newFlowOn } from '../data/grt.js'
 
 /*
   Nuevo envío: mismo flujo que la lección «Crear encomiendas» de la Librería.
@@ -14,6 +15,8 @@ import { konnectOn, konnectDestinations, servicesOn, loadDepartures, serves, ser
   4. Artículos (precarga opcional) y, si está activo, Entrega a Domicilio como un artículo más
   5. Con «Allow new Manifest creation flow» activo: tipo de servicio + botón del bus para asignar el servicio
   6. Guardar → comprobante → (con servicio) Generar GRT → vuelve al formulario de Nuevo envío
+  Con «Allow to use new Shipments generation flow»: en 5 solo se elige Buses o Carguero, y 6 termina en el comprobante
+  (ver data/grt.js)
 */
 
 const PRELOADS = [
@@ -33,8 +36,14 @@ const initial = () => ({
   receiver: emptyPerson(), destCityId: '', destBranchId: '',
   alt: false, extras: [emptyPerson()],
   home: false, homeAddress: '', homeCharge: '',
-  items: [emptyItem()], serviceTypeId: '', service: null
+  items: [emptyItem()], serviceTypeId: '', service: null, transport: ''
 })
+
+// Tipos de servicio del nuevo flujo de generación de envíos
+const TRANSPORTS = [
+  { id: BUS, label: 'Buses', icon: 'M5 16V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v10M5 16h14M5 16v3m14-3v3M5 10h14M8 13h.01M16 13h.01' },
+  { id: CARGO, label: 'Carguero', icon: 'M2 5h12v11H2zM14 9h4l4 4v3h-8M6.5 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17.5 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z' }
+]
 const digits = (v) => v.replace(/\D/g, '')
 const decimal = (v) => v.replace(/[^\d.]/g, '')
 
@@ -419,6 +428,7 @@ export default function Shipments() {
   const set = (patch) => setF((x) => ({ ...x, ...patch }))
 
   const withGrt = !!s.config.newManifestFlow
+  const flow = newFlowOn(s)
   const myBranch = s.branches.find((b) => b.id === me.branchId)
   const payTypes = s.paymentByRole[me.roleId] || ['Efectivo']
   // Con konnect solo se vende hacia ciudades con servicio desde la ciudad de esta agencia
@@ -476,6 +486,7 @@ export default function Shipments() {
       if (!f.homeAddress.trim()) return fail('Ingresa la dirección de entrega a domicilio.', 'homeAddress')
       if (!(+f.homeCharge > 0)) return fail('Ingresa el precio adicional de la entrega a domicilio.', 'homeCharge')
     }
+    if (flow) return f.transport ? null : fail('Elige el tipo de servicio: Buses o Carguero.', 'transport')
     if (!f.serviceTypeId) return fail('Selecciona el tipo de servicio.', 'serviceTypeId')
     if (withGrt && !f.service) return fail('Asigna el servicio con el botón del bus.', 'serviceId')
     return null
@@ -534,6 +545,7 @@ export default function Shipments() {
       originBranchId: me.branchId, destBranchId: f.destBranchId,
       items: items.map((i) => ({ ...i, qty: +i.qty, weight: +i.weight || 0, price: +i.price })),
       serviceTypeId: f.serviceTypeId, serviceId: withGrt ? f.service.id : null, service: withGrt ? f.service : null, grtNumber: null,
+      transport: flow ? f.transport : null,
       total, status: 'Origen', manifestCode: null,
       createdAt: new Date().toISOString(), createdBy: me.name, receivedAt: null, deliveredAt: null
     }
@@ -542,7 +554,7 @@ export default function Shipments() {
       ? [{ id: uid(), shipment: shipment.code, doc: `${f.docType} ${docNumber}`, kind: 'Venta', client: payer.name, clientDoc: payer.doc, amount: total, at: shipment.createdAt, status: 'Pendiente', retries: 0, error: '-' }, ...st.accounting]
       : st.accounting
     setState({ shipments: [shipment, ...st.shipments], series, accounting, customers: upsertCustomers(st.customers, [shipment.sender, shipment.receiver, shipment.client, ...(shipment.altReceivers || [])], shipment.createdAt) },
-      { module: 'Envíos', action: 'Envío creado', record: `Shipment(${shipment.code})`, after: `total: ${total.toFixed(2)}, pago: ${f.paymentType}${shipment.serviceId ? `, servicio: ${shipment.serviceId}` : ''}` })
+      { module: 'Envíos', action: 'Envío creado', record: `Shipment(${shipment.code})`, after: `total: ${total.toFixed(2)}, pago: ${f.paymentType}${shipment.serviceId ? `, servicio: ${shipment.serviceId}` : ''}${shipment.transport ? `, tipo: ${shipment.transport}` : ''}` })
     setResult(shipment)
     setStage('receipt')
   }
@@ -697,7 +709,19 @@ export default function Shipments() {
         </Card>
         <Card>
           <div className="totals">
-            <Field label="Tipo de Servico" required>
+            {flow ? (
+              <div className="field">
+                <span>Tipo de servicio <b className="req">*</b></span>
+                <div className={`tr-pick ${err('transport')}`} role="radiogroup" aria-label="Tipo de servicio">
+                  {TRANSPORTS.map((x) => (
+                    <button key={x.id} type="button" role="radio" aria-checked={f.transport === x.id} className={f.transport === x.id ? 'on' : ''} onClick={() => set({ transport: x.id })}>
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={x.icon} /></svg>
+                      <b>{x.label}</b>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : <Field label="Tipo de Servico" required>
               <div className="row gap">
                 <Select className={err('serviceTypeId')} value={f.serviceTypeId} onChange={changeType} options={serviceTypes.map((x) => ({ value: x.id, label: x.name }))} placeholder="Select..." />
                 {withGrt && (
@@ -706,7 +730,7 @@ export default function Shipments() {
                   </button>
                 )}
               </div>
-            </Field>
+            </Field>}
             <div className="tot"><small>Gravada:</small><strong>{money(t.gravada)}</strong></div>
             <div className="tot"><small>I.G.V (18%):</small><strong>{money(t.igv)}</strong></div>
             <div className="tot hl"><small>Total:</small><strong>{money(t.total)}</strong></div>

@@ -305,10 +305,10 @@ export function Tabs({ tabs, value, onChange }) {
   )
 }
 
-export function Switch({ checked, onChange, label }) {
+export function Switch({ checked, onChange, label, disabled }) {
   return (
     <label className="switch">
-      <input type="checkbox" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" checked={!!checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span className="slider" />
       {label && <span>{label}</span>}
     </label>

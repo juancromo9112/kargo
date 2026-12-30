@@ -60,11 +60,25 @@ function branchForSucursal(s, nombre) {
   return (inCity.find((b) => b.id.startsWith('k-')) || inCity[0])?.id || ''
 }
 
+/*
+  konnect crea un usuario por cada empleado regular (conductores, auxiliares…) con el mismo nombre, sin marcarlo en
+  /api/usuarios. Con la lista de empleados se reconocen: en kargo van en Kargo Officer, no en Regulares.
+*/
+export async function refreshStaff() {
+  const { empleados = [] } = await get('/api/regular-empleados')
+  const staff = empleados.filter((e) => e?.id != null && String(e.nombre || '').trim()).map((e) => ({ id: e.id, name: String(e.nombre).trim(), type: e.tipoEmpleado || '' }))
+  if (JSON.stringify(staff) !== JSON.stringify(getState().konnectStaff || [])) setState({ konnectStaff: staff })
+  return staff
+}
+export const staffNames = (s) => new Set([...(s.konnectStaff || []), ...(s.konnectDrivers || [])].map((e) => norm(e.name)))
+
 export async function syncKonnectUsers() {
-  const [{ usuarios = [] }, { sucursales = [] }] = await Promise.all([get('/api/usuarios'), get('/api/sucursales')])
+  const [{ usuarios = [] }, { sucursales = [] }] = await Promise.all([get('/api/usuarios'), get('/api/sucursales'), refreshStaff().catch(() => null)])
   const sucName = new Map(sucursales.map((x) => [Number(x.id), x.nombre]))
   const s = getState()
   const known = new Set(s.users.filter((u) => u.konnectId != null).map((u) => String(u.konnectId)))
+  const staff = staffNames(s)
+  const officerRole = s.roles.find((r) => r.name === 'Kargo Officer')
   const taken = new Set(s.users.map((u) => String(u.username || '').toLowerCase()))
   const added = []
   let existing = 0
@@ -74,9 +88,11 @@ export async function syncKonnectUsers() {
     if (known.has(String(k.id)) || (username && taken.has(username))) { existing++; continue }
     if (!/^[a-z0-9._-]{3,}$/.test(username)) continue // kargo no admite ese nombre de usuario
     const sucursal = sucName.get(Number(k.sucursalId)) || ''
+    const role = KONNECT_ROLE[k.rol] || 'r2'
+    const isStaff = role !== 'r1' && staff.has(norm(k.nombre))
     added.push({
       id: `k-u-${k.id}`, konnectId: k.id, name: String(k.nombre || username).trim(), username, password: null,
-      email: '', phone: '-', roleId: KONNECT_ROLE[k.rol] || 'r2', branchId: branchForSucursal(s, sucursal),
+      email: '', phone: '-', roleId: (isStaff && officerRole?.id) || role, branchId: branchForSucursal(s, sucursal),
       konnectSucursal: sucursal, syncedAt: new Date().toISOString()
     })
     taken.add(username)

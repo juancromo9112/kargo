@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore, setState, getState, fmtDateTime, money, branchName, uid, localYmd, can } from '../data/store.js'
 import { PRIVILEGE_GROUPS } from '../data/seed.js'
-import { syncKonnect, syncKonnectUsers, syncKonnectDrivers, norm, KONNECT_DEFAULT_URL } from '../data/konnect.js'
+import { syncKonnect, syncKonnectUsers, syncKonnectDrivers, refreshStaff, staffNames, konnectOn, norm, KONNECT_DEFAULT_URL } from '../data/konnect.js'
 import { Card, DataTable, Field, Select, Badge, Modal, PageHeader, Switch, Tabs, toast, EditButton, DeleteButton, DateInput } from '../components/ui.jsx'
 
 // Restablecer contraseña: el administrador escribe la nueva y la confirma
@@ -173,7 +173,11 @@ export function Users() {
   const [kind, setKind] = useState('regular') // 'regular' | 'officer'
   const { edit, setEdit, save } = useCrud('users', 'Usuarios', 'Usuario')
   const officerRole = s.roles.find((r) => r.name === 'Kargo Officer')
-  const isOfficer = (u) => !!officerRole && u.roleId === officerRole.id
+  // Empleados regulares: rol Kargo Officer, acceso creado desde un conductor, o usuario que konnect creó para un empleado regular
+  const staff = staffNames(s)
+  const isOfficer = (u) => (!!officerRole && u.roleId === officerRole.id) || (u.roleId !== 'r1' && (u.konnectDriverId != null || (u.konnectId != null && staff.has(norm(u.name)))))
+  // La lista de empleados se actualiza al entrar; sin konnect se usa la última guardada
+  useEffect(() => { if (konnectOn(getState())) refreshStaff().catch(() => {}) }, [])
   const rows = s.users.filter((u) => !isOfficer(u) && (!role || u.roleId === role) && (!branch || u.branchId === branch))
   // Kargo Officer: conductores de konnect (Empleado regular) y su acceso a kargo app
   const officers = s.users.filter(isOfficer)
@@ -241,7 +245,7 @@ export function Users() {
           { label: 'Conductor', render: (r) => <div>{r.driver?.name || r.user.name}{r.driver && <span className="tag-konnect" title={r.driver.sucursal ? `Sucursal en konnect: ${r.driver.sucursal}` : 'Empleado regular de konnect'}>konnect</span>}</div> },
           { label: 'Licencia', render: (r) => r.driver?.license || '-' },
           { label: 'Agencia', render: (r) => branchName(s, r.branchId) || r.driver?.sucursal || '-' },
-          { label: 'Usuario kargo app', render: (r) => r.user ? <div>{r.user.username}<button className="link block small" onClick={() => setPwdUser(r.user)}>Restablecer contraseña</button></div> : <span className="muted">Sin acceso</span> },
+          { label: 'Usuario kargo app', render: (r) => r.user ? <div>{r.user.username}{r.user.roleId !== officerRole?.id && <span className="muted small"> · rol {s.roles.find((x) => x.id === r.user.roleId)?.name || 'sin asignar'}</span>}<button className="link block small" onClick={() => setPwdUser(r.user)}>Restablecer contraseña</button></div> : <span className="muted">Sin acceso</span> },
           { label: 'Acciones', render: (r) => r.user
             ? <span className="row-actions filled"><EditButton onClick={() => setEdit(r.user)} /><DeleteButton onClick={() => remove(r.user)} disabled={r.user.id === me.id} /></span>
             : <button className="btn orange xs" onClick={() => createAccess(r.driver)} disabled={!officerRole} title={officerRole ? 'Crear su usuario de kargo app (rol Kargo Officer)' : 'Falta el rol Kargo Officer'}>Crear acceso</button> }
